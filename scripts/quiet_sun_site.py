@@ -152,8 +152,9 @@ EXTRAS = {
         ("P-angle", "+15.0°"),
         (
             "Images",
-            "CASA SuperUniform, 579 × 0.5 s; P-AIRCARS, one map over the scan, four bands "
-            "(03:50:07–03:54:46 UT)",
+            "CASA SuperUniform, 582 × 0.5 s, Cen A phase-only bandpass (CORRECTED_DATA); "
+            "Mohan 5σ kept 579 / 579 / 579 / 579; "
+            "P-AIRCARS, one 280 s map, four bands (from 03:50:06 UT)",
         ),
         ("Flux", "Haslam 1982 at this pointing"),
     ],
@@ -166,7 +167,8 @@ EXTRAS = {
         ("P-angle", "+16.2°"),
         (
             "Images",
-            "CASA SuperUniform, 582 × 0.5 s, DATA column; Mohan 5σ kept 579 / 45 / 10 / 5; "
+            "CASA SuperUniform, 582 × 0.5 s, Cen A phase-only bandpass (CORRECTED_DATA); "
+            "Mohan 5σ kept 579 / 579 / 579 / 579; "
             "P-AIRCARS, one 280 s map, four bands (from 03:48:54 UT)",
         ),
         ("Flux", "Haslam 1982 at this pointing"),
@@ -207,6 +209,12 @@ ATLAS: dict[str, dict[str, str]] = {
         "caption": (
             "Published maps, remake, P-AIRCARS self-cal, P-AIRCARS calibrator-only, "
             "AIA 193 Å."
+        ),
+        "thumb2": "rapthor_1133149192_ch84_A.png",
+        "alt2": "3 December 2015 03:39–03:44 UT, rapthor versus P-AIRCARS, 107.5 MHz",
+        "caption2": (
+            "P-AIRCARS without and with self-cal, rapthor cycles 1 and 3, AIA 193 Å. "
+            "107.5 MHz, 3C444 flux scale. Flux within 2 R☉ 27.0–28.3 kJy in all four."
         ),
     },
     "1089174016": {
@@ -250,11 +258,13 @@ ATLAS: dict[str, dict[str, str]] = {
         ),
     },
     "1132976944": {
-        "thumb": "dec1_casa_vs_aia.png",
-        "alt": "1 December 2015, CASA SuperUniform, AIA 193 Å",
+        "thumb": "dec1_casa_vs_paircars.png",
+        "alt": "1 December 2015, CASA SuperUniform with Cen A bandpass, P-AIRCARS, AIA 193 Å",
         "caption": (
-            "CASA SuperUniform, DATA column, mean after Mohan 5σ, AIA 193 Å. "
-            "Haslam 1982 at this pointing. 108 MHz is a disk; 162–240 MHz are not."
+            "CASA SuperUniform with the Cen A phase-only bandpass, Mohan mean "
+            "(579 of 582 frames kept in every band); P-AIRCARS; AIA 193 Å with CASA contours. "
+            "Each panel on its own scale. CASA peaks 1.27 / 1.40 / 1.50 / 0.77 million K; "
+            "P-AIRCARS 0.98 / 0.91 / 1.58 / 1.24. Both show disks and the north-west limb source."
         ),
         "thumb2": "dec1_paircars_aia.png",
         "alt2": "1 December 2015, P-AIRCARS, AIA 193 Å",
@@ -275,10 +285,20 @@ ATLAS: dict[str, dict[str, str]] = {
     },
     "1133236216": {
         "thumb": "dec4_casa_vs_paircars.png",
-        "alt": "4 December 2015, CASA SuperUniform, P-AIRCARS, AIA 193 Å",
+        "alt": "4 December 2015, CASA SuperUniform with Cen A bandpass, P-AIRCARS, AIA 193 Å",
         "caption": (
-            "CASA SuperUniform, mean of 579 × 0.5 s, P-AIRCARS, AIA 193 Å. "
-            "Radio colour scale 0–1.40 million K."
+            "CASA SuperUniform with the Cen A phase-only bandpass, Mohan mean "
+            "(579 of 582 frames kept in every band); P-AIRCARS; AIA 193 Å with CASA contours. "
+            "Each panel on its own scale. CASA peaks 1.13 / 1.20 / 1.10 / 1.14 million K; "
+            "P-AIRCARS 1.00 / 0.91 / 1.38 / 0.99. The CASA emission lies 250–380″ south-east "
+            "of P-AIRCARS in every band; the CASA 240 MHz map is not a disk."
+        ),
+        "thumb2": "dec4_paircars_aia.png",
+        "alt2": "4 December 2015, P-AIRCARS, AIA 193 Å",
+        "caption2": (
+            "P-AIRCARS, Cen A 1133236576 then self-calibration, one 280 s map per band, "
+            "with AIA 193 Å and P-AIRCARS 50 % / 80 % contours. "
+            "Peaks 1.00 / 0.91 / 1.38 / 0.99 million K. All four bands are disks."
         ),
     },
     "1133581016": {
@@ -342,6 +362,7 @@ def write(path: Path, text: str) -> None:
 
 MEDIA_FILES = {
     "fig4_vs_paircars.png": "quiet2015/fig4_vs_paircars.png",
+    "rapthor_1133149192_ch84_A.png": "quiet2015/rapthor_1133149192_ch84_A.png",
     "fig4_162_vs_paircars.png": "quiet2015/fig4_162_vs_paircars.png",
     "fig4_his_mean.png": "sharma2020/fig4_his_mean.png",
     "fig4_ours_mean.png": "sharma2020/fig4_ours_mean.png",
@@ -358,27 +379,20 @@ MEDIA_FILES = {
     "fig4_snap_rohit_vs_casa.png": "sharma2020/fig4_snap_rohit_vs_casa.png",
     "uv_amp.png": "sharma2020/uv_amp.png",
     "snap_data_vs_corrected.png": "sharma2020/snap_data_vs_corrected.png",
-    "dec4_ours_mean.png": "quiet2015/dec4_ours_mean.png",
-    "fig4_vs_dec4.png": "quiet2015/fig4_vs_dec4.png",
+    "dec4_paircars_aia.png": "quiet2015/dec4_paircars_aia.png",
+    "dec4_cena_selfcheck.png": "quiet2015/dec4_cena_selfcheck.png",
     "dec4_paircars_ds.png": "quiet2015/dec4_paircars_ds.png",
     "dec4_paircars_cal_amp.png": "quiet2015/dec4_paircars_cal_amp.png",
     "dec4_paircars_cal_phase.png": "quiet2015/dec4_paircars_cal_phase.png",
     "dec4_paircars_gcal_amp.png": "quiet2015/dec4_paircars_gcal_amp.png",
     "dec4_paircars_gcal_phase.png": "quiet2015/dec4_paircars_gcal_phase.png",
-    "dec4_cena_briggs.png": "quiet2015/dec4_cena_briggs.png",
-    "dec4_cena_casa.png": "quiet2015/dec4_cena_casa.png",
-    "dec4_cena_fullfield.png": "quiet2015/dec4_cena_fullfield.png",
-    "dec4_cena_on_source.png": "quiet2015/dec4_cena_on_source.png",
-    "dec4_cena_phased.png": "quiet2015/dec4_cena_phased.png",
     "dec3_cena_phased.png": "quiet2015/dec3_cena_phased.png",
     "dec3_noon_rohit_mean.png": "quiet2015/dec3_noon_rohit_mean.png",
     "dec8_ours_mean.png": "quiet2015/dec8_ours_mean.png",
     "dec8_casa_vs_paircars.png": "quiet2015/dec8_casa_vs_paircars.png",
     "dec4_casa_vs_paircars.png": "quiet2015/dec4_casa_vs_paircars.png",
-    "dec4_casa_vs_aia.png": "quiet2015/dec4_casa_vs_aia.png",
-    "dec1_casa_vs_aia.png": "quiet2015/dec1_casa_vs_aia.png",
-    "dec1_ours_mean.png": "quiet2015/dec1_ours_mean.png",
-    "dec1_cena_phased.png": "quiet2015/dec1_cena_phased.png",
+    "dec1_casa_vs_paircars.png": "quiet2015/dec1_casa_vs_paircars.png",
+    "dec1_cena_selfcheck.png": "quiet2015/dec1_cena_selfcheck.png",
     "dec1_paircars_aia.png": "quiet2015/dec1_paircars_aia.png",
     "march26_mean.png": "quiet2015/march26_mean.png",
     "march26_casa_vs_paircars.png": "quiet2015/march26_casa_vs_paircars.png",
@@ -729,46 +743,89 @@ def day_body(d: dict, media: dict[str, str]) -> str:
         pfx = "../"
         return (
             head_block
+            + '<h2 class="section">CASA with Cen A bandpass, against P-AIRCARS</h2>\n'
             + figure(
                 media, "dec4_casa_vs_paircars.png",
-                f"{d['heading']}, CASA SuperUniform and P-AIRCARS, 108 / 162 / 217 / 240 MHz ",
-                "CASA SuperUniform, mean of 579 × 0.5 s, against P-AIRCARS, "
-                "one map over the scan (03:50:07–03:54:46 UT), with AIA 193 Å (Fe XII) near 03:52 UT. "
-                "Radio colour scale 0–1.40 million K. "
-                "Peaks CASA 1.13 / 1.20 / 1.10 / 1.14 MK; P-AIRCARS 1.00 / 0.91 / 1.38 / 0.99 MK. "
-                "CASA flux uses Haslam 1982 at this pointing. "
-                "White contours on P-AIRCARS and AIA are the CASA 50 % and 80 %.",
-                prefix=pfx,
-            )
-            + figure(
-                media, "dec4_ours_mean.png",
-                f"{d['heading']}, 108 / 162 / 217 / 240 MHz ",
-                "CASA SuperUniform, mean of 579 × 0.5 s. "
-                "Peaks 1.13 / 1.20 / 1.10 / 1.14 million K. "
-                "Whole-Sun flux 3.39 / 7.97 / 12.91 / 8.72 solar flux units with "
-                "Haslam 1982 at this pointing (T<sub>Sky</sub> 2576 / 859 / 354 / 257 K). "
-                "240 MHz Mohan F(ν) = 868; that panel is not a disk. "
-                "Until 1 December 2026 this page used Oberoi 2017 Table 1 (a 2013 pointing, "
-                "zenith angle 36°, T<sub>Sky</sub> 550 / 212 / 144 / 140 K). That sky is "
-                "1.6–4× too cold for this near-zenith scan, so the peaks were "
-                "0.29 / 0.33 / 0.51 / 0.70 million K. The measured r<sub>N</sub> is unchanged "
-                "and matches 3 December.",
-                prefix=pfx,
-            )
-            + figure(
-                media, "fig4_vs_dec4.png",
-                "3 December remake above, 4 December below ",
-                "Each panel scaled to its own peak. "
-                f"Top: {FIG4_HEADING}. Bottom: {d['heading']}.",
+                f"{d['heading']}, CASA SuperUniform with Cen A bandpass, P-AIRCARS and AIA 193 Å, "
+                "108 / 162 / 217 / 240 MHz",
+                "Left: CASA SuperUniform, Hogbom niter 8000, 582 × 0.5 s frames per band. "
+                "The phase-only bandpass from Cen A 1133236576 is applied (amplitudes set to 1, "
+                "calwt off), and the frames are imaged from CORRECTED_DATA. Mohan &amp; Oberoi 2017 "
+                "5σ, Haslam 1982 at this pointing, mean of the kept frames, rotated by +15.0° to "
+                "solar north. Middle: P-AIRCARS, one 280 s map (as below). Right: AIA 193 Å at "
+                "03:52:27 UT with the CASA 50 % (dashed) and 80 % contours. Each radio panel has "
+                "its own colour scale. Mohan 5σ kept 579 of 582 frames in every band. "
+                "CASA peaks 1.13 / 1.20 / 1.10 / 1.14 MK; P-AIRCARS 1.00 / 0.91 / 1.38 / 0.99 MK. "
+                "CASA / P-AIRCARS ratios: 1.13 / 1.32 / 0.79 / 1.15. "
+                "Whole-Sun flux 3.39 / 7.97 / 12.91 / 8.72 solar flux units "
+                "(T<sub>Sky</sub> 2576 / 859 / 354 / 257 K). "
+                "Position: the centroid of the CASA emission above 50 % of its peak lies "
+                "(−170″, −334″), (−146″, −284″), (−120″, −248″), (−314″, −216″) from the "
+                "P-AIRCARS one at 108 / 162 / 217 / 240 MHz (solar X, Y). On 1 December the same "
+                "measure gives 168–193″ south. Cen A imaged with the CASA bandpass (Calibrator, "
+                "below) is displaced as a whole by about 256″ (160″ west, 200″ south) from the "
+                "P-AIRCARS image, on both days. The CASA bandpass is therefore the likely source "
+                "of the southward shift of the Sun; the east–west part on this day is not "
+                "explained, and this is not confirmed. "
+                "240 MHz: 56 % of the CASA bandpass solutions failed the SNR cut and the "
+                "single-frame peak/rms is 10 (83 on 1 December); that panel is not a disk. "
+                "Mohan F(ν) = 37 / 17 / 50 / 868. "
+                "Until 1 December 2026 the CASA flux used Oberoi 2017 Table 1 (a 2013 pointing), "
+                "1.6–4× too cold a sky for this scan; the peaks were 0.29 / 0.33 / 0.51 / 0.70 MK.",
                 prefix=pfx,
             )
             + '<h2 class="section">P-AIRCARS</h2>\n'
+            + figure(
+                media, "dec4_paircars_aia.png",
+                f"{d['heading']}, P-AIRCARS 108 / 162 / 217 / 240 MHz, AIA 193 Å with P-AIRCARS contours",
+                "P-AIRCARS, bandpass and gains from Cen A 1133236576, then intensity "
+                "self-calibration on the Sun. One Stokes I map per band over 280 s from "
+                "03:50:06 UT, Briggs 0, primary-beam corrected, 1.28 MHz per channel. Top: "
+                "Rayleigh–Jeans brightness temperature with each map's restoring beam, colour "
+                "scale 0–1.4 million K. Bottom: AIA 193 Å (Fe XII) at 03:52:27 UT with that band's "
+                "50 % (dashed) and 80 % contours. Peaks 1.00 / 0.91 / 1.38 / 0.99 MK at "
+                "107.52 / 161.28 / 217.59 / 240.63 MHz (712 / 718 / 1158 / 833 Jy/beam). "
+                "Beams 290″ × 259″, 205″ × 181″, 158″ × 137″, 144″ × 124″. All four bands are "
+                "disks. At 217 and 240 MHz the brightest emission is on the west half, at about "
+                "(+500″, −300″), with a second source near (−500″, +100″).",
+                prefix=pfx,
+            )
             + (
                 '<p class="note">Calibration, self-calibration, apply, flagging and the '
-                "dynamic spectrum finished on 29 November. Stokes I imaging finished on "
-                "30 November, 03:50:07–03:54:46 UT (interior of the samples "
-                "03:50:06.50–03:54:46.50). All four bands Successful.</p>\n"
+                "dynamic spectrum finished on 29 November 2026; Stokes I imaging on 30 November, "
+                "all four bands Successful. Products in /scratch/andre_csillaghy/paircars/out/"
+                "1133236216_ch{84-85,125-126,169-170,187-188}.</p>\n"
             )
+            + '<h2 class="section">Calibrator</h2>\n'
+            + (
+                '<p class="note">Catalogue calibrator: Cen A 1133236576, 03:56 UT, 6 min after '
+                "the Sun scan, elevation 46° (76° on 1 December). Metafits delay centre "
+                "13h10m37s −39d53m26s, 4.2° from NGC 5128. Both CASA and P-AIRCARS take their "
+                "bandpass from this scan. CASA bandpass solutions failing SNR 3: 11 / 16 / 31 / "
+                "56 % at 108 / 162 / 217 / 240 MHz, median phase scatter across channels "
+                "1.8 / 2.2 / 7.1 / 58° (1 December: 4 / 18 / 11 / 26 %, 2.1 / 6.6 / 1.9 / 9.8°). "
+                "Phase-shifting the calibrator to NGC 5128 before the solve gives the same "
+                "solutions.</p>\n"
+            )
+            + figure(
+                media, "dec4_cena_selfcheck.png",
+                "Cen A 1133236576, 4 December 2015 03:56 UT, imaged with the CASA and the "
+                "P-AIRCARS bandpass, 108 / 162 / 217 / 240 MHz",
+                "Cen A imaged with each pipeline's own bandpass applied to the calibrator itself "
+                "(made 1 December 2026). Briggs 0, 40″ cells, Hogbom niter 3000, phase centre "
+                "NGC 5128 (cyan cross). Top: the CASA phase-only bandpass used for the CASA Sun "
+                "maps (amplitudes set to 1, so the scale is uncalibrated). Peak/rms "
+                "426 / 342 / 155 / 41. Bottom: the P-AIRCARS bandpass (Cen A sky model, Jy/beam). "
+                "Peaks 296 / 227 / 71 / 53 Jy/beam; peak/rms 671 / 775 / 359 / 231. Both show "
+                "the inner double lobes along position angle ≈ 55°. With the P-AIRCARS bandpass "
+                "the north-east lobe is brightest (256–283″ from NGC 5128), with NGC 5128 between "
+                "the lobes. With the CASA bandpass the whole double is shifted so that the "
+                "north-east lobe sits on NGC 5128. At 240 MHz the CASA image sits on a broad "
+                "smear.",
+                prefix=pfx,
+            )
+            + pointing_figure(media, d, prefix=pfx)
+            + '<h2 class="section">P-AIRCARS steps</h2>\n'
             + figure(
                 media, "dec4_paircars_ds.png",
                 f"{d['heading']}, P-AIRCARS dynamic spectra after solutions ",
@@ -804,42 +861,26 @@ def day_body(d: dict, media: dict[str, str]) -> str:
                 "Calibrator field flagged 6.5 %; Sun 10.6 % (channel 84).",
                 prefix=pfx,
             )
-            + '<h2 class="section">Calibrator</h2>\n'
-            + (
-                '<p class="note">The metafits delay centre is 13h10m37s −39d53m26s, '
-                "4.2° from NGC 5128 (13h25m28s −43d01m09s). The first snapshots were "
-                "centred on that empty field. The white cross below is NGC 5128.</p>\n"
-            )
-            + figure(
-                media, "dec4_cena_fullfield.png",
-                "108 MHz SuperUniform, full field, metafits pointing and Cen A marked ",
-                "Uncalibrated DATA, 4 s, 50″ cells. Cyan: metafits delay centre. "
-                "White: NGC 5128, 4.2° south-east. That offset is why a crop on the "
-                "pointing shows no source.",
-                prefix=pfx,
-            )
-            + figure(
-                media, "dec4_cena_phased.png",
-                "Cen A 1133236576, Briggs 0, phase centre NGC 5128, 108 / 162 / 217 / 240 MHz ",
-                "Uncalibrated DATA, full scan, 40″ cells. White cross: NGC 5128. "
-                "108 MHz shows extended emission about 0.5° west of the nucleus; "
-                "162–240 MHz remain sidelobe-dominated. This is not a clean map of the lobes: "
-                "the delay centre is still 4.2° away, and there is no calibration on DATA.",
-                prefix=pfx,
-            )
-            + pointing_figure(media, d, prefix=pfx)
-            + f'<p class="note"><a href="{FIG4_OBSID}.html">{e(FIG4_HEADING)}</a></p>'
         )
     if d["obsid"] == "1132976944":
-        return head_block + figure(
-            media, "dec1_casa_vs_aia.png",
-            f"{d['heading']}, CASA SuperUniform and AIA 193 Å, 108 / 162 / 217 / 240 MHz ",
-            "CASA SuperUniform, 0.5 s, DATA column (no calibrator applycal), "
-            "with AIA 193 Å (Fe XII) near 03:51 UT. Haslam 1982 at this pointing. "
-            "Mohan 5σ kept 579 / 45 / 10 / 5 of 582 frames. "
-            "Peaks 3.31 / 562 / 445 / 457 MK. Whole-Sun flux 3.63 / 8.05 / 13.4 / 8.97 solar flux units. "
-            "108 MHz is a disk. 162, 217 and 240 MHz are not quiet-Sun maps: Mohan dropped almost every frame. "
-            "White contours on AIA are the CASA 50 % and 80 %.",
+        return head_block + '<h2 class="section">CASA with Cen A bandpass, against P-AIRCARS</h2>\n' + figure(
+            media, "dec1_casa_vs_paircars.png",
+            f"{d['heading']}, CASA SuperUniform with Cen A bandpass, P-AIRCARS and AIA 193 Å, "
+            "108 / 162 / 217 / 240 MHz",
+            "Left: CASA SuperUniform, Hogbom niter 8000, 582 × 0.5 s frames per band. "
+            "The phase-only bandpass from Cen A 1132966928 is applied (amplitudes set to 1, calwt off), "
+            "and the frames are imaged from CORRECTED_DATA. Mohan &amp; Oberoi 2017 5σ, Haslam 1982 at "
+            "this pointing, mean of the kept frames, rotated by +16.2° to solar north. "
+            "Middle: P-AIRCARS, one 280 s map (as below). Right: AIA 193 Å at 03:51:15 UT with the "
+            "CASA 50 % (dashed) and 80 % contours. Each radio panel has its own colour scale. "
+            "Mohan 5σ kept 579 of 582 frames in every band. "
+            "CASA peaks 1.27 / 1.40 / 1.50 / 0.77 MK; P-AIRCARS 0.98 / 0.91 / 1.58 / 1.24 MK. "
+            "CASA / P-AIRCARS ratios: 1.30 / 1.53 / 0.95 / 0.62. "
+            "Whole-Sun flux 3.63 / 8.05 / 13.4 / 8.97 solar flux units. "
+            "Both pipelines show a disk in all four bands. At 162–240 MHz both show the compact "
+            "source on the north-west limb, on the bright 193 Å emission, and both show the "
+            "brightest emission south of disk centre at 108 MHz. The cause of the band-dependent "
+            "peak ratio is not established.",
             prefix="../",
         ) + '<h2 class="section">P-AIRCARS</h2>\n' + figure(
             media, "dec1_paircars_aia.png",
@@ -864,13 +905,25 @@ def day_body(d: dict, media: dict[str, str]) -> str:
         ) + '<h2 class="section">Calibrator</h2>\n' + (
             '<p class="note">Catalogue calibrator: Cen A 1132966928, 01:02 UT, 2.8 h before noon. '
             "Metafits delay centre 13h26m51s −40d20m, about 2.7° from NGC 5128. "
-            "Same delay-centre offset as on 3 and 4 December.</p>\n"
+            "Same delay-centre offset as on 3 and 4 December. "
+            "Both CASA and P-AIRCARS take their bandpass from this scan. P-AIRCARS solves on 32 s "
+            "(01:02:31–01:03:03 UT) against a Cen A sky model, applies the result to the Sun, "
+            "then self-calibrates.</p>\n"
         ) + figure(
-            media, "dec1_cena_phased.png",
-            "Cen A 1132966928, 2015-12-01 01:02 UT, Briggs 0, phase centre NGC 5128 ",
-            "Uncalibrated DATA, 40″ cells. White cross: NGC 5128. "
-            "108 MHz shows extended emission west of the nucleus; 162–240 MHz are sidelobe-dominated. "
-            "Peaks 28.7 / 46.7 / 7.2 / 1.6 Jy/beam. Same delay-centre offset as on 3 and 4 December.",
+            media, "dec1_cena_selfcheck.png",
+            "Cen A 1132966928, 1 December 2015 01:02 UT, imaged with the CASA and the P-AIRCARS "
+            "bandpass, 108 / 162 / 217 / 240 MHz",
+            "Cen A imaged with each pipeline's own bandpass applied to the calibrator itself "
+            "(made 1 December 2026). Briggs 0, 40″ cells, Hogbom niter 3000, phase centre NGC 5128 "
+            "(cyan cross). Top: the CASA phase-only bandpass used for the CASA Sun maps (amplitudes "
+            "set to 1, so the scale is uncalibrated). Peak/rms 486 / 246 / 379 / 186. Bottom: the "
+            "P-AIRCARS bandpass (Cen A sky model, Jy/beam), the one applied to the Sun before "
+            "self-calibration. Peaks 522 / 336 / 171 / 151 Jy/beam; peak/rms 1019 / 572 / 1098 / 403. "
+            "Both show the inner double lobes along position angle ≈ 55°. With the P-AIRCARS "
+            "bandpass the north-east lobe is brightest (peak 256–283″ from NGC 5128). With the CASA "
+            "bandpass the brightest pixel lies on NGC 5128 itself, between the lobes. That central "
+            "peak may come from solving against a point-source model at the phase centre; this is "
+            "not confirmed.",
             prefix="../",
         ) + pointing_figure(media, d, prefix="../")
     if d["obsid"] == "1133581016":
@@ -980,6 +1033,17 @@ def fig4_page(media: dict[str, str], noon: dict | None) -> str:
             "AIA 193 Å (Fe XII) is the EUV reference. "
             "Peaks at 108 MHz: 0.89 / 0.89 / 0.82 / 0.83 million K. "
             "At 162 MHz: 0.99 / 1.01 / 0.88 / 0.90. At 217 and 240 MHz P-AIRCARS is noise.",
+            prefix=p,
+        ),
+        figure(
+            media, "rapthor_1133149192_ch84_A.png",
+            "P-AIRCARS without and with self-cal, rapthor cycles 1 and 3, AIA 193 Å",
+            "Rapthor, phase-only self-calibration in one direction, 3 cycles, on the P-AIRCARS "
+            "calibrated visibilities without self-cal (3C444 1133161488), coarse channel 84, "
+            "107.5 MHz, one map over the scan. Same 3C444 flux scale in all panels; AIA 193 Å with "
+            "50 % / 80 % contours. Peaks 0.83 / 0.82 / 0.79 / 0.87 million K; flux within 2 R☉ "
+            "28.3 / 27.5 / 27.0 / 27.6 kJy. Rapthor cycle 1 matches P-AIRCARS without self-cal; "
+            "by cycle 3 the 80 % contour covers only the southern ridge.",
             prefix=p,
         ),
         figure(
@@ -1151,6 +1215,12 @@ def runs_page() -> str:
 <tr>
   <td>3 December 2015, 03:39–03:44 UT</td>
   <td class="mono">1133149192</td>
+  <td>Rapthor (rapthor-mwa), phase-only self-cal, one direction, 3 cycles, channel 84, on P-AIRCARS 3C444-calibrated visibilities</td>
+  <td>Disk. Peak 0.87 million K, 27.6 kJy within 2 R☉ (P-AIRCARS 0.82, 27.5 kJy).</td>
+</tr>
+<tr>
+  <td>3 December 2015, 03:39–03:44 UT</td>
+  <td class="mono">1133149192</td>
   <td>Haslam 1982 sky at this pointing, 4×4 array factor</td>
   <td>2.9 / 6.5 / 11.7 / 8.2 solar flux units</td>
 </tr>
@@ -1163,8 +1233,14 @@ def runs_page() -> str:
 <tr>
   <td>4 December 2015, 03:49–03:54 UT</td>
   <td class="mono">1133236216</td>
-  <td>CASA SuperUniform, Hogbom niter 8000, 579 × 0.5 s, Mohan 5σ, Haslam 1982 flux at this pointing</td>
-  <td>1.13 / 1.20 / 1.10 / 1.14 million K. 240 MHz F(ν) = 868.</td>
+  <td>CASA SuperUniform, Hogbom niter 8000, 582 × 0.5 s, Cen A 1133236576 phase-only bandpass, Mohan 5σ, Haslam 1982 at this pointing</td>
+  <td>Peaks 1.13 / 1.20 / 1.10 / 1.14 MK. Kept 579 / 579 / 579 / 579 of 582 frames. 240 MHz is not a disk.</td>
+</tr>
+<tr>
+  <td>4 December 2015, 03:49–03:54 UT</td>
+  <td class="mono">1133236216</td>
+  <td>P-AIRCARS, 280 s, Cen A 1133236576, pairs 84–85 / 125–126 / 169–170 / 187–188</td>
+  <td>1.00 / 0.91 / 1.38 / 0.99 million K (Rayleigh–Jeans).</td>
 </tr>
 <tr>
   <td>8 December 2015, 03:36–03:41 UT</td>
@@ -1189,6 +1265,12 @@ def runs_page() -> str:
   <td class="mono">1111376776</td>
   <td>P-AIRCARS, 280 s, 3C444 1111367952, four pairs</td>
   <td>0.53 / 3.44 / 2.18 / 1.42 million K (Rayleigh–Jeans).</td>
+</tr>
+<tr>
+  <td>1 December 2015, 03:48–03:53 UT</td>
+  <td class="mono">1132976944</td>
+  <td>CASA SuperUniform, Hogbom niter 8000, 582 × 0.5 s, Cen A 1132966928 phase-only bandpass, Mohan 5σ, Haslam 1982 at this pointing</td>
+  <td>Peaks 1.27 / 1.40 / 1.50 / 0.77 MK. Kept 579 / 579 / 579 / 579 of 582 frames.</td>
 </tr>
 <tr>
   <td>1 December 2015, 03:48–03:53 UT</td>

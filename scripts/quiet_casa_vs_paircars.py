@@ -92,16 +92,7 @@ EVENTS = (
         "pc_obsid": "1133581016",
         "casa_kind": "casa",
     },
-    {
-        "name": "dec4",
-        "out": "dec4_casa_vs_paircars.png",
-        "title": "4 December 2015, 03:50–03:55 UT",
-        "obs_time": "2015-12-04T03:52:27",
-        "casa_dir": DATA / "dec4",
-        "casa_n": 579,
-        "pc_obsid": "1133236216",
-        "casa_kind": "casa",
-    },
+    # 4 December: scripts/dec4_casa_vs_paircars_cal.py (1 December layout).
     {
         "name": "march26",
         "out": "march26_casa_vs_paircars.png",
