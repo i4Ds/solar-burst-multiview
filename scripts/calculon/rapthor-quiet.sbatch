@@ -31,7 +31,7 @@ ST=$HOME/overnight/rapthor_$RUN.md
 mkdir -p "$D/input" "$D/tmp" "$HOME/overnight"
 note() { echo "- $(date '+%Y-%m-%d %H:%M') $*" >> "$ST"; }
 echo "# rapthor $RUN, job $SLURM_JOB_ID on $(hostname)" > "$ST"
-trap 'note "exited with code $? (log ~/mwa/logs/rapthor-$SLURM_JOB_ID.out, rapthor log $D/logs)"' EXIT
+trap 'rc=$?; rm -rf "/tmp/rapthor_$SLURM_JOB_ID"; note "exited with code $rc (log ~/mwa/logs/rapthor-$SLURM_JOB_ID.out, rapthor log $D/logs)"' EXIT
 
 ms=$(basename "$SRC_MS")
 [[ -d $D/input/$ms ]] || cp -a "$SRC_MS" "$D/input/"
@@ -39,7 +39,10 @@ cp "$CONF/quiet_$RUN.parset" "$D/run.parset"
 cp "$CONF"/strategy_*.py "$D/"
 note "input $SRC_MS copied"
 
-export TMPDIR=$D/tmp
+# Short, node-local TMPDIR: PyBDSF multiprocessing opens AF_UNIX sockets under it,
+# and paths under /scratch/$USER/rapthor/<run>/tmp/toil-... pass the 108-char limit.
+export TMPDIR=/tmp/rapthor_$SLURM_JOB_ID
+mkdir -p "$TMPDIR"
 BINDS=/scratch,/mnt/nas05
 if [[ ${NMITER_FIXED:-0} == 1 ]]; then
   src=$(singularity exec "$RAPTHOR_SIF" readlink -f /opt/view/lib/python3.12/site-packages/rapthor/lib/sector.py)
