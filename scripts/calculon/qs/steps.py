@@ -52,6 +52,7 @@ def day_of(obsid: str):
 # ------------------------------------------------------------------ data stages
 
 def _members(tar: Path, cache: Path) -> list[str]:
+    cache.parent.mkdir(parents=True, exist_ok=True)
     if not cache.exists():
         with tarfile.open(tar) as t:
             cache.write_text("\n".join(m.name for m in t.getmembers()))

@@ -26,7 +26,7 @@ slurm:
 
 # Resources per stage (sbatch -c / --mem / --time).
 resources:
-  locate:     {cpus: 1,  mem: 2G,   time: "00:30:00"}
+  locate:     {cpus: 1,  mem: 4G,   time: "03:00:00"}   # lists ~120 GB tars on the NAS
   submit:     {cpus: 1,  mem: 2G,   time: "00:15:00"}
   download:   {cpus: 2,  mem: 4G,   time: "23:59:00"}
   extract:    {cpus: 2,  mem: 4G,   time: "06:00:00"}
