@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """1 December 2015: Cen A 1132966928 imaged with each pipeline's own bandpass.
 
-Rows: CASA phase-only bandpass (as applied to the Sun for the CASA maps);
+Rows: CASA phase-only bandpass solved against the GGSM sky model of Cen A
+(hyperdrive vis-simulate, as P-AIRCARS does), as applied to the Sun for the CASA maps;
 P-AIRCARS bandpass (as applied to the Sun before self-calibration).
 Columns 108 / 162 / 217 / 240 MHz. Briggs 0, phase centre NGC 5128 (white cross).
 
     python scripts/dec1_cena_selfcheck.py [FITS_DIR]
 
 FITS_DIR defaults to data/quiet2015/dec1_cena_selfcheck, from
-/scratch/$USER/mwa/quiet_noon/1132966928/selfcheck/{108,162,217,240}MHz_{casa,paircars}.fits.
+/scratch/$USER/mwa/quiet_noon/1132966928/selfcheck/{108,162,217,240}MHz_{casa_model,paircars}.fits.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from astropy.io import fits
 
 REPO = Path(__file__).resolve().parents[1]
 BANDS = ("108", "162", "217", "240")
-ROWS = (("casa", "CASA phase-only bandpass"), ("paircars", "P-AIRCARS bandpass"))
+ROWS = (("casa_model", "CASA phase-only bandpass,\nGGSM sky model"), ("paircars", "P-AIRCARS bandpass"))
 FOV = 5000.0
 
 

@@ -2,8 +2,8 @@
 """1 December 2015, 03:48–03:53 UT: CASA remake against P-AIRCARS, with AIA 193 Å.
 
 Rows 108 / 162 / 217 / 240 MHz. Columns:
-  CASA SuperUniform 0.5 s frames, Cen A 1132966928 phase-only bandpass applied
-  (CORRECTED_DATA), Mohan 5σ, Haslam 1982 at this pointing, mean T_B;
+  CASA SuperUniform 0.5 s frames, Cen A 1132966928 phase-only bandpass solved
+  against the GGSM sky model (scripts/calculon/cena_model) and applied (CORRECTED_DATA), Mohan 5σ, Haslam 1982 at this pointing, mean T_B;
   P-AIRCARS, one 280 s map (Rayleigh–Jeans);
   AIA 193 Å with the CASA 50 % (dashed) and 80 % contours.
 Each radio panel has its own colour scale (its own peak).
@@ -11,8 +11,9 @@ Each radio panel has its own colour scale (its own peak).
     python scripts/dec1_casa_vs_paircars.py [CASA_DIR]
     python scripts/dec1_casa_vs_paircars.py --highlight   # 3 x 4 landscape, both contours on AIA
 
-CASA_DIR defaults to data/quiet2015/dec1_cal (mean_tb_raw from calculon,
-/scratch/$USER/mwa/quiet_noon/1132976944/mean_tb_raw).
+CASA_DIR defaults to data/quiet2015/dec1_model (mean_tb_model from calculon,
+/scratch/$USER/mwa/quiet_noon/1132976944/mean_tb_model). data/quiet2015/dec1_cal holds the
+earlier point-model bandpass maps (offset ~200" south).
 """
 
 from __future__ import annotations
@@ -110,7 +111,7 @@ def highlight(casa_dir: Path, pang: float, aia, aia_ext, lo, hi) -> Path:
 
 def main() -> int:
     args = [a for a in sys.argv[1:] if a != "--highlight"]
-    casa_dir = Path(args[0]) if args else DATA / "dec1_cal"
+    casa_dir = Path(args[0]) if args else DATA / "dec1_model"
     pang = float(sun.P(Time(AIA_TIME)).to_value("deg"))
     aia_path = ensure_aia193(AIA_TIME)
     aia, aia_ext = aia_hpc_cutout(aia_path, fov_arcsec=AIA_FOV)
@@ -125,7 +126,7 @@ def main() -> int:
         c = load_casa(casa_dir / f"{lab}MHz_tb.npz", pang)
         p = load_paircars(DATA / f"{OBSID}_ch{pair}_quiet.npz", tgt)
         im, cpk = radio(axes[i, 0], c["tb"], c["extent"], c["beam"],
-                        "CASA SuperUniform, Cen A bandpass" if i == 0 else None)
+                        "CASA SuperUniform, Cen A bandpass (sky model)" if i == 0 else None)
         fig.colorbar(im, ax=axes[i, 0], fraction=0.046, pad=0.02, label="MK")
         im, ppk = radio(axes[i, 1], p["tb"], p["extent"], p["beam"],
                         "P-AIRCARS, one 280 s map" if i == 0 else None)
