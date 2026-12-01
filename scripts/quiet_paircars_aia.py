@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""P-AIRCARS quiet-Sun maps with AIA 193 Å, one figure per scan.
+
+Top row: P-AIRCARS Stokes I, primary-beam corrected, Rayleigh–Jeans T_B
+with the restoring beam of each image, one colour scale for the four bands.
+Bottom row: AIA 193 Å (Fe XII) nearest the scan midpoint, with that band's
+P-AIRCARS contours at 50 % and 80 % of its peak. Both rows solar north up.
+
+    python scripts/quiet_paircars_aia.py 1132976944
+
+Cubes: data/quiet2015/<obsid>_ch<pair>_quiet.npz (from the pbcor HPC FITS
+on calculon). AIA: data/quiet2015/aia/aia193_<YYYYmmddTHHMMSS>.fits, fetched
+with sunpy Fido when missing.
+"""
+
+from __future__ import annotations
+
+import argparse
+import shutil
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import astropy.units as u
+import matplotlib.pyplot as plt
+import numpy as np
+import sunpy.visualization.colormaps  # noqa: F401  registers sdoaia193
+from astropy.time import Time
+from matplotlib.patches import Circle, Ellipse
+
+from solarburst.config import REPO_ROOT
+from solarburst.maps import aia_hpc_cutout, beam_solid_angle_sr
+
+DATA = REPO_ROOT / "data" / "quiet2015"
+AIA_DIR = DATA / "aia"
+OUTDIR = REPO_ROOT / "figures" / "quiet2015"
+RSUN = 958.0
+FOV = 2500.0
+AIA_FOV = 1400.0
+CUT_FRAC = 0.12
+K_B, C = 1.380649e-23, 299792458.0
+BANDS = (
+    ("108", "84-85", 108.0),
+    ("162", "125-126", 162.0),
+    ("217", "169-170", 217.0),
+    ("240", "187-188", 240.0),
+)
+EVENTS = {
+    "1132976944": {
+        "tag": "dec1",
+        "title": "1 December 2015, 03:48–03:53 UT",
+        "aia_time": "2015-12-01T03:51:15",
+        "cal": "Cen A 1132966928",
+    },
+}
+
+
+def ensure_aia193(iso: str) -> Path:
+    AIA_DIR.mkdir(parents=True, exist_ok=True)
+    dest = AIA_DIR / f"aia193_{Time(iso).strftime('%Y%m%dT%H%M%S')}.fits"
+    if dest.is_file() and dest.stat().st_size > 1_000_000:
+        return dest
+    from sunpy.net import Fido, attrs as a
+
+    t = Time(iso)
+    res = Fido.search(a.Time((t - 40 * u.s).isot, (t + 40 * u.s).isot),
+                      a.Instrument.aia, a.Wavelength(193 * u.angstrom))
+    if res.file_num == 0:
+        raise FileNotFoundError(f"no AIA 193 Å near {iso}")
+    starts = Time(res[0]["Start Time"])
+    idx = int(np.argmin(np.abs((starts - t).to_value("s"))))
+    got = Fido.fetch(res[0, idx], path=str(AIA_DIR / "{file}"))
+    if not got:
+        raise FileNotFoundError(f"AIA 193 Å download failed for {iso}")
+    shutil.copy2(got[0], dest)
+    return dest
+
+
+def load_paircars(path: Path, target_mhz: float) -> dict:
+    z = np.load(path)
+    freqs = np.asarray(z["freqs"], dtype=np.float64)
+    chan = int(np.argmin(np.abs(freqs - target_mhz)))
+    img = np.nanmean(np.asarray(z["data"], dtype=np.float64)[:, chan], axis=0)
+    nu = float(freqs[chan]) * 1e6
+    bmaj, bmin = (float(x) for x in z["beams"][chan][:2])
+    bpa = float(z["beams"][chan][2]) if len(z["beams"][chan]) > 2 else 0.0
+    omega = beam_solid_angle_sr(bmaj / 3600.0, bmin / 3600.0)
+    tb_mk = img * 1e-26 * C**2 / (2.0 * K_B * nu**2 * omega) / 1e6
+    return {
+        "tb": tb_mk,
+        "jybeam": img,
+        "extent": np.asarray(z["extent"], dtype=np.float64),
+        "beam": (bmaj, bmin, bpa),
+        "freq_mhz": nu / 1e6,
+        "time": str(z["times"][0]),
+    }
+
+
+def limbs(ax) -> None:
+    for r in (1, 2):
+        ax.add_patch(Circle((0, 0), r * RSUN, fill=False, color="brown", lw=1.1))
+
+
+def plot(obsid: str) -> Path:
+    ev = EVENTS[obsid]
+    recs = [(lab, load_paircars(DATA / f"{obsid}_ch{pair}_quiet.npz", tgt))
+            for lab, pair, tgt in BANDS]
+    vmax = float(np.ceil(max(np.nanmax(r["tb"]) for _, r in recs) * 10.0) / 10.0)
+    aia_path = ensure_aia193(ev["aia_time"])
+    aia, aia_ext = aia_hpc_cutout(aia_path, fov_arcsec=AIA_FOV)
+    pos = aia[np.isfinite(aia) & (aia > 0)]
+    lo, hi = np.percentile(pos, [1, 99.7])
+
+    fig, axes = plt.subplots(2, 4, figsize=(17.5, 9.4), constrained_layout=True)
+    im = None
+    for j, (lab, r) in enumerate(recs):
+        ax = axes[0, j]
+        tb = r["tb"]
+        peak = float(np.nanmax(tb))
+        im = ax.imshow(np.where(tb > CUT_FRAC * peak, tb, np.nan), origin="lower",
+                       extent=r["extent"], cmap="jet", vmin=0.0, vmax=vmax,
+                       interpolation="nearest")
+        ax.contour(tb, levels=[f * peak for f in (0.5, 0.8)], extent=r["extent"],
+                   origin="lower", colors="black", linewidths=0.7)
+        limbs(ax)
+        bmaj, bmin, bpa = r["beam"]
+        ax.add_patch(Ellipse((-2000, -2000), bmin, bmaj, angle=-bpa,
+                             fill=False, color="black", lw=1.0))
+        ax.set_xlim(-FOV, FOV)
+        ax.set_ylim(-FOV, FOV)
+        ax.set_aspect("equal")
+        ax.set_title(f"P-AIRCARS {r['freq_mhz']:.2f} MHz", fontsize=11)
+        ax.text(0.03, 0.97, f"peak {peak:.2f} MK", transform=ax.transAxes, va="top",
+                fontsize=9, color="white",
+                bbox=dict(boxstyle="round,pad=0.15", fc="black", alpha=0.5, lw=0))
+
+        ax = axes[1, j]
+        ax.imshow(np.clip(aia, lo, hi), origin="lower", extent=aia_ext,
+                  cmap="sdoaia193", norm=matplotlib.colors.PowerNorm(0.35, lo, hi))
+        ax.contour(tb, levels=[0.5 * peak], extent=r["extent"], origin="lower",
+                   colors="white", linewidths=0.9, linestyles="dashed")
+        ax.contour(tb, levels=[0.8 * peak], extent=r["extent"], origin="lower",
+                   colors="cyan", linewidths=1.1)
+        ax.add_patch(Circle((0, 0), RSUN, fill=False, color="white", lw=0.6, alpha=0.6))
+        ax.set_xlim(-AIA_FOV, AIA_FOV)
+        ax.set_ylim(-AIA_FOV, AIA_FOV)
+        ax.set_aspect("equal")
+        ax.set_title(f"AIA 193 Å + {lab} MHz contours", fontsize=11)
+        ax.set_xlabel("Solar X (arcsec)", fontsize=9)
+    axes[0, 0].set_ylabel("Solar Y (arcsec)", fontsize=9)
+    axes[1, 0].set_ylabel("Solar Y (arcsec)", fontsize=9)
+    cb = fig.colorbar(im, ax=axes[0, :], fraction=0.02, pad=0.01)
+    cb.set_label("brightness temperature (MK)")
+    t = recs[0][1]["time"]
+    fig.suptitle(
+        f"{ev['title']}. P-AIRCARS: {ev['cal']}, then intensity self-calibration; "
+        f"one 280 s Stokes I map from {t[8:10]}:{t[10:12]}:{t[12:14]} UT, Briggs 0.\n"
+        f"AIA 193 Å at {aia_path.stem[16:18]}:{aia_path.stem[18:20]}:{aia_path.stem[20:22]} UT. "
+        "Contours at 50 % (dashed) and 80 % of each band's peak.",
+        fontsize=11,
+    )
+    out = OUTDIR / f"{ev['tag']}_paircars_aia.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=120)
+    plt.close(fig)
+    print(f"wrote {out}")
+    for lab, r in recs:
+        print(f"  {lab} MHz ({r['freq_mhz']:.2f}): peak {np.nanmax(r['tb']):.2f} MK, "
+              f"{np.nanmax(r['jybeam']):.0f} Jy/beam, beam {r['beam'][0]:.0f}″×{r['beam'][1]:.0f}″")
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("obsid", nargs="+", choices=sorted(EVENTS))
+    for obsid in p.parse_args(argv).obsid:
+        plot(obsid)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
