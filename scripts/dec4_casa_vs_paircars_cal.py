@@ -77,14 +77,50 @@ def radio(ax, tb, extent, beam, title=None):
     return im, peak
 
 
+def highlight(casa_dir: Path, pang: float, aia, aia_ext, lo, hi) -> Path:
+    """Columns are bands; rows CASA, P-AIRCARS, AIA 193 with both 80 % contours."""
+    fig, axes = plt.subplots(3, 4, figsize=(17.0, 12.6), constrained_layout=True)
+    for j, (lab, pair, tgt) in enumerate(BANDS):
+        c = load_casa(casa_dir / f"{lab}MHz_tb.npz", pang)
+        p = load_paircars(DATA / f"{OBSID}_ch{pair}_quiet.npz", tgt)
+        for r, (d, name) in enumerate(((c, "CASA"), (p, "P-AIRCARS"))):
+            im, pk = radio(axes[r, j], d["tb"], d["extent"], d["beam"])
+            fig.colorbar(im, ax=axes[r, j], fraction=0.046, pad=0.02, label="million K")
+            if j == 0:
+                axes[r, j].set_ylabel(f"{name}\nSolar Y (arcsec)", fontsize=11)
+        axes[0, j].set_title(f"{lab} MHz", fontsize=13)
+        ax = axes[2, j]
+        ax.imshow(np.clip(aia, lo, hi), origin="lower", extent=aia_ext, cmap="sdoaia193",
+                  norm=PowerNorm(0.35, lo, hi))
+        for d, col in ((c, "cyan"), (p, "magenta")):
+            ax.contour(d["tb"], levels=[0.8 * np.nanmax(d["tb"])], extent=d["extent"],
+                       origin="lower", colors=col, linewidths=1.3)
+        ax.set_xlim(-AIA_FOV, AIA_FOV)
+        ax.set_ylim(-AIA_FOV, AIA_FOV)
+        ax.set_aspect("equal")
+        ax.set_xlabel("Solar X (arcsec)")
+        if j == 0:
+            ax.set_ylabel("SDO/AIA 193 Å\nSolar Y (arcsec)", fontsize=11)
+    fig.suptitle(f"Quiet Sun, {TITLE}: two pipelines, four frequencies. Bottom: 80 % contours, "
+                 "CASA (cyan) and P-AIRCARS (magenta).", fontsize=13)
+    out = OUTDIR / "dec4_quiet_sun_highlight.png"
+    fig.savefig(out, dpi=100)
+    print(f"wrote {out}")
+    return out
+
+
 def main() -> int:
-    casa_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else DATA / "dec4_cal_model"
+    args = [a for a in sys.argv[1:] if a != "--highlight"]
+    casa_dir = Path(args[0]) if args else DATA / "dec4_cal_model"
     pang = float(sun.P(Time(AIA_TIME)).to_value("deg"))
     aia_path = ensure_aia193(AIA_TIME)
     aia, aia_ext = aia_hpc_cutout(aia_path, fov_arcsec=AIA_FOV)
     pos = aia[np.isfinite(aia) & (aia > 0)]
     lo, hi = np.percentile(pos, [1, 99.7])
 
+    if "--highlight" in sys.argv:
+        highlight(casa_dir, pang, aia, aia_ext, lo, hi)
+        return 0
     fig, axes = plt.subplots(4, 3, figsize=(12.5, 16.5), constrained_layout=True)
     for i, (lab, pair, tgt) in enumerate(BANDS):
         c = load_casa(casa_dir / f"{lab}MHz_tb.npz", pang)
