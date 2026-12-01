@@ -8,6 +8,8 @@
 #         must be /scratch/$USER/rapthor/$RUN
 # SRC_MS  calibrated MS (DATA column); copied into $D/input/ so the original is untouched
 # CONF    directory holding the parset and the strategy file (configs/rapthor in the repo)
+# SKY_SCALE, SKY_SIZE  pixel size and width of the WSClean starting model
+#         (default 40asec, 1440 = 16 deg; use 30asec, 1920 at 160 MHz)
 # Status: ~/overnight/rapthor_$RUN.md (Slurm mail does not arrive on calculon).
 #SBATCH --job-name=rapthor
 #SBATCH --partition=cpu-daily
@@ -44,7 +46,8 @@ R() { singularity exec --env OPENBLAS_NUM_THREADS=1,TMPDIR="$TMPDIR" \
 if [[ ! -f $D/skymodel/init-sources-pb.txt ]]; then
   mkdir -p "$D/skymodel"
   note "WSClean starting sky model"
-  R wsclean -name "$D/skymodel/init" -size 1440 1440 -scale 40asec \
+  R wsclean -name "$D/skymodel/init" -size "${SKY_SIZE:-1440}" "${SKY_SIZE:-1440}" \
+    -scale "${SKY_SCALE:-40asec}" \
     -weight briggs 0 -multiscale -mgain 0.8 -niter 50000 \
     -auto-threshold 3 -auto-mask 5 -pol I \
     -apply-primary-beam -mwa-path /opt -save-source-list \
