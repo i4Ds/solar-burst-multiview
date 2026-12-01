@@ -45,6 +45,8 @@ K_B, C = 1.380649e-23, 299792458.0
 OBS_TIME = "3 December 2015, 03:39–03:44 UT"
 MID_TIME = "2015-12-03T03:42:04"
 AIA = DATA / "aia" / "aia193_20151203T034204.fits"
+# Rapthor coarse channel -> (P-AIRCARS pair, CASA remake band)
+CHANNELS = {"84": ("84-85", "108"), "85": ("84-85", "108"), "125": ("125-126", "162")}
 
 
 def rj_mk(jybeam, nu_hz: float, bmaj_arcsec: float, bmin_arcsec: float):
@@ -71,7 +73,8 @@ def load_rapthor(run: str, cycle: int) -> dict:
         hdu = next(h for h in hdul if h.data is not None)
         data = np.squeeze(np.asarray(hdu.data, dtype=np.float64))
         header = hdu.header.copy()
-    hpc, extent = radec_to_hpc(data, header, fov_arcsec=FOV + 100.0)
+    hpc, extent = radec_to_hpc(data, header, fov_arcsec=FOV + 100.0,
+                               cell_arcsec=min(40.0, abs(float(header["CDELT2"])) * 3600.0))
     bmaj, bmin, bpa = (float(header[k]) * (3600.0 if k != "BPA" else 1.0)
                        for k in ("BMAJ", "BMIN", "BPA"))
     nu = float(header["CRVAL3"])
@@ -80,7 +83,7 @@ def load_rapthor(run: str, cycle: int) -> dict:
             "tb": rj_mk(hpc, nu, bmaj, bmin)}
 
 
-def load_paircars(name: str, label: str, target_mhz: float = 107.5) -> dict:
+def load_paircars(name: str, label: str, target_mhz: float) -> dict:
     z = np.load(DATA / f"{name}.npz")
     freqs = np.asarray(z["freqs"], dtype=np.float64)
     chan = int(np.argmin(np.abs(freqs - target_mhz)))
@@ -105,12 +108,15 @@ def load_casa(lab: str = "108") -> dict:
 
 
 def plot(run: str, out: Path) -> Path:
+    ch = run.split("_ch")[1].split("_")[0]
+    pair, band = CHANNELS[ch]
+    r1, r3 = load_rapthor(run, 1), load_rapthor(run, 3)
     recs = [
-        load_casa("108"),
-        load_paircars("1133149192_ch84-85_noself_noself", "P-AIRCARS, no self-cal"),
-        load_paircars("1133149192_ch84-85_quiet", "P-AIRCARS, self-cal"),
-        load_rapthor(run, 1),
-        load_rapthor(run, 3),
+        load_casa(band),
+        load_paircars(f"1133149192_ch{pair}_noself_noself", "P-AIRCARS, no self-cal", r1["freq_mhz"]),
+        load_paircars(f"1133149192_ch{pair}_quiet", "P-AIRCARS, self-cal", r1["freq_mhz"]),
+        r1,
+        r3,
     ]
     vmax = float(np.ceil(max(np.nanmax(r["tb"]) for r in recs) * 10.0) / 10.0)
     aia, aia_ext = aia_hpc_cutout(AIA, fov_arcsec=AIA_FOV)
@@ -159,7 +165,7 @@ def plot(run: str, out: Path) -> Path:
     axes[0, 0].set_ylabel("Solar Y (arcsec)", fontsize=9)
     axes[1, 0].set_ylabel("Solar Y (arcsec)", fontsize=9)
     fig.colorbar(im, ax=axes[0, :], shrink=0.8, label="T_B (MK), Rayleigh–Jeans")
-    fig.suptitle(f"{OBS_TIME}  ·  108 MHz band  ·  P-AIRCARS and rapthor on the 3C444 "
+    fig.suptitle(f"{OBS_TIME}  ·  {band} MHz band, rapthor channel {ch}  ·  P-AIRCARS and rapthor on the 3C444 "
                  "flux scale, CASA remake on Haslam/Mohan  ·  time mean over the scan  ·  "
                  "solar north up", fontsize=12)
     out.parent.mkdir(parents=True, exist_ok=True)
