@@ -62,4 +62,4 @@ note "starting rapthor"
 R rapthor "$D/run.parset"
 
 note "rapthor finished; images:"
-find "$D/images" -name "*.fits" 2>/dev/null | sort >> "$ST" || true
+find "$D/images" -name "*.fits*" 2>/dev/null | sort >> "$ST" || true
