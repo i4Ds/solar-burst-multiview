@@ -78,7 +78,7 @@ def load_rapthor(run: str, cycle: int) -> dict:
     bmaj, bmin, bpa = (float(header[k]) * (3600.0 if k != "BPA" else 1.0)
                        for k in ("BMAJ", "BMIN", "BPA"))
     nu = float(header["CRVAL3"])
-    return {"label": f"rapthor A, cycle {cycle}", "jybeam": hpc, "extent": extent,
+    return {"label": f"rapthor {run.rsplit('_', 1)[1]}, cycle {cycle}", "jybeam": hpc, "extent": extent,
             "beam": (bmaj, bmin, bpa), "freq_mhz": nu / 1e6,
             "tb": rj_mk(hpc, nu, bmaj, bmin)}
 
