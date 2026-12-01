@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import os
+import sys
 import tempfile
 from pathlib import Path
 
@@ -22,6 +23,9 @@ from astropy.time import Time
 from matplotlib.patches import Circle, Ellipse
 from scipy.ndimage import rotate
 from sunpy.coordinates import sun
+
+sys.path.insert(0, str(ROOT / "scripts"))
+from quiet_casa_vs_paircars import load_aia193, show_aia  # noqa: E402
 
 OUT = ROOT / "figures" / "quiet2015" / "fig4_vs_paircars.png"
 OBS_TIME = Time("2015-12-03T03:42:04")
@@ -183,12 +187,14 @@ def main() -> None:
     if max(peaks) > vmax:
         vmax = float(np.ceil(max(peaks) * 10.0) / 10.0)
 
-    fig, axes = plt.subplots(4, 4, figsize=(14.8, 14.2))
+    aia = load_aia193(OBS_TIME.isot)
+    fig, axes = plt.subplots(4, 5, figsize=(17.6, 14.2))
     coltitles = (
-        "Rohit\nhis CASA maps (Figure 4)",
-        "Ours\nSuperUniform remake, 570 × 0.5 s",
+        "Published maps\nFigure 4, 570 × 0.5 s",
+        "CASA remake\nSuperUniform, 570 × 0.5 s",
         "P-AIRCARS\nself-cal, one map over the scan",
         "P-AIRCARS\ncalibrator only, one map over the scan",
+        "AIA 193 Å\nFe XII, 1.6 MK",
     )
     last = None
     for i, (lab, his, ours, pc, ns) in enumerate(rows):
@@ -205,6 +211,11 @@ def main() -> None:
                 xlabel=(i == 3),
                 coltitle=coltitles[j] if i == 0 else None,
             )
+        show_aia(
+            axes[i, 4], aia, his,
+            xlabel=(i == 3),
+            coltitle=coltitles[4] if i == 0 else None,
+        )
         axes[i, 0].text(
             -0.32,
             0.5,
@@ -215,22 +226,22 @@ def main() -> None:
             ha="center",
             fontsize=12,
         )
-    fig.subplots_adjust(left=0.10, right=0.90, top=0.90, bottom=0.08, wspace=0.04, hspace=0.08)
-    cb = fig.colorbar(last, ax=axes, fraction=0.025, pad=0.02)
+    fig.subplots_adjust(left=0.08, right=0.92, top=0.90, bottom=0.08, wspace=0.04, hspace=0.08)
+    cb = fig.colorbar(last, ax=axes[:, :4], fraction=0.020, pad=0.015)
     cb.set_label("brightness temperature (million K)")
     fig.suptitle(
-        "3 December 2015, observation 1133149192. Solar north up. "
-        f"Same colour scale (0–{vmax:.2f} million K).",
+        "3 December 2015, 03:39–03:44 UT. Solar north up. "
+        f"Radio colour scale 0–{vmax:.2f} million K. AIA 193 Å is the EUV reference.",
         fontsize=13,
         y=0.98,
     )
     fig.text(
         0.50,
         0.012,
-        f"Rohit and our remake were celestial north; both are rotated by "
-        f"+{p_deg:.1f}° (the P-angle that day) onto solar north. "
-        "P-AIRCARS is already solar north. White contours are Rohit's 50 % and 80 %. "
-        "At 217 and 240 MHz P-AIRCARS did not recover the disk.",
+        f"Published maps and the remake were celestial north; both are rotated by "
+        f"+{p_deg:.1f}° (P-angle) onto solar north. "
+        "P-AIRCARS and AIA are already solar north. White contours are the published 50 % and 80 %. "
+        "AIA 193 Å is Fe XII (1.6 MK), the channel in Sharma & Oberoi 2020 Figure 4.",
         ha="center",
         va="bottom",
         fontsize=9,

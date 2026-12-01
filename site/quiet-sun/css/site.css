@@ -64,47 +64,22 @@ h2.section {
   color: #3a342c;
   margin: 0 0 2rem;
 }
-.featured {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
-  gap: 1px;
-  background: var(--rule);
-  border: 1px solid var(--rule);
-  margin: 0 0 2.8rem;
-}
-.featured a {
-  display: block;
-  background: var(--paper);
-  color: inherit;
+a.map-thumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--pine);
   text-decoration: none;
-  padding: 1.15rem 1.2rem 1.3rem;
-  min-height: 100%;
 }
-.featured a:hover { background: #efe8da; text-decoration: none; }
-.featured h2 {
-  font-family: var(--serif);
-  font-weight: 600;
-  font-size: 1.35rem;
-  margin: 0 0 0.4rem;
-  letter-spacing: -0.01em;
-}
-.featured p { margin: 0; color: var(--mute); font-size: 0.92rem; }
-.featured img {
-  display: block;
-  width: 100%;
-  height: 11rem;
+a.map-thumb:hover { color: var(--sienna); text-decoration: none; }
+a.map-thumb img {
+  width: 5.4rem;
+  height: 2.7rem;
   object-fit: cover;
-  object-position: center 12%;
-  margin: 0.9rem 0 0;
+  object-position: left 20%;
+  border: 1px solid var(--rule);
   background: #1a1612;
-}
-.featured .waiting {
-  margin-top: 1.4rem;
-  font-family: var(--serif);
-  font-size: 2.4rem;
-  letter-spacing: -0.03em;
-  color: #c4b9a8;
-  line-height: 1;
+  flex-shrink: 0;
 }
 .facts {
   display: grid;
@@ -151,6 +126,17 @@ h2.section {
   font-weight: 600;
 }
 .stats span { color: var(--mute); font-size: 0.78rem; letter-spacing: 0.04em; }
+
+.highlight {
+  max-width: 52rem;
+  margin: 0 0 2.6rem;
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid var(--rule);
+}
+.highlight .lede { margin-bottom: 1.1rem; }
+.highlight .figure { margin-bottom: 0.4rem; }
+.highlight .caption { margin-bottom: 0.8rem; }
+.highlight .note { margin-bottom: 1.4rem; }
 
 .toolbar {
   display: flex;
@@ -301,8 +287,6 @@ footer {
 }
 
 @media (max-width: 860px) {
-  .featured { grid-template-columns: 1fr; }
-  .featured img { height: 9rem; }
   .facts { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 720px) {

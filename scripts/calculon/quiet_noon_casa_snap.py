@@ -68,15 +68,15 @@ def scan_start_from_metafits(metafits: Path) -> datetime:
     return datetime.fromisoformat(raw).replace(tzinfo=None)
 
 
-def n_frames_from_metafits(metafits: Path) -> int:
+def n_frames_from_metafits(metafits: Path, dt: float) -> int:
     hdr = fits.getheader(metafits)
     exp = float(hdr.get("EXPOSURE") or hdr.get("DURATION") or 296.0)
-    return int(round(exp / 0.5))
+    return max(1, int(round(exp / dt)))
 
 
-def casa_timerange(start: datetime, i: int) -> str:
-    t0 = start + timedelta(seconds=0.5 * i)
-    t1 = t0 + timedelta(seconds=0.5)
+def casa_timerange(start: datetime, i: int, dt: float) -> str:
+    t0 = start + timedelta(seconds=dt * i)
+    t1 = t0 + timedelta(seconds=dt)
     fmt = "%Y/%m/%d/%H:%M:%S.%f"
     a, b = t0.strftime(fmt)[:-5], t1.strftime(fmt)[:-5]
     return f"{a}~{b}"
@@ -115,11 +115,13 @@ def image_clean(ms: str, prefix: str, timerange: str, niter: int, phasecenter: s
     )
 
 
-def image_tclean(ms: str, prefix: str, timerange: str, niter: int, phasecenter: str) -> None:
+def image_tclean(
+    ms: str, prefix: str, timerange: str, niter: int, phasecenter: str, datacolumn: str
+) -> None:
     tclean(
         vis=ms,
         imagename=prefix,
-        datacolumn="corrected",
+        datacolumn=datacolumn,
         imsize=[1024, 1024],
         cell="50arcsec",
         phasecenter=phasecenter,
@@ -143,17 +145,23 @@ def image_tclean(ms: str, prefix: str, timerange: str, niter: int, phasecenter: 
 
 
 def image_one(
-    ms: str, prefix: str, timerange: str, niter: int, phasecenter: str
+    ms: str,
+    prefix: str,
+    timerange: str,
+    niter: int,
+    phasecenter: str,
+    datacolumn: str,
 ) -> tuple[str, str]:
     task = "clean" if casa_clean is not None else "tclean"
     print(
-        f"{task} {prefix}  niter={niter}  superuniform  hogbom  {timerange}  {phasecenter}",
+        f"{task} {prefix}  niter={niter}  superuniform  hogbom  {timerange}  "
+        f"{phasecenter}  col={datacolumn}",
         flush=True,
     )
     if casa_clean is not None:
         image_clean(ms, prefix, timerange, niter, phasecenter)
     else:
-        image_tclean(ms, prefix, timerange, niter, phasecenter)
+        image_tclean(ms, prefix, timerange, niter, phasecenter, datacolumn)
     fits_path = prefix + ".fits"
     exportfits(imagename=prefix + ".image", fitsimage=fits_path, overwrite=True)
     return fits_path, task
@@ -168,11 +176,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--all-frames", action="store_true")
     p.add_argument("--start", type=int, default=0)
     p.add_argument("--stop", type=int, default=None)
+    p.add_argument("--int-s", type=float, default=0.5)
+    p.add_argument("--datacolumn", default="corrected")
     args = p.parse_args(argv)
 
     phasecenter = pointing_phasecenter(args.metafits)
     scan_start = scan_start_from_metafits(args.metafits)
-    n_frames = n_frames_from_metafits(args.metafits)
+    n_frames = n_frames_from_metafits(args.metafits, args.int_s)
     stop = n_frames if args.stop is None else args.stop
     prefix = Path(args.out_prefix)
     prefix.parent.mkdir(parents=True, exist_ok=True)
@@ -184,9 +194,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.all_frames:
         mid = n_frames // 2
-        tr = casa_timerange(scan_start, mid)
+        tr = casa_timerange(scan_start, mid, args.int_s)
         name = str(prefix) + "_mid"
-        fits, task = image_one(args.ms, name, tr, args.niter, phasecenter)
+        fits, task = image_one(
+            args.ms, name, tr, args.niter, phasecenter, args.datacolumn
+        )
         meta = prefix.parent / (prefix.name + "_snaps.json")
         meta.write_text(
             json.dumps(
@@ -217,11 +229,13 @@ def main(argv: list[str] | None = None) -> int:
         if dest.exists() and dest.stat().st_size > 1000:
             n_ok += 1
             continue
-        tr = casa_timerange(scan_start, i)
+        tr = casa_timerange(scan_start, i, args.int_s)
         rmtables(work)
         print(f"FRAME {idx:04d} {i - args.start + 1}/{stop - args.start}  {tr}", flush=True)
         try:
-            fits_path, task = image_one(args.ms, work, tr, args.niter, phasecenter)
+            fits_path, task = image_one(
+                args.ms, work, tr, args.niter, phasecenter, args.datacolumn
+            )
         except RuntimeError as exc:
             rmtables(work)
             print(f"FRAME_SKIP {idx:04d}  {exc}", flush=True)

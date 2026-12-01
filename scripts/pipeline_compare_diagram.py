@@ -21,7 +21,7 @@ OUT = REPO_ROOT / "figures" / "pipelines.png"
 
 C_EDGE = "#333333"
 C_INPUT = "#f3e2c4"
-C_COMPARE = "#dcecc8"
+C_FLUX = "#dcecc8"
 
 # Stage order is the row axis. Every pipeline must fill every stage.
 STAGES = ("Calibration", "Imaging", "Flux scale", "Product")
@@ -53,13 +53,6 @@ PIPELINES = [
                 "temperature, MK"
             ),
         },
-        "compare": (
-            "Whole-Sun flux from the shortest baselines\n"
-            "+ Haslam 1982 sky at this pointing\n"
-            "(Oberoi, Sharma & Rogers 2017).\n"
-            "Each map × Mohan F(ν) at 5σ,\n"
-            "then the time mean."
-        ),
     },
     {
         "name": "P-AIRCARS",
@@ -88,13 +81,6 @@ PIPELINES = [
                 "resolution"
             ),
         },
-        "compare": (
-            "Primary-beam-corrected Jy/beam\n"
-            "from the calibrator sky model.\n"
-            "Each map × Mohan F(ν) at 5σ\n"
-            "→ MK.\n"
-            "This conversion is not a P-AIRCARS step."
-        ),
     },
 ]
 
@@ -153,8 +139,6 @@ def main() -> int:
         missing = [s for s in STAGES if s not in p["stages"]]
         if missing:
             raise SystemExit(f"{p['name']} missing stages: {missing}")
-        if "compare" not in p:
-            raise SystemExit(f"{p['name']} missing compare text")
 
     left = 1.15
     right = 0.35
@@ -220,45 +204,51 @@ def main() -> int:
         for a, b in zip(col, col[1:]):
             arrow(ax, *down(a, b))
 
-    note = box(
-        ax,
-        mid,
-        1.85,
-        span_w,
-        2.15,
-        "",
-        C_COMPARE,
-        linestyle="dashed",
-    )
     ax.text(
         mid,
-        2.68,
-        "Comparison  ·  brightness temperature, MK",
-        ha="center",
-        va="center",
+        3.22,
+        "Brightness temperature  ·  Oberoi et al. 2017 and Mohan & Oberoi 2017",
         fontsize=9,
-        fontweight="bold",
-        color="#1a1a1a",
+        color="#555555",
+        ha="center",
     )
-    for x, p in zip(xs, PIPELINES):
-        text = p["compare"]
-        ax.text(
-            x,
-            1.55,
-            text,
-            ha="center",
-            va="center",
-            fontsize=8.2,
-            color="#1a1a1a",
-            linespacing=1.25,
+    flux = box(
+        ax,
+        mid,
+        2.42,
+        span_w,
+        1.05,
+        "Whole-Sun flux from the shortest baselines\n"
+        "+ Haslam 1982 sky at this pointing  (not the 2013 table)",
+        C_FLUX,
+        size=9,
+    )
+    mean = box(
+        ax,
+        mid,
+        1.12,
+        span_w,
+        1.05,
+        "Each map × Mohan F(ν) at 5σ\n"
+        "then the time mean  →  brightness temperature, MK",
+        C_FLUX,
+        size=9,
+        weight="bold",
+    )
+    for i, col in enumerate(cells):
+        dx = (col[0][0] - mid) * 0.55
+        style = "solid" if i == 0 else "dashed"
+        arrow(
+            ax,
+            (col[-1][0], col[-1][1] - col[-1][3] / 2),
+            (flux[0] + dx, flux[1] + flux[3] / 2),
+            linestyle=style,
         )
-    ax.text(0.28, 1.85, "Comparison", fontsize=8, color="#555555", rotation=90, va="center")
-    for col in cells:
-        arrow(ax, *down(col[-1], note), linestyle="dashed")
+    arrow(ax, *down(flux, mean))
 
     ax.text(
         mid,
-        0.38,
+        0.32,
         "P-AIRCARS polarisation calibration is off by default.",
         fontsize=8,
         color="#555555",

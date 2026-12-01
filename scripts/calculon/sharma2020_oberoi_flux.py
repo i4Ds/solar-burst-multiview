@@ -34,6 +34,12 @@ def main(argv: list[str] | None = None) -> int:
         help="table1 = 2013 pointing (MS-only). haslam = this LST; needs the "
         "Haslam 1982 map on the machine. Laptop path: scripts/sharma2020_haslam_tsky.py",
     )
+    p.add_argument(
+        "--time",
+        default=None,
+        help="UTC for Haslam pointing (default: Figure 4 time in sky_terms_haslam)",
+    )
+    p.add_argument("--haslam", default=None, help="Path to lambda_haslam408_nofilt.fits")
     args = p.parse_args(argv)
     result = measure_r_n(
         args.ms,
@@ -44,7 +50,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.sky == "haslam":
         from solarburst.oberoi2017 import apply_sky_terms, sky_terms_haslam
 
-        sky = sky_terms_haslam(result["freq_mhz"])
+        kw = {"freq_mhz": result["freq_mhz"]}
+        if args.time:
+            kw["time"] = args.time
+        if args.haslam:
+            kw["haslam_path"] = args.haslam
+        sky = sky_terms_haslam(**kw)
         result = apply_sky_terms(result, sky)
     write_json(result, args.out)
     keys = (

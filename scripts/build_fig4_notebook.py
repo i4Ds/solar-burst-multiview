@@ -126,7 +126,7 @@ print("Uncomment the line above to rebuild after a new rsync.")
         """\
 ## 3. His Figure 4
 
-Mean of his 570 frames, paper kelvin. This is the picture the caption quotes.
+Mean of his 570 frames, paper brightness temperature. This is the picture the caption quotes.
 """
     ),
     code(
@@ -158,7 +158,7 @@ display(Image(filename=str(FIG / "fig4_his_vs_ours.png"), width=1100))
         """\
 ## 6. Same pair, each panel stretched to its own peak
 
-Ignore the kelvin number. This is the shape comparison.
+Ignore the brightness-temperature number. This is the shape comparison.
 """
     ),
     code(
@@ -221,7 +221,7 @@ for r in rows:
 ## 11. What to look at
 
 - Shape: disk + western patch on both sides. That is the same quiet Sun.
-- 108 MHz kelvin on *his* 570-frame mean is 0.89 against the caption 0.92.
+- 108 MHz brightness temperature on *his* 570-frame mean is 0.89 million K against the caption 0.92.
 - 162 and 217 MHz stay low on his maps (1.00 vs 1.20, 1.06 vs 1.50). That leftover is the flux (simple tile vs unpublished FEKO), not a wrong picture.
 - Our restoring beam at 162 and 217 MHz is sharper than his. That is CASA 6.6 `tclean` vs his CASA 5.3 `clean`, and it is visible in the maps.
 - Our mean is still a partial scan. Re-run the rebuild cell after the cluster reaches 570/570.
