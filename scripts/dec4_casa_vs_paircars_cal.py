@@ -10,8 +10,10 @@ Each radio panel has its own colour scale (its own peak).
 
     python scripts/dec4_casa_vs_paircars.py [CASA_DIR]
 
-CASA_DIR defaults to data/quiet2015/dec4_cal (mean_tb_raw from calculon,
-/scratch/$USER/mwa/quiet_noon/1133236216/mean_tb_raw).
+CASA_DIR defaults to data/quiet2015/dec4_cal_model (mean_tb_model from calculon,
+/scratch/$USER/mwa/quiet_noon/1133236216/mean_tb_model; bandpass against the
+P-AIRCARS Cen A sky model, scripts/calculon/cena_model). The point-source bandpass
+maps are in data/quiet2015/dec4_cal.
 """
 
 from __future__ import annotations
@@ -76,7 +78,7 @@ def radio(ax, tb, extent, beam, title=None):
 
 
 def main() -> int:
-    casa_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else DATA / "dec4_cal"
+    casa_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else DATA / "dec4_cal_model"
     pang = float(sun.P(Time(AIA_TIME)).to_value("deg"))
     aia_path = ensure_aia193(AIA_TIME)
     aia, aia_ext = aia_hpc_cutout(aia_path, fov_arcsec=AIA_FOV)
@@ -88,7 +90,7 @@ def main() -> int:
         c = load_casa(casa_dir / f"{lab}MHz_tb.npz", pang)
         p = load_paircars(DATA / f"{OBSID}_ch{pair}_quiet.npz", tgt)
         im, cpk = radio(axes[i, 0], c["tb"], c["extent"], c["beam"],
-                        "CASA SuperUniform, Cen A bandpass" if i == 0 else None)
+                        "CASA SuperUniform, Cen A model bandpass" if i == 0 else None)
         fig.colorbar(im, ax=axes[i, 0], fraction=0.046, pad=0.02, label="MK")
         im, ppk = radio(axes[i, 1], p["tb"], p["extent"], p["beam"],
                         "P-AIRCARS, one map over the scan" if i == 0 else None)

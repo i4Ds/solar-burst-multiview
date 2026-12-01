@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""4 December 2015: Cen A 1133236576 imaged with each pipeline's own bandpass.
+"""Cen A imaged with each bandpass applied to the calibrator itself, 1 or 4 December 2015.
 
-Rows: CASA phase-only bandpass (as applied to the Sun for the CASA maps; dec4_cal.py
-VARIANT=raw, identical to the bandpass behind the 4 December frames); P-AIRCARS bandpass (as applied to the Sun before self-calibration).
-Columns 108 / 162 / 217 / 240 MHz. Briggs 0, phase centre NGC 5128 (white cross).
+Rows: CASA phase-only bandpass against a 1 Jy point source at the phase centre (the
+recipe behind the first CASA maps); CASA phase-only bandpass against the P-AIRCARS
+sky model (GGSM through the tile beam, hyperdrive); P-AIRCARS bandpass.
+Columns 108 / 162 / 217 / 240 MHz. Briggs 0, phase centre NGC 5128 (cyan cross).
 
-    python scripts/dec4_cena_selfcheck.py [FITS_DIR]
+    python scripts/cena_selfcheck_plot.py dec4
 
-FITS_DIR defaults to data/quiet2015/dec4_cena_selfcheck, from
-/scratch/$USER/mwa/quiet_noon/1133236576/selfcheck/{108,162,217,240}MHz_{casa_raw,paircars}.fits.
+FITS from /scratch/$USER/mwa/quiet_noon/<CAL>/selfcheck/ copied to
+data/quiet2015/<day>_cena_selfcheck/.
 """
 
 from __future__ import annotations
@@ -25,7 +26,10 @@ from astropy.io import fits
 
 REPO = Path(__file__).resolve().parents[1]
 BANDS = ("108", "162", "217", "240")
-ROWS = (("casa_raw", "CASA phase-only bandpass"), ("paircars", "P-AIRCARS bandpass"))
+DAYS = {
+    "dec1": {"cal": "1132966928", "when": "1 December 2015 01:02 UT", "point": "casa"},
+    "dec4": {"cal": "1133236576", "when": "4 December 2015 03:56 UT", "point": "casa_raw"},
+}
 FOV = 5000.0
 
 
@@ -60,9 +64,14 @@ def stats(img: np.ndarray, cell: float) -> dict:
 
 
 def main() -> int:
-    d = Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "data" / "quiet2015" / "dec4_cena_selfcheck"
-    fig, axes = plt.subplots(2, 4, figsize=(17.5, 9.4), constrained_layout=True)
-    for r, (key, name) in enumerate(ROWS):
+    day = sys.argv[1] if len(sys.argv) > 1 else "dec4"
+    cfg = DAYS[day]
+    rows = ((cfg["point"], "CASA bandpass,\npoint-source model"),
+            ("casa_model", "CASA bandpass,\nP-AIRCARS sky model"),
+            ("paircars", "P-AIRCARS bandpass"))
+    d = REPO / "data" / "quiet2015" / f"{day}_cena_selfcheck"
+    fig, axes = plt.subplots(3, 4, figsize=(17.5, 13.6), constrained_layout=True)
+    for r, (key, name) in enumerate(rows):
         for c, lab in enumerate(BANDS):
             ax = axes[r, c]
             img, cell, ext, _ = load(d / f"{lab}MHz_{key}.fits")
@@ -79,13 +88,13 @@ def main() -> int:
                          label="Jy/beam" if key == "paircars" else "uncalibrated amplitude")
             if c == 0:
                 ax.set_ylabel(f"{name}\nΔDec (arcsec)")
-            if r == len(ROWS) - 1:
+            if r == len(rows) - 1:
                 ax.set_xlabel("ΔRA (arcsec)")
             print(f"{key:9s} {lab} MHz  peak {s['peak']:.4g}  rms {s['rms']:.3g}  peak/rms {s['dr']:.0f}  "
                   f"offset {s['off']:.0f}\"  max within 30' {s['near']:.4g}  min {s['min']:.3g}")
-    fig.suptitle("Cen A 1133236576, 4 December 2015 03:56 UT, each pipeline's own bandpass applied to the "
+    fig.suptitle(f"Cen A {cfg['cal']}, {cfg['when']}, each bandpass applied to the "
                  "calibrator. Briggs 0, 40″ cells, phase centre NGC 5128 (cyan cross).", fontsize=11)
-    out = REPO / "figures" / "quiet2015" / "dec4_cena_selfcheck.png"
+    out = REPO / "figures" / "quiet2015" / f"{day}_cena_selfcheck.png"
     fig.savefig(out, dpi=110)
     print(f"wrote {out}")
     return 0
