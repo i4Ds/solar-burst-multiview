@@ -8,6 +8,9 @@
 #         must be /scratch/$USER/rapthor/$RUN
 # SRC_MS  calibrated MS (DATA column); copied into $D/input/ so the original is untouched
 # CONF    directory holding the parset and the strategy file (configs/rapthor in the repo)
+# NMITER_FIXED=1  overlay rapthor's lib/sector.py so WSClean nmiter = the strategy's
+#         max_nmiter (rapthor otherwise scales it to LOFAR bandwidth x time: 2 for a
+#         5 min, 1 MHz MWA scan)
 # SKY_SCALE, SKY_SIZE  pixel size and width of the WSClean starting model
 #         (default 40asec, 1440 = 16 deg; use 30asec, 1920 at 160 MHz)
 # Status: ~/overnight/rapthor_$RUN.md (Slurm mail does not arrive on calculon).
@@ -37,8 +40,23 @@ cp "$CONF"/strategy_*.py "$D/"
 note "input $SRC_MS copied"
 
 export TMPDIR=$D/tmp
+BINDS=/scratch,/mnt/nas05
+if [[ ${NMITER_FIXED:-0} == 1 ]]; then
+  src=$(singularity exec "$RAPTHOR_SIF" readlink -f /opt/view/lib/python3.12/site-packages/rapthor/lib/sector.py)
+  mkdir -p "$D/overlay"
+  singularity exec "$RAPTHOR_SIF" cat "$src" > "$D/overlay/sector.py"
+  singularity exec --bind "$D" "$RAPTHOR_SIF" python3 -I -c "
+import sys
+p = sys.argv[1]; s = open(p).read()
+old = 'self.wsclean_nmiter = min(self.max_nmiter, max(2, int(round(8 * scaling_factor * sens_factor))))'
+assert s.count(old) == 1, 'nmiter line not found'
+open(p, 'w').write(s.replace(old, 'self.wsclean_nmiter = self.max_nmiter  # overlay: NMITER_FIXED'))
+" "$D/overlay/sector.py" || { note "sector.py overlay failed"; exit 1; }
+  BINDS=$BINDS,$D/overlay/sector.py:$src
+  note "overlay: WSClean nmiter = max_nmiter"
+fi
 R() { singularity exec --env OPENBLAS_NUM_THREADS=1,TMPDIR="$TMPDIR" \
-  --bind /scratch,/mnt/nas05 "$RAPTHOR_SIF" "$@"; }
+  --bind "$BINDS" "$RAPTHOR_SIF" "$@"; }
 
 # Starting sky model at MWA resolution (rapthor's own initial image is LOFAR-sized):
 # 16 deg field, 40 arcsec cells, robust 0, multiscale, MWA primary beam.

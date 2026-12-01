@@ -1,0 +1,56 @@
+# Rapthor run A on the quiet Sun: 3 December 2015, 03:39:44-03:44:24 UT,
+# coarse channel 84 (107.1-108.0 MHz, 6 x 160 kHz, 2 s), obsid 1133149192.
+# Input: P-AIRCARS calibrated MS without self-cal (3C444 1133161488 applied to DATA),
+# copied by scripts/calculon/rapthor-quiet.sbatch into dir_working/input/.
+# Strategy: phase-only self-cal in one direction (strategy_sun_phaseonly.py).
+# A2 = A with a full clean: run A did 2 WSClean major cycles per image because rapthor
+# scales nmiter to LOFAR bandwidth x time (lib/sector.py; 8 * 0.05 -> floor 2), so the
+# self-cal model held a partly cleaned Sun. Here the job overlays sector.py so that
+# nmiter = max_nmiter (10), and the final major iteration is not skipped.
+
+[global]
+dir_working = /scratch/andre_csillaghy/rapthor/1133149192_ch84_A2
+input_ms = /scratch/andre_csillaghy/rapthor/1133149192_ch84_A2/input/target_1133149192_ch_84_t_20151203033944_20151203034424.ms
+data_colname = DATA
+# Rapthor's own initial image is fixed at 1.5 arcsec / robust -1.5 (LOFAR;
+# operations/image.py), so the starting model is made by rapthor-quiet.sbatch with
+# WSClean at MWA resolution: true-sky and apparent clean-component lists, filtered
+# by scripts/calculon/rapthor_filter_skymodel.py (all of the Sun;
+# elsewhere no negatives, beam >= 0.2).
+generate_initial_skymodel = False
+input_skymodel = /scratch/andre_csillaghy/rapthor/1133149192_ch84_A2/skymodel/init-filt-sources-pb.txt
+apparent_skymodel = /scratch/andre_csillaghy/rapthor/1133149192_ch84_A2/skymodel/init-filt-sources.txt
+download_initial_skymodel = False
+strategy = /scratch/andre_csillaghy/rapthor/1133149192_ch84_A2/strategy_sun_phaseonly.py
+selfcal_data_fraction = 1.0
+final_data_fraction = 1.0
+
+[calibration]
+use_included_skymodels = False
+
+[imaging]
+# Resolution at 108 MHz is ~3 arcmin (Phase I, ~1000 lambda); 40 arcsec pixels.
+cellsize_arcsec = 40.0
+robust = 0.0
+min_uv_lambda = 0.0
+do_multiscale_clean = True
+# Keep all 6 channels: rapthor would average the 0.96 MHz band to one channel
+# (allowed by smearing at 40 arcsec), and WSClean then refuses -channels-out 4.
+average_visibilities = False
+skip_final_major_iteration = False
+# One 2 deg sector centred on the Sun (MS phase centre).
+grid_center_ra = 248.80454
+grid_center_dec = -22.00776
+grid_width_ra_deg = 2.0
+grid_width_dec_deg = 2.0
+grid_nsectors_ra = 1
+
+[cluster]
+batch_system = single_machine
+max_cores = 64
+max_threads = 8
+mem_per_node_gb = 110
+local_scratch_dir = /scratch/andre_csillaghy/rapthor/1133149192_ch84_A2/tmp
+global_scratch_dir = /scratch/andre_csillaghy/rapthor/1133149192_ch84_A2/tmp
+use_container = False
+allow_internet_access = False
