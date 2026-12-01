@@ -32,11 +32,34 @@ ms=$(basename "$SRC_MS")
 [[ -d $D/input/$ms ]] || cp -a "$SRC_MS" "$D/input/"
 cp "$CONF/quiet_$RUN.parset" "$D/run.parset"
 cp "$CONF"/strategy_*.py "$D/"
-note "input $SRC_MS copied; starting rapthor"
+note "input $SRC_MS copied"
 
 export TMPDIR=$D/tmp
-singularity exec --env OPENBLAS_NUM_THREADS=1,TMPDIR="$TMPDIR" \
-  --bind /scratch,/mnt/nas05 "$RAPTHOR_SIF" rapthor "$D/run.parset"
+R() { singularity exec --env OPENBLAS_NUM_THREADS=1,TMPDIR="$TMPDIR" \
+  --bind /scratch,/mnt/nas05 "$RAPTHOR_SIF" "$@"; }
+
+# Starting sky model at MWA resolution (rapthor's own initial image is LOFAR-sized):
+# 16 deg field, 40 arcsec cells, robust 0, multiscale, MWA primary beam.
+# Writes init-sources.txt (apparent) and init-sources-pb.txt (true sky).
+if [[ ! -f $D/skymodel/init-sources-pb.txt ]]; then
+  mkdir -p "$D/skymodel"
+  note "WSClean starting sky model"
+  R wsclean -name "$D/skymodel/init" -size 1440 1440 -scale 40asec \
+    -weight briggs 0 -multiscale -mgain 0.8 -niter 50000 \
+    -auto-threshold 3 -auto-mask 5 -pol I \
+    -apply-primary-beam -mwa-path /opt -save-source-list \
+    -j "$SLURM_CPUS_PER_TASK" -abs-mem 100 -temp-dir "$TMPDIR" \
+    "$D/input/$ms"
+fi
+# Keep every component on the Sun (MS phase centre); elsewhere drop negative
+# components and those where the beam is below 0.2.
+read -r SUN_RA SUN_DEC < <(R python3 -I -c "from casacore.tables import table; import math; \
+d = table('$D/input/$ms/FIELD', ack=False).getcol('PHASE_DIR')[0][0]; \
+print(math.degrees(d[0]) % 360, math.degrees(d[1]))")
+R python3 -I "$CONF/../rapthor_filter_skymodel.py" "$D/skymodel/init" \
+  --keep-ra "$SUN_RA" --keep-dec "$SUN_DEC" --min-beam 0.2 | tee -a "$ST"
+note "starting rapthor"
+R rapthor "$D/run.parset"
 
 note "rapthor finished; images:"
 find "$D/images" -name "*.fits" 2>/dev/null | sort >> "$ST" || true
