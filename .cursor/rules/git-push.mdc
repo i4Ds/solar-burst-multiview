@@ -1,13 +1,24 @@
 ---
-description: Commit and push this repo without asking first
+description: Commit and push André's sabbatical repos without asking first
 alwaysApply: true
 ---
 
-# Git for this repo
+# Git for André's repos
 
-`i4Ds/solar-burst-multiview` is André's. Commit and push finished work here without asking permission first.
+Commit and push finished work without asking permission first in every
+repository under the umbrella
+[i4Ds/solar-radio-imaging-spectroscopy](https://github.com/i4Ds/solar-radio-imaging-spectroscopy):
 
-Ask before committing or pushing only in repositories that are not his.
+- `i4Ds/solar-radio-imaging-spectroscopy`
+- `i4Ds/solar-burst-multiview`
+- `i4Ds/STIX-MWA`
+- `i4Ds/ecallisto_ng`
+- `i4Ds/Karabo-Pipeline`
+
+Ask before committing or pushing in any other repository.
+
+Never push to `P-AIRCARS` on GitHub. Its push URL stays disabled. André
+contacts those developers himself.
 
 Still follow `AGENTS.md`:
 

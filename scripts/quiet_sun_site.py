@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import csv
 import html
+import json
 import shutil
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,16 +20,32 @@ CSV_PATH = ROOT / "configs/quiet/quiet_noon_2013_2015.csv"
 SITE = ROOT / "site/quiet-sun"
 MEDIA = SITE / "media"
 FIG = ROOT / "figures"
+POINTING_DIR = FIG / "quiet2015" / "pointing"
+POINTING_JSON = POINTING_DIR / "pointing.json"
 
 # Sharma & Oberoi 2020 Fig. 4: not the noon pick that day.
 FIG4_OBSID = "1133149192"
 FIG4_NOON = "1133149792"
 FIG4_START = "2015-12-03T03:39:44"
+FIG4_DURATION_S = 296
+FIG4_DATE = "2015-12-03"
 
-# Noon-list status. Figure 4 is 1133149192 (03:39 UT), which is not
-# a noon pick. 4 December 1133236216 has a CASA mean map.
+# Noon-list status. Figure 4 is 1133149192 (03:39 UT). The catalogue row
+# 1133149792 is the 03:49 noon pick; maps there are the 2020 SuperUniform
+# FITS, not a CASA remake. 4 December 1133236216 has a CASA mean map.
 WORK = {
+    "1133149792": "mapped",
     "1133236216": "mapped",
+    "1133581016": "mapped",
+    "1111376776": "mapped",
+    "1089174016": "mapped",
+    "1093148224": "mapped",
+    "1094959208": "mapped",
+    "1097380880": "mapped",
+    "1132976944": "mapped",
+    "1100318424": "waiting",
+    "1102911696": "waiting",
+    "1061266152": "waiting",
 }
 
 FONT = (
@@ -60,12 +77,16 @@ def load_days() -> list[dict]:
                     "alt": float(r["sun_alt"]),
                     "ha": float(r["ha_h"]),
                     "cal_obsid": cal_id(r["cal_obs_id"]),
-                    "cal_name": r["cal_name"] or "",
+                    "cal_name": r["cal_name"] or " ",
                     "dt_cal": float(r["cal_dt_h"]) if r["cal_dt_h"] else None,
                     "year": date[:4],
                     "status": WORK.get(r["obs_id"], "none"),
                     "cal_within_24h": bool(
                         r["cal_dt_h"] and abs(float(r["cal_dt_h"])) <= 24.0
+                    ),
+                    "interval": fmt_interval(start, int(float(r["duration"]))),
+                    "heading": fmt_heading(
+                        date, start, int(float(r["duration"]))
                     ),
                 }
             )
@@ -80,8 +101,186 @@ def fmt_date(iso: str) -> str:
     return datetime.strptime(iso, "%Y-%m-%d").strftime("%-d %B %Y")
 
 
-def fmt_time(iso: str) -> str:
-    return iso.replace("T", " ") + " UT"
+def fmt_date_short(iso: str) -> str:
+    return datetime.strptime(iso, "%Y-%m-%d").strftime("%-d %b %Y")
+
+
+def parse_start(iso: str) -> datetime:
+    return datetime.strptime(iso, "%Y-%m-%dT%H:%M:%S")
+
+
+def fmt_interval(start_iso: str, duration_s: int) -> str:
+    t0 = parse_start(start_iso)
+    t1 = t0 + timedelta(seconds=int(duration_s))
+    return f"{t0:%H:%M}–{t1:%H:%M} UT"
+
+
+def fmt_heading(date_iso: str, start_iso: str, duration_s: int) -> str:
+    return f"{fmt_date(date_iso)}, {fmt_interval(start_iso, duration_s)}"
+
+
+FIG4_INTERVAL = fmt_interval(FIG4_START, FIG4_DURATION_S)
+FIG4_HEADING = fmt_heading(FIG4_DATE, FIG4_START, FIG4_DURATION_S)
+FIG4_EVENT = {
+    "obsid": FIG4_OBSID,
+    "date": FIG4_DATE,
+    "start": FIG4_START,
+    "duration_s": FIG4_DURATION_S,
+    "interval": FIG4_INTERVAL,
+    "heading": FIG4_HEADING,
+    "alt": None,
+    "ha": None,
+    "cal_obsid": "1133139776",
+    "cal_name": "CenA",
+    "dt_cal": None,
+    "cal_within_24h": True,
+}
+
+# Extra facts after the common block, same labels and order when present.
+EXTRAS = {
+    FIG4_OBSID: [
+        ("P-angle", "+15.4°"),
+        ("Images", "CASA SuperUniform, 570 × 0.5 s"),
+        ("Flux", "Haslam 1982 at this pointing"),
+    ],
+    FIG4_NOON: [
+        ("P-angle", "+15.4°"),
+        ("Images", "Published SuperUniform FITS, 570 × 0.5 s"),
+        ("Flux", "Haslam 1982 at this pointing"),
+    ],
+    "1133236216": [
+        ("P-angle", "+15.0°"),
+        (
+            "Images",
+            "CASA SuperUniform, 579 × 0.5 s; P-AIRCARS, one map over the scan, four bands "
+            "(03:50:07–03:54:46 UT)",
+        ),
+        ("Flux", "Oberoi 2017 Table 1 (2013 pointing)"),
+    ],
+    "1133581016": [
+        ("P-angle", "+13.4°"),
+        ("Images", "CASA SuperUniform, 583 × 0.5 s; P-AIRCARS, one map over the scan, four bands"),
+        ("Flux", "Haslam 1982 at this pointing"),
+    ],
+    "1132976944": [
+        ("P-angle", "+16.2°"),
+        (
+            "Images",
+            "CASA SuperUniform, 582 × 0.5 s, DATA column; Mohan 5σ kept 579 / 45 / 10 / 5",
+        ),
+        ("Flux", "Haslam 1982 at this pointing"),
+    ],
+    "1111376776": [
+        ("P-angle", "−25.7°"),
+        ("Images", "CASA SuperUniform, 586 × 0.5 s; Mohan 5σ kept 38 / 583 / 225 / 2; P-AIRCARS, one map over the scan"),
+        ("Flux", "Haslam 1982 at this pointing"),
+    ],
+    "1089174016": [
+        ("P-angle", "+2.3°"),
+        ("Images", "CASA SuperUniform, 24 × 10 s, DATA column"),
+        ("Flux", "Haslam 1982 at this pointing"),
+    ],
+    "1093148224": [
+        ("P-angle", "+19.7°"),
+        ("Images", "CASA SuperUniform, 30 × 10 s, DATA column"),
+        ("Flux", "Haslam 1982 at this pointing"),
+    ],
+    "1094959208": [
+        ("P-angle", "+24.4°"),
+        ("Images", "CASA SuperUniform, 30 × 10 s, DATA column"),
+        ("Flux", "Haslam 1982 at this pointing"),
+    ],
+    "1097380880": [
+        ("P-angle", "+26.2°"),
+        ("Images", "CASA SuperUniform, 30 × 10 s, DATA column"),
+        ("Flux", "Haslam 1982 at this pointing"),
+    ],
+}
+
+# One primary figure per mapped scan, used in the catalogue and on Images.
+# Same date order as the noon list. Figure 4 is the extra 03:39 scan on 3 December.
+ATLAS: dict[str, dict[str, str]] = {
+    FIG4_OBSID: {
+        "thumb": "fig4_vs_paircars.png",
+        "alt": "3 December 2015 03:39–03:44 UT, four pipelines",
+        "caption": (
+            "Published maps, remake, P-AIRCARS self-cal, P-AIRCARS calibrator-only, "
+            "AIA 193 Å."
+        ),
+    },
+    "1089174016": {
+        "thumb": "jul12_ours_mean.png",
+        "alt": "12 July 2014, 108 / 162 / 217 / 240 MHz",
+        "caption": (
+            "CASA SuperUniform, 24 × 10 s, DATA column. Haslam 1982 at this pointing. "
+            "162 MHz is a compact disk. Uncalibrated scale."
+        ),
+    },
+    "1093148224": {
+        "thumb": "aug27_ours_mean.png",
+        "alt": "27 August 2014, 108 / 162 / 217 / 240 MHz",
+        "caption": (
+            "CASA SuperUniform, 30 × 10 s, DATA column. Haslam 1982 at this pointing. "
+            "Uncalibrated scale."
+        ),
+    },
+    "1094959208": {
+        "thumb": "sep17_ours_mean.png",
+        "alt": "17 September 2014, 108 / 162 / 217 / 240 MHz",
+        "caption": (
+            "CASA SuperUniform, 30 × 10 s, DATA column. Haslam 1982 at this pointing. "
+            "108 MHz is a filled disk. Uncalibrated scale."
+        ),
+    },
+    "1097380880": {
+        "thumb": "oct15_ours_mean.png",
+        "alt": "15 October 2014, 108 / 162 / 217 / 240 MHz",
+        "caption": (
+            "CASA SuperUniform, 30 × 10 s, DATA column. Haslam 1982 at this pointing. "
+            "Uncalibrated scale."
+        ),
+    },
+    "1111376776": {
+        "thumb": "march26_casa_vs_paircars.png",
+        "alt": "26 March 2015, CASA SuperUniform, P-AIRCARS, AIA 193 Å",
+        "caption": (
+            "CASA SuperUniform Mohan mean, P-AIRCARS, AIA 193 Å. "
+            "Radio colour scale 0–3.90 million K."
+        ),
+    },
+    "1132976944": {
+        "thumb": "dec1_casa_vs_aia.png",
+        "alt": "1 December 2015, CASA SuperUniform, AIA 193 Å",
+        "caption": (
+            "CASA SuperUniform, DATA column, mean after Mohan 5σ, AIA 193 Å. "
+            "Haslam 1982 at this pointing. 108 MHz is a disk; 162–240 MHz are not."
+        ),
+    },
+    FIG4_NOON: {
+        "thumb": "dec3_noon_rohit_mean.png",
+        "alt": "3 December 2015 03:49–03:54 UT, four frequencies",
+        "caption": (
+            "Published SuperUniform images, mean of 570 × 0.5 s after Mohan 5σ. "
+            "Haslam 1982 at this pointing."
+        ),
+    },
+    "1133236216": {
+        "thumb": "dec4_casa_vs_paircars.png",
+        "alt": "4 December 2015, CASA SuperUniform, P-AIRCARS, AIA 193 Å",
+        "caption": (
+            "CASA SuperUniform, mean of 579 × 0.5 s, P-AIRCARS, AIA 193 Å. "
+            "Radio colour scale 0–1.40 million K."
+        ),
+    },
+    "1133581016": {
+        "thumb": "dec8_casa_vs_paircars.png",
+        "alt": "8 December 2015, CASA SuperUniform, P-AIRCARS, AIA 193 Å",
+        "caption": (
+            "CASA SuperUniform, mean of 583 × 0.5 s, P-AIRCARS, AIA 193 Å. "
+            "Radio colour scale 0–1.10 million K."
+        ),
+    },
+}
 
 
 def head(title: str, *, root: str = ".") -> str:
@@ -152,7 +351,50 @@ MEDIA_FILES = {
     "snap_data_vs_corrected.png": "sharma2020/snap_data_vs_corrected.png",
     "dec4_ours_mean.png": "quiet2015/dec4_ours_mean.png",
     "fig4_vs_dec4.png": "quiet2015/fig4_vs_dec4.png",
+    "dec4_paircars_ds.png": "quiet2015/dec4_paircars_ds.png",
+    "dec4_paircars_cal_amp.png": "quiet2015/dec4_paircars_cal_amp.png",
+    "dec4_paircars_cal_phase.png": "quiet2015/dec4_paircars_cal_phase.png",
+    "dec4_paircars_gcal_amp.png": "quiet2015/dec4_paircars_gcal_amp.png",
+    "dec4_paircars_gcal_phase.png": "quiet2015/dec4_paircars_gcal_phase.png",
+    "dec4_cena_briggs.png": "quiet2015/dec4_cena_briggs.png",
+    "dec4_cena_casa.png": "quiet2015/dec4_cena_casa.png",
+    "dec4_cena_fullfield.png": "quiet2015/dec4_cena_fullfield.png",
+    "dec4_cena_on_source.png": "quiet2015/dec4_cena_on_source.png",
+    "dec4_cena_phased.png": "quiet2015/dec4_cena_phased.png",
+    "dec3_cena_phased.png": "quiet2015/dec3_cena_phased.png",
+    "dec3_noon_rohit_mean.png": "quiet2015/dec3_noon_rohit_mean.png",
+    "dec8_ours_mean.png": "quiet2015/dec8_ours_mean.png",
+    "dec8_casa_vs_paircars.png": "quiet2015/dec8_casa_vs_paircars.png",
+    "dec4_casa_vs_paircars.png": "quiet2015/dec4_casa_vs_paircars.png",
+    "dec4_casa_vs_aia.png": "quiet2015/dec4_casa_vs_aia.png",
+    "dec1_casa_vs_aia.png": "quiet2015/dec1_casa_vs_aia.png",
+    "dec1_ours_mean.png": "quiet2015/dec1_ours_mean.png",
+    "dec1_cena_phased.png": "quiet2015/dec1_cena_phased.png",
+    "march26_mean.png": "quiet2015/march26_mean.png",
+    "march26_casa_vs_paircars.png": "quiet2015/march26_casa_vs_paircars.png",
+    "dec3noon_casa_vs_paircars.png": "quiet2015/dec3noon_casa_vs_paircars.png",
+    "jul12_ours_mean.png": "quiet2015/jul12_ours_mean.png",
+    "aug27_ours_mean.png": "quiet2015/aug27_ours_mean.png",
+    "sep17_ours_mean.png": "quiet2015/sep17_ours_mean.png",
+    "oct15_ours_mean.png": "quiet2015/oct15_ours_mean.png",
 }
+
+
+def load_pointing() -> dict[str, dict]:
+    if not POINTING_JSON.is_file():
+        return {}
+    return json.loads(POINTING_JSON.read_text())
+
+
+def apply_pointing(d: dict, recs: dict[str, dict]) -> None:
+    rec = recs.get(d["obsid"])
+    if not rec:
+        return
+    d["az"] = rec.get("az_deg")
+    d["za"] = rec.get("za_deg")
+    d["pointing_mid"] = rec.get("mid")
+    if d.get("alt") is None and rec.get("alt_deg") is not None:
+        d["alt"] = rec["alt_deg"]
 
 
 def copy_media() -> dict[str, str]:
@@ -163,6 +405,13 @@ def copy_media() -> dict[str, str]:
         if src.is_file():
             shutil.copy2(src, MEDIA / name)
             out[name] = f"media/{name}"
+    dest = MEDIA / "pointing"
+    dest.mkdir(parents=True, exist_ok=True)
+    if POINTING_DIR.is_dir():
+        for png in sorted(POINTING_DIR.glob("*.png")):
+            shutil.copy2(png, dest / png.name)
+            key = f"pointing/{png.name}"
+            out[key] = f"media/{key}"
     return out
 
 
@@ -176,24 +425,98 @@ def figure(media: dict[str, str], name: str, alt: str, caption: str, *, prefix: 
     )
 
 
-def facts(d: dict) -> str:
-    if d["cal_obsid"] and d["dt_cal"] is not None:
-        window = "within 24 h" if d["cal_within_24h"] else "outside 24 h"
-        cal = (
+def pointing_figure(media: dict[str, str], d: dict, *, prefix: str = "") -> str:
+    mid = d.get("pointing_mid")
+    if mid:
+        t = datetime.strptime(mid, "%Y-%m-%dT%H:%M:%S")
+        when = f"{t:%-d %B %Y} {t:%H:%M} UT"
+    else:
+        when = d.get("heading") or "this pointing"
+    return figure(
+        media,
+        f"pointing/{d['obsid']}.png",
+        "Haslam 1982 at this pointing",
+        (
+            f"Haslam et al. 1982 at this pointing, {when}. "
+            "Tile beam 90 / 9 / 0.9 % on the right. Sun in yellow."
+        ),
+        prefix=prefix,
+    )
+
+
+def calibrator_text(d: dict) -> str:
+    if d.get("cal_obsid") and d.get("dt_cal") is not None:
+        window = "within 24 h" if d.get("cal_within_24h") else "outside 24 h"
+        return (
             f'{e(d["cal_name"])} · {e(d["cal_obsid"])} · '
             f'{d["dt_cal"]:+.2f} h ({window})'
         )
-    else:
-        cal = "none listed"
-    return f"""<dl class="facts">
-  <div><dt>Observation</dt><dd>{e(d["obsid"])}</dd></div>
-  <div><dt>Start</dt><dd>{e(fmt_time(d["start"]))}</dd></div>
-  <div><dt>Length</dt><dd>{d["duration_s"]} s</dd></div>
-  <div><dt>Elevation</dt><dd>{d["alt"]:.1f}°</dd></div>
-  <div><dt>Hour angle</dt><dd>{d["ha"]:+.2f} h</dd></div>
-  <div><dt>Calibrator</dt><dd>{cal}</dd></div>
-</dl>
-"""
+    if d.get("cal_obsid"):
+        name = e(d["cal_name"]) + " · " if d.get("cal_name") else ""
+        return f'{name}{e(d["cal_obsid"])}'
+    return "none listed"
+
+
+def facts(d: dict, extra: list[tuple[str, str]] | None = None) -> str:
+    items: list[tuple[str, str]] = [
+        ("Time", d["interval"]),
+        ("Observation", d["obsid"]),
+        (
+            "Elevation",
+            f'{d["alt"]:.1f}°' if d.get("alt") is not None else "—",
+        ),
+        (
+            "Hour angle",
+            f'{d["ha"]:+.2f} h' if d.get("ha") is not None else "—",
+        ),
+        (
+            "Azimuth",
+            f'{d["az"]:.1f}°' if d.get("az") is not None else "—",
+        ),
+        (
+            "Zenith",
+            f'{d["za"]:.1f}°' if d.get("za") is not None else "—",
+        ),
+        ("Calibrator", calibrator_text(d)),
+    ]
+    if extra:
+        items.extend(extra)
+    rows = "".join(
+        f"<div><dt>{e(k)}</dt><dd>{v if k == 'Calibrator' else e(v)}</dd></div>"
+        for k, v in items
+    )
+    return f'<dl class="facts">{rows}</dl>\n'
+
+
+def index_highlight(media: dict[str, str]) -> str:
+    """One quiet-Sun result above the catalogue. Not a second image list."""
+    img = figure(
+        media,
+        "dec8_casa_vs_paircars.png",
+        "8 December 2015, 03:36–03:41 UT, CASA SuperUniform, P-AIRCARS, AIA 193 Å",
+        (
+            "CASA SuperUniform, mean of 583 × 0.5 s, against P-AIRCARS, one map over "
+            "the scan, with AIA 193 Å (Fe XII). Radio colour scale 0–1.10 million K. "
+            "Peaks CASA 0.68 / 0.82 / 2.69 / 0.75 MK; P-AIRCARS 0.72 / 0.69 / 0.80 / 0.79 MK. "
+            "108 and 162 MHz are disks. 217 MHz is not."
+        ),
+    )
+    if not img:
+        return ""
+    return (
+        '<div class="highlight">\n'
+        '<p class="kicker">Quiet disk, two pipelines</p>\n'
+        '<h2 class="section">8 December 2015, 03:36–03:41 UT</h2>\n'
+        '<p class="lede">'
+        "The clearest quiet-Sun noon we have so far: both CASA SuperUniform and "
+        "P-AIRCARS show a disk at 108 and 162 MHz, near 0.7 million K, with AIA 193 Å "
+        "as the EUV reference."
+        "</p>\n"
+        f"{img}"
+        '<p class="note"><a href="o/1133581016.html">'
+        "8 December 2015, 03:36–03:41 UT</a></p>\n"
+        "</div>\n"
+    )
 
 
 def index_page(days: list[dict], media: dict[str, str]) -> str:
@@ -202,8 +525,6 @@ def index_page(days: list[dict], media: dict[str, str]) -> str:
     n_map = sum(1 for d in days if d["status"] == "mapped")
     n_wait = sum(1 for d in days if d["status"] == "waiting")
     years = sorted({d["year"] for d in days})
-    thumb = media.get("fig4_vs_paircars.png", "")
-    thumb4 = media.get("dec4_ours_mean.png", "")
 
     chips = ['<button type="button" class="chip" data-year="all" aria-pressed="true">All years</button>']
     for y in years:
@@ -231,24 +552,43 @@ def index_page(days: list[dict], media: dict[str, str]) -> str:
                 "none": ("none", "Not yet"),
             }[d["status"]]
             href = f'o/{d["obsid"]}.html'
+            search = (
+                d["date"] + " " + d["heading"] + " " + d["obsid"] + " "
+                + (d["cal_name"] or "")
+            )
+            if d["obsid"] == FIG4_NOON:
+                search += " " + FIG4_OBSID + " " + FIG4_HEADING
+            atlas = ATLAS.get(d["obsid"], {})
+            thumb_src = media.get(atlas["thumb"]) if atlas else None
+            if d["status"] == "mapped" and thumb_src:
+                maps_cell = (
+                    f'<td class="status mapped">'
+                    f'<a class="map-thumb" href="{href}">'
+                    f'<img src="{thumb_src}" alt="">'
+                    f"<span>Mapped</span></a></td>"
+                )
+            else:
+                maps_cell = f'<td class="status {st[0]}">{st[1]}</td>'
             rows.append(
                 f'<tr data-year="{d["year"]}" data-cal="{1 if d["cal_within_24h"] else 0}" '
                 f'data-work="{1 if d["status"] != "none" else 0}" '
-                f'data-text="{e((d["date"] + " " + d["obsid"] + " " + (d["cal_name"] or "")).lower())}">'
-                f'<td><a class="date" href="{href}">{e(d["date"])}</a></td>'
+                f'data-text="{e(search.lower())}">'
+                f'<td><a class="date" href="{href}">{e(fmt_date_short(d["date"]))}</a></td>'
+                f'<td>{e(d["interval"])}</td>'
                 f'<td class="hide-sm mono">{e(d["obsid"])}</td>'
                 f'<td><span class="altbar" title="{d["alt"]:.1f}°">'
                 f'<i style="width:{alt_w}%"></i></span>{d["alt"]:.0f}°</td>'
                 f'<td>{e(cal)}</td>'
                 f'<td class="hide-sm">{e(dt)}</td>'
-                f'<td class="status {st[0]}">{st[1]}</td>'
+                f"{maps_cell}"
                 f"</tr>"
             )
         blocks.append(
             f'<h2 class="year-head" data-year="{y}">{y}'
             f'<span class="year-n"> · {len(ydays)} days</span></h2>\n'
             f'<table class="days" data-year="{y}">'
-            f"<thead><tr><th>Date</th><th class='hide-sm'>Sun obsid</th>"
+            f"<thead><tr><th>Date</th><th>Time</th>"
+            f"<th class='hide-sm'>Observation</th>"
             f"<th>Elevation</th><th>Calibrator</th>"
             f"<th class='hide-sm'>From cal</th><th>Maps</th></tr></thead>"
             f"<tbody>{''.join(rows)}</tbody></table>"
@@ -269,24 +609,9 @@ def index_page(days: list[dict], media: dict[str, str]) -> str:
     <div><b>{n_map}</b><span>with maps</span></div>
     <div><b>{n_wait}</b><span>imaging in progress</span></div>
   </div>
-
-  <div class="featured">
-    <a href="o/{FIG4_OBSID}.html">
-      <p class="kicker">3 December 2015 · 03:39 UT</p>
-      <h2>1133149192</h2>
-      <p>Rohit, our remake, P-AIRCARS. 108 / 162 / 217 / 240 MHz. Solar north up.</p>
-      <img src="{thumb}" alt="3 December 2015, four pipelines, four frequencies">
-    </a>
-    <a href="o/1133236216.html">
-      <p class="kicker">4 December 2015 · 03:50 UT</p>
-      <h2>1133236216</h2>
-      <p>CASA SuperUniform, 579 × 0.5 s. Peaks 0.29 / 0.33 / 0.51 / 0.70 million K.</p>
-      <img src="{thumb4}" alt="4 December 2015, four frequencies">
-    </a>
-  </div>
-
+  {index_highlight(media)}
   <div class="toolbar">
-    <input type="search" id="q" placeholder="Search date, obsid, calibrator" autocomplete="off">
+    <input type="search" id="q" placeholder="Search date, time, calibrator" autocomplete="off">
     {"".join(chips)}
   </div>
   {"".join(blocks)}
@@ -304,72 +629,302 @@ def neighbours(days: list[dict], idx: int) -> tuple[dict | None, dict | None]:
 
 def pager_html(prev: dict | None, nxt: dict | None) -> str:
     left = (
-        f'<a href="{prev["obsid"]}.html">← {e(fmt_date(prev["date"]))}</a>'
+        f'<a href="{prev["obsid"]}.html">← {e(prev["heading"])}</a>'
         if prev
         else "<span></span>"
     )
     right = (
-        f'<a href="{nxt["obsid"]}.html">{e(fmt_date(nxt["date"]))} →</a>'
+        f'<a href="{nxt["obsid"]}.html">{e(nxt["heading"])} →</a>'
         if nxt
         else "<span></span>"
     )
     return f'<div class="pager">{left}{right}</div>'
 
 
+def day_intro() -> str:
+    return '<p class="kicker">Quiet Sun</p>\n'
+
+
 def day_body(d: dict, media: dict[str, str]) -> str:
     if d["obsid"] == FIG4_NOON:
-        return f"""
-<p class="kicker">{e(fmt_date(d["date"]))} · local noon</p>
-<h1>{e(d["obsid"])}</h1>
-{facts(d)}
-<p class="note">
-  Figure 4 is <a href="{FIG4_OBSID}.html">{FIG4_OBSID}</a>, 03:39–03:44 UT,
-  ten minutes earlier.
-</p>
+        return (
+            f"""
+{day_intro()}<h1>{e(fmt_date(d["date"]))}</h1>
+<p class="lede">The 03:39 scan is Sharma &amp; Oberoi 2020 Figure 4: published maps, our remake, and P-AIRCARS. The 03:49 scan is the noon pick: published SuperUniform FITS, and P-AIRCARS when that cube exists.</p>
+<h2 class="section">{e(FIG4_INTERVAL)}</h2>
+{facts(FIG4_EVENT, EXTRAS[FIG4_OBSID])}
+"""
+            + figure(
+                media, "fig4_vs_paircars.png",
+                "Published maps, remake, P-AIRCARS self-cal, P-AIRCARS calibrator-only, AIA 193 Å ",
+                "AIA 193 Å (Fe XII) is the EUV reference. "
+                "Peaks at 108 MHz: 0.89 / 0.89 / 0.82 / 0.83 million K. "
+                "At 162 MHz: 0.99 / 1.01 / 0.88 / 0.90. At 217 and 240 MHz P-AIRCARS is noise.",
+                prefix="../",
+            )
+            + figure(
+                media, "fig4_ours_mean.png",
+                "Our remake, mean of 570 frames ",
+                "Our remake, mean of 570 SuperUniform frames. Peaks 0.89 / 1.01 / 1.10 / 0.63 million K. "
+                "Each panel scaled to its own peak.",
+                prefix="../",
+            )
+            + pointing_figure(media, FIG4_EVENT, prefix="../")
+            + f'<p class="note"><a href="{FIG4_OBSID}.html">{e(FIG4_HEADING)}</a></p>\n'
+            + f"""
+<h2 class="section" id="noon">{e(d["interval"])}</h2>
+{facts(d, EXTRAS[FIG4_NOON])}
+"""
+            + figure(
+                media, "dec3_noon_rohit_mean.png",
+                f"{d['heading']}, 108 / 162 / 217 / 240 MHz ",
+                "Published SuperUniform images, mean of 570 × 0.5 s after Mohan 5σ. "
+                "Haslam 1982 at this pointing, not Oberoi 2017 Table 1. "
+                "Each panel scaled to its own peak. "
+                "Peaks 1.15 / 1.43 / 1.39 / 0.78 MK. "
+                "Whole-Sun flux 3.52 / 8.15 / 14.61 / 9.67 solar flux units. "
+                "Mohan F(ν) = 41 / 302 / 49 / 103. The 162 MHz conversion is large; "
+                "the mean is still a disk.",
+                prefix="../",
+            )
+            + figure(
+                media, "dec3noon_casa_vs_paircars.png",
+                f"{d['heading']}, published SuperUniform and P-AIRCARS, 108 / 162 / 217 / 240 MHz ",
+                "4 × 2. Published SuperUniform, mean of 570 × 0.5 s, against P-AIRCARS, "
+                "one map over the scan. White contours are the published 50 % and 80 %.",
+                prefix="../",
+            )
+            + '<h2 class="section">Calibrator</h2>\n'
+            + (
+                '<p class="note">Catalogue calibrator: Cen A 1133139776, 01:02 UT, 2.8 h before noon. '
+                "Metafits delay centre 13h35m31s −40d20m, about 3.3° from NGC 5128. "
+                "P-AIRCARS for this day used 3C444 1133161488, not this scan.</p>\n"
+            )
+            + figure(
+                media, "dec3_cena_phased.png",
+                "Cen A 1133139776, 2015-12-03 01:02 UT, Briggs 0, phase centre NGC 5128 ",
+                "Uncalibrated DATA, 40″ cells. White cross: NGC 5128. "
+                "108 MHz shows extended emission west of the nucleus; 162–240 MHz are sidelobe-dominated. "
+                "Same delay-centre offset as on 4 December.",
+                prefix="../",
+            )
+            + pointing_figure(media, d, prefix="../")
+        )
+    extras = EXTRAS.get(d["obsid"])
+    head_block = f"""
+{day_intro()}<h1>{e(d["heading"])}</h1>
+{facts(d, extras)}
 """
     if d["obsid"] == "1133236216":
-        return f"""
-<p class="kicker">{e(fmt_date(d["date"]))} · 24.2 h after Figure 4</p>
-<h1>{e(d["obsid"])}</h1>
-{facts(d)}
-<dl class="facts">
-  <div><dt>P-angle</dt><dd>+15.0°</dd></div>
-  <div><dt>CASA</dt><dd>SuperUniform, 579 × 0.5 s</dd></div>
-  <div><dt>Calibrator</dt><dd>Cen A · 1133236576 · +1 min</dd></div>
-</dl>
-""" + figure(
-            media, "dec4_ours_mean.png",
-            "4 December 2015, 108 / 162 / 217 / 240 MHz",
-            "CASA SuperUniform, mean of 579 × 0.5 s. Solar north up. "
-            "Peaks 0.29 / 0.33 / 0.51 / 0.70 million K. "
-            "Whole-Sun flux 0.86 / 2.22 / 5.99 / 5.35 solar flux units from "
-            "Oberoi 2017 Table 1 (a 2013 pointing), not Haslam at this pointing. "
-            "240 MHz Mohan F(ν) = 532; that panel is not a disk.",
+        pfx = "../"
+        return (
+            head_block
+            + figure(
+                media, "dec4_casa_vs_paircars.png",
+                f"{d['heading']}, CASA SuperUniform and P-AIRCARS, 108 / 162 / 217 / 240 MHz ",
+                "CASA SuperUniform, mean of 579 × 0.5 s, against P-AIRCARS, "
+                "one map over the scan (03:50:07–03:54:46 UT), with AIA 193 Å (Fe XII) near 03:52 UT. "
+                "Radio colour scale 0–1.40 million K. "
+                "Peaks CASA 0.29 / 0.33 / 0.51 / 0.70 MK; P-AIRCARS 1.00 / 0.91 / 1.38 / 0.99 MK. "
+                "CASA uses Oberoi 2017 Table 1 (a 2013 pointing), not Haslam at this pointing. "
+                "White contours on P-AIRCARS and AIA are the CASA 50 % and 80 %.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_ours_mean.png",
+                f"{d['heading']}, 108 / 162 / 217 / 240 MHz ",
+                "CASA SuperUniform, mean of 579 × 0.5 s. "
+                "Peaks 0.29 / 0.33 / 0.51 / 0.70 million K. "
+                "Whole-Sun flux 0.86 / 2.22 / 5.99 / 5.35 solar flux units from "
+                "Oberoi 2017 Table 1 (a 2013 pointing), not Haslam at this pointing. "
+                "240 MHz Mohan F(ν) = 532; that panel is not a disk.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "fig4_vs_dec4.png",
+                "3 December remake above, 4 December below ",
+                "Each panel scaled to its own peak. "
+                f"Top: {FIG4_HEADING}. Bottom: {d['heading']}.",
+                prefix=pfx,
+            )
+            + '<h2 class="section">P-AIRCARS</h2>\n'
+            + (
+                '<p class="note">Calibration, self-calibration, apply, flagging and the '
+                "dynamic spectrum finished on 29 November. Stokes I imaging finished on "
+                "30 November, 03:50:07–03:54:46 UT (interior of the samples "
+                "03:50:06.50–03:54:46.50). All four bands Successful.</p>\n"
+            )
+            + figure(
+                media, "dec4_paircars_ds.png",
+                f"{d['heading']}, P-AIRCARS dynamic spectra after solutions ",
+                "Stokes I dynamic spectra after calibrator bandpass and solar self-cal. "
+                "Quiet Sun, GOES at background. Mean about 0.17 / 0.12 / 0.06 / 0.04 million K "
+                "at 108 / 162 / 217 / 240 MHz (this is the mean visibility scale, not a map).",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_paircars_cal_amp.png",
+                "Cen A bandpass amplitude, 108 MHz, first nine tiles ",
+                "P-AIRCARS bandpass on Cen A 1133236576, channels 84–85. "
+                "Amplitudes 0.6–1.0, flat across the 1.28 MHz pair.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_paircars_cal_phase.png",
+                "Cen A bandpass phase, 108 MHz, first nine tiles ",
+                "Same table, phase versus frequency. Phases constant across the pair.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_paircars_gcal_amp.png",
+                "Solar self-cal amplitude versus time, 108 MHz, first nine tiles ",
+                "Five solutions over 250 s from 03:50:05.75 UT. Most tiles near gain 1. "
+                "Tile015 amplitude about 0.4: that tile is 100 % flagged on both Cen A and the Sun.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_paircars_gcal_phase.png",
+                "Solar self-cal phase versus time, 108 MHz, first nine tiles ",
+                "Tile015 phase drifts; the other tiles shown here are stable. "
+                "Calibrator field flagged 6.5 %; Sun 10.6 % (channel 84).",
+                prefix=pfx,
+            )
+            + '<h2 class="section">Calibrator</h2>\n'
+            + (
+                '<p class="note">The metafits delay centre is 13h10m37s −39d53m26s, '
+                "4.2° from NGC 5128 (13h25m28s −43d01m09s). The first snapshots were "
+                "centred on that empty field. The white cross below is NGC 5128.</p>\n"
+            )
+            + figure(
+                media, "dec4_cena_fullfield.png",
+                "108 MHz SuperUniform, full field, metafits pointing and Cen A marked ",
+                "Uncalibrated DATA, 4 s, 50″ cells. Cyan: metafits delay centre. "
+                "White: NGC 5128, 4.2° south-east. That offset is why a crop on the "
+                "pointing shows no source.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_cena_phased.png",
+                "Cen A 1133236576, Briggs 0, phase centre NGC 5128, 108 / 162 / 217 / 240 MHz ",
+                "Uncalibrated DATA, full scan, 40″ cells. White cross: NGC 5128. "
+                "108 MHz shows extended emission about 0.5° west of the nucleus; "
+                "162–240 MHz remain sidelobe-dominated. This is not a clean map of the lobes: "
+                "the delay centre is still 4.2° away, and there is no calibration on DATA.",
+                prefix=pfx,
+            )
+            + pointing_figure(media, d, prefix=pfx)
+            + f'<p class="note"><a href="{FIG4_OBSID}.html">{e(FIG4_HEADING)}</a></p>'
+        )
+    if d["obsid"] == "1132976944":
+        return head_block + figure(
+            media, "dec1_casa_vs_aia.png",
+            f"{d['heading']}, CASA SuperUniform and AIA 193 Å, 108 / 162 / 217 / 240 MHz ",
+            "CASA SuperUniform, 0.5 s, DATA column (no calibrator applycal), "
+            "with AIA 193 Å (Fe XII) near 03:51 UT. Haslam 1982 at this pointing. "
+            "Mohan 5σ kept 579 / 45 / 10 / 5 of 582 frames. "
+            "Peaks 3.31 / 562 / 445 / 457 MK. Whole-Sun flux 3.63 / 8.05 / 13.4 / 8.97 solar flux units. "
+            "108 MHz is a disk. 162, 217 and 240 MHz are not quiet-Sun maps: Mohan dropped almost every frame. "
+            "White contours on AIA are the CASA 50 % and 80 %.",
+            prefix="../",
+        ) + '<h2 class="section">Calibrator</h2>\n' + (
+            '<p class="note">Catalogue calibrator: Cen A 1132966928, 01:02 UT, 2.8 h before noon. '
+            "Metafits delay centre 13h26m51s −40d20m, about 2.7° from NGC 5128. "
+            "Same delay-centre offset as on 3 and 4 December.</p>\n"
+        ) + figure(
+            media, "dec1_cena_phased.png",
+            "Cen A 1132966928, 2015-12-01 01:02 UT, Briggs 0, phase centre NGC 5128 ",
+            "Uncalibrated DATA, 40″ cells. White cross: NGC 5128. "
+            "108 MHz shows extended emission west of the nucleus; 162–240 MHz are sidelobe-dominated. "
+            "Peaks 28.7 / 46.7 / 7.2 / 1.6 Jy/beam. Same delay-centre offset as on 3 and 4 December.",
+            prefix="../",
+        ) + pointing_figure(media, d, prefix="../")
+    if d["obsid"] == "1133581016":
+        return head_block + figure(
+            media, "dec8_ours_mean.png",
+            f"{d['heading']}, 108 / 162 / 217 / 240 MHz ",
+            "CASA SuperUniform, mean of 583 × 0.5 s. Haslam 1982 at this pointing. "
+            "Peaks 0.69 / 0.82 / 2.69 / 0.75 million K. "
+            "Whole-Sun flux 2.79 / 6.39 / 11.66 / 8.29 solar flux units. "
+            "Mohan F(ν) = 28 / 12 / 453 / 372. 108 and 162 MHz are disks. "
+            "217 MHz is not a disk.",
             prefix="../",
         ) + figure(
-            media, "fig4_vs_dec4.png",
-            "3 December remake above, 4 December below",
-            "Each panel scaled to its own peak. Solar north up. "
-            "Top: Figure 4 remake, 3 December 03:39 UT. Bottom: 4 December 03:50 UT.",
+            media, "dec8_casa_vs_paircars.png",
+            f"{d['heading']}, CASA SuperUniform and P-AIRCARS, 108 / 162 / 217 / 240 MHz ",
+            "CASA SuperUniform, mean of 583 × 0.5 s, against P-AIRCARS, "
+            "one map over the scan, with AIA 193 Å (Fe XII). "
+            "Radio colour scale 0–1.10 million K. "
+            "Peaks CASA 0.68 / 0.82 / 2.69 / 0.75 MK; P-AIRCARS 0.72 / 0.69 / 0.80 / 0.79 MK. "
+            "White contours on P-AIRCARS and AIA are the CASA 50 % and 80 %.",
             prefix="../",
-        ) + f'<p class="note"><a href="{FIG4_OBSID}.html">Figure 4 is 3 December 03:39 UT</a></p>'
+        ) + pointing_figure(media, d, prefix="../")
+    mapped_2014 = {
+        "1089174016": (
+            "jul12_ours_mean.png",
+            "CASA SuperUniform, 24 × 10 s, DATA column (no calibrator applycal). "
+            "Haslam 1982 at this pointing, Mohan mean. "
+            "Mohan 5σ kept 1 / 24 / 24 / 18 of 24 frames. "
+            "Peaks 215 / 4.62 / 47.6 / 65.3 MK on this uncalibrated scale. "
+            "162 MHz is a compact disk.",
+        ),
+        "1093148224": (
+            "aug27_ours_mean.png",
+            "CASA SuperUniform, 30 × 10 s, DATA column (no calibrator applycal). "
+            "Haslam 1982 at this pointing, Mohan mean. "
+            "Mohan 5σ kept 30 / 30 / 29 / 30 of 30 frames. "
+            "Peaks 161 / 23.1 / 37.4 / 13.2 MK on this uncalibrated scale.",
+        ),
+        "1094959208": (
+            "sep17_ours_mean.png",
+            "CASA SuperUniform, 30 × 10 s, DATA column (no calibrator applycal). "
+            "Haslam 1982 at this pointing, Mohan mean. "
+            "Mohan 5σ kept 29 / 27 / 26 / 12 of 30 frames. "
+            "Peaks 2.02 / 21.0 / 183 / 302 MK on this uncalibrated scale. "
+            "108 MHz is a filled disk.",
+        ),
+        "1097380880": (
+            "oct15_ours_mean.png",
+            "CASA SuperUniform, 30 × 10 s, DATA column (no calibrator applycal). "
+            "Haslam 1982 at this pointing, Mohan mean. "
+            "Mohan 5σ kept 19 / 27 / 29 / 7 of 30 frames. "
+            "Peaks 104 / 106 / 124 / 1126 MK on this uncalibrated scale.",
+        ),
+    }
+    if d["obsid"] in mapped_2014:
+        png, cap = mapped_2014[d["obsid"]]
+        return head_block + figure(
+            media, png,
+            f"{d['heading']}, 108 / 162 / 217 / 240 MHz",
+            cap,
+            prefix="../",
+        ) + pointing_figure(media, d, prefix="../")
     if d["obsid"] == "1111376776":
-        return f"""
-<p class="kicker">{e(fmt_date(d["date"]))}</p>
-<h1>{e(d["obsid"])}</h1>
-{facts(d)}
-<p class="note">No map yet.</p>
-"""
-    return f"""
-<p class="kicker">{e(fmt_date(d["date"]))}</p>
-<h1>{e(d["obsid"])}</h1>
-{facts(d)}
-"""
+        return head_block + figure(
+            media, "march26_mean.png",
+            f"{d['heading']}, 108 / 162 / 217 / 240 MHz ",
+            "CASA SuperUniform, time-average of 0.5 s brightness-temperature images. "
+            "Haslam 1982 at this pointing. Mohan 5σ kept 38 / 583 / 225 / 2 of 586 frames "
+            "at 108 / 162 / 217 / 240 MHz. Peaks 421 / 3.85 / 368 / 360 MK. "
+            "Whole-Sun flux 2.63 / 5.83 / 6.58 / 5.11 solar flux units. "
+            "Each panel scaled to its own peak.",
+            prefix="../",
+        ) + figure(
+            media, "march26_casa_vs_paircars.png",
+            f"{d['heading']}, CASA SuperUniform and P-AIRCARS, 108 / 162 / 217 / 240 MHz ",
+            "CASA SuperUniform Mohan mean against P-AIRCARS, one map over the scan, "
+            "with AIA 193 Å (Fe XII). Radio colour scale 0–3.90 million K. "
+            "Peaks CASA 420 / 3.85 / 368 / 360 MK (Mohan 5σ kept 38 / 583 / 225 / 2 of 586); "
+            "P-AIRCARS 0.53 / 3.44 / 2.18 / 1.42 MK. "
+            "White contours on P-AIRCARS and AIA are the CASA 50 % and 80 %.",
+            prefix="../",
+        ) + pointing_figure(media, d, prefix="../")
+    return head_block + pointing_figure(media, d, prefix="../")
 
 
 def day_page(d: dict, prev: dict | None, nxt: dict | None, media: dict[str, str]) -> str:
+    title = fmt_date(d["date"]) if d["obsid"] == FIG4_NOON else d["heading"]
     return (
-        head(f"{fmt_date(d['date'])} · Quiet Sun", root="..")
+        head(f"{title} · Quiet Sun", root="..")
         + nav(root="..")
         + f'<main class="wrap">{day_body(d, media)}{pager_html(prev, nxt)}</main>'
         + foot()
@@ -380,236 +935,146 @@ def fig4_page(media: dict[str, str], noon: dict | None) -> str:
     p = "../"
     back = f'{noon["obsid"]}.html' if noon else "../index.html"
     body = [
-        f"""<p class="kicker">3 December 2015 · 03:39–03:44 UT</p>
-<h1>{FIG4_OBSID}</h1>
-<dl class="facts">
-  <div><dt>Start</dt><dd>{e(fmt_time(FIG4_START))}</dd></div>
-  <div><dt>Length</dt><dd>296 s</dd></div>
-  <div><dt>Noon pick</dt><dd><a href="{FIG4_NOON}.html">{FIG4_NOON}</a></dd></div>
-  <div><dt>P-angle</dt><dd>+15.4°</dd></div>
-  <div><dt>CASA</dt><dd>SuperUniform, 570 × 0.5 s</dd></div>
-  <div><dt>P-AIRCARS cal</dt><dd>3C444 · 1133161488</dd></div>
-</dl>
+        f"""<p class="kicker">Quiet Sun</p>
+<h1>{e(FIG4_HEADING)}</h1>
+{facts(FIG4_EVENT, EXTRAS[FIG4_OBSID])}
 """,
         figure(
             media, "fig4_vs_paircars.png",
-            "Rohit, remake, P-AIRCARS self-cal, P-AIRCARS calibrator-only",
-            "Solar north up. Peaks at 108 MHz: 0.89 / 0.89 / 0.82 / 0.83 million K. "
+            "Published maps, remake, P-AIRCARS self-cal, P-AIRCARS calibrator-only, AIA 193 Å ",
+            "AIA 193 Å (Fe XII) is the EUV reference. "
+            "Peaks at 108 MHz: 0.89 / 0.89 / 0.82 / 0.83 million K. "
             "At 162 MHz: 0.99 / 1.01 / 0.88 / 0.90. At 217 and 240 MHz P-AIRCARS is noise.",
             prefix=p,
         ),
         figure(
             media, "fig4_his_mean.png",
-            "Rohit mean of 570 frames",
-            "Rohit, mean of 570 frames. Peaks 0.89 / 1.00 / 1.06 / 0.62 million K "
+            "Published mean of 570 frames ",
+            "Published maps, mean of 570 frames. Peaks 0.89 / 1.00 / 1.06 / 0.62 million K "
             "(paper captions 0.92 / 1.20 / 1.50 at 108 / 162 / 217 MHz).",
             prefix=p,
         ),
         figure(
             media, "fig4_ours_mean.png",
-            "Our remake, mean of 570 frames",
+            "Our remake, mean of 570 frames ",
             "Our remake, mean of 570 SuperUniform frames. Peaks 0.89 / 1.01 / 1.10 / 0.63 million K. "
             "Each panel scaled to its own peak.",
             prefix=p,
         ),
         figure(
             media, "fig4_his_vs_ours.png",
-            "Rohit and our remake, same colour scale",
-            "Rohit (top) and our remake (bottom), 0–1.7 million K, celestial north as in the FITS.",
+            "Published maps and remake, same colour scale ",
+            "Published maps (top) and remake (bottom), 0–1.7 million K, celestial north as in the FITS.",
             prefix=p,
         ),
         figure(
             media, "fig4_diff.png",
-            "Ours minus Rohit",
-            "Ours minus Rohit. Peak |Δ| 0.01 / 0.03 / 0.05 / 0.02 million K. Red: we are hotter.",
+            "Remake minus published maps ",
+            "Remake minus published maps. Peak |Δ| 0.01 / 0.03 / 0.05 / 0.02 million K. Red: we are hotter.",
             prefix=p,
         ),
         figure(
             media, "fig4_paper.png",
-            "MWA, FORWARD, AIA 193",
-            "MWA (Rohit’s frames, Mohan then mean), FORWARD, AIA 193. MWA peaks 0.89 / 1.00 / 1.06 million K; "
+            "MWA, FORWARD, AIA 193 ",
+            "MWA (published frames, Mohan then mean), FORWARD, AIA 193. MWA peaks 0.89 / 1.00 / 1.06 million K; "
             "FORWARD 1.66 / 1.69 / 1.70 million K.",
             prefix=p,
         ),
         figure(
             media, "fig4_ours_strip_108.png",
-            "108 MHz half-second frames",
+            "108 MHz half-second frames ",
             "108 MHz, sample of the 570 half-second frames. Peak about 0.90 million K on each.",
             prefix=p,
         ),
         figure(
             media, "fig4_ours_strip_162.png",
-            "162 MHz half-second frames",
+            "162 MHz half-second frames ",
             "162 MHz, sample of the 570 half-second frames.",
             prefix=p,
         ),
         figure(
             media, "fig4_ours_strip_217.png",
-            "217 MHz half-second frames",
+            "217 MHz half-second frames ",
             "217 MHz, sample of the 570 half-second frames.",
             prefix=p,
         ),
         figure(
             media, "fig4_ours_strip_240.png",
-            "240 MHz half-second frames",
+            "240 MHz half-second frames ",
             "240 MHz, sample of the 570 half-second frames.",
             prefix=p,
         ),
         figure(
-            media, "haslam_sky.png",
-            "Haslam 1982 sky at the 3 December 2015 pointing",
-            "Haslam et al. 1982 at this pointing, 3 December 2015 03:42 UT. Galactic plane is close; "
-            "Sun marked on the right.",
-            prefix=p,
-        ),
-        figure(
             media, "compare_flux.png",
-            "Whole-Sun flux at four frequencies",
+            "Whole-Sun flux at four frequencies ",
             "Whole-Sun flux at this pointing: 2.9 / 6.5 / 11.7 / 8.2 solar flux units "
             "at 108 / 162 / 217 / 240 MHz (Haslam 1982 sky). Grey: Oberoi 2013 table, a different day.",
             prefix=p,
         ),
         figure(
             media, "fig4_162_vs_paircars.png",
-            "162 MHz versus P-AIRCARS at 145.9 MHz",
-            "162 MHz (Rohit, remake) against P-AIRCARS at 145.9 MHz (pair 113–114). Solar north up.",
+            "162 MHz versus P-AIRCARS at 145.9 MHz ",
+            "162 MHz (published maps, remake) against P-AIRCARS at 145.9 MHz (pair 113–114).",
             prefix=p,
         ),
         figure(
             media, "fig4_raw_scanmean.png",
-            "P-AIRCARS visibilities, 280 s CASA mean",
+            "P-AIRCARS visibilities, 280 s CASA mean ",
             "P-AIRCARS-calibrated visibilities, CASA SuperUniform, 280 s mean, Jy/beam. Not the 570-frame T_B mean.",
             prefix=p,
         ),
         figure(
             media, "fig4_snap_rohit_vs_casa.png",
-            "One 0.5 s snapshot, Rohit versus applycal of Cen A",
+            "One 0.5 s snapshot, published CORRECTED_DATA versus applycal of Cen A ",
             "One 0.5 s snapshot, 03:42:04 UT, 108 MHz, same Jy/beam scale. "
-            "Rohit CORRECTED_DATA 36 Jy/beam; CASA applycal of his Cen A table 12 Jy/beam.",
+            "Published CORRECTED_DATA 36 Jy/beam; CASA applycal of the 2020 Cen A table 12 Jy/beam.",
             prefix=p,
         ),
-        f'<div class="pager"><a href="{back}">Noon pick {FIG4_NOON}</a>'
+        pointing_figure(media, FIG4_EVENT, prefix=p),
+        f'<div class="pager"><a href="{back}">{e(noon["heading"]) if noon else "Catalogue"}</a>'
         f'<a href="../images.html">All images</a></div>',
     ]
     return (
-        head("3 December 2015 · 1133149192", root="..")
+        head(f"{FIG4_HEADING} · Quiet Sun", root="..")
         + nav(root="..")
         + f'<main class="wrap">{"".join(body)}</main>'
         + foot()
     )
 
 
-def images_page(media: dict[str, str]) -> str:
+def atlas_scan(obsid: str, heading: str, href: str, media: dict[str, str]) -> str:
+    rec = ATLAS.get(obsid)
+    if not rec:
+        return ""
+    img = figure(media, rec["thumb"], rec["alt"], rec["caption"])
+    if not img:
+        return ""
+    return (
+        f'<h2 class="section">{e(heading)}</h2>\n'
+        + img
+        + f'<p class="note"><a href="{href}">{e(heading)}</a></p>'
+    )
+
+
+def images_page(media: dict[str, str], days: list[dict]) -> str:
     blocks = [
-        """<p class="kicker">3 December 2015 · 03:39 UT · 1133149192</p>
-<h1>Images</h1>
-""",
-        figure(
-            media, "fig4_vs_paircars.png",
-            "Four pipelines, four frequencies",
-            "Rohit, remake, P-AIRCARS self-cal, P-AIRCARS calibrator-only. Solar north up. "
-            "Peaks at 108 MHz: 0.89 / 0.89 / 0.82 / 0.83 million K. At 217 and 240 MHz P-AIRCARS is noise.",
-        ),
-        figure(
-            media, "fig4_his_mean.png",
-            "Rohit mean of 570 frames",
-            "Rohit, mean of 570 frames. 0.89 / 1.00 / 1.06 / 0.62 million K.",
-        ),
-        figure(
-            media, "fig4_ours_mean.png",
-            "Remake mean of 570 frames",
-            "Remake, mean of 570 SuperUniform frames. 0.89 / 1.01 / 1.10 / 0.63 million K.",
-        ),
-        figure(
-            media, "fig4_his_vs_ours.png",
-            "Rohit and remake, same scale",
-            "Rohit (top) and remake (bottom), 0–1.7 million K.",
-        ),
-        figure(
-            media, "fig4_diff.png",
-            "Remake minus Rohit",
-            "Remake minus Rohit. Peak |Δ| 0.01 / 0.03 / 0.05 / 0.02 million K.",
-        ),
-        figure(
-            media, "fig4_paper.png",
-            "MWA, FORWARD, AIA 193",
-            "MWA, FORWARD, AIA 193. MWA 0.89 / 1.00 / 1.06 million K; FORWARD 1.66 / 1.69 / 1.70 million K.",
-        ),
-        figure(
-            media, "fig4_ours_strip_108.png",
-            "108 MHz half-second frames",
-            "108 MHz, sample of 570 × 0.5 s.",
-        ),
-        figure(
-            media, "fig4_ours_strip_162.png",
-            "162 MHz half-second frames",
-            "162 MHz, sample of 570 × 0.5 s.",
-        ),
-        figure(
-            media, "fig4_ours_strip_217.png",
-            "217 MHz half-second frames",
-            "217 MHz, sample of 570 × 0.5 s.",
-        ),
-        figure(
-            media, "fig4_ours_strip_240.png",
-            "240 MHz half-second frames",
-            "240 MHz, sample of 570 × 0.5 s.",
-        ),
-        figure(
-            media, "haslam_sky.png",
-            "Haslam 1982 at this pointing",
-            "Haslam et al. 1982, 3 December 2015 03:42 UT.",
-        ),
-        figure(
-            media, "compare_flux.png",
-            "Whole-Sun flux",
-            "2.9 / 6.5 / 11.7 / 8.2 solar flux units at 108 / 162 / 217 / 240 MHz.",
-        ),
-        figure(
-            media, "fig4_162_vs_paircars.png",
-            "162 MHz versus P-AIRCARS 145.9 MHz",
-            "162 MHz against P-AIRCARS pair 113–114 (145.9 MHz).",
-        ),
-        figure(
-            media, "fig4_raw_scanmean.png",
-            "280 s mean, Jy/beam",
-            "P-AIRCARS visibilities, CASA SuperUniform, 280 s mean, Jy/beam.",
-        ),
-        figure(
-            media, "fig4_snap_rohit_vs_casa.png",
-            "One 0.5 s snapshot, 108 MHz",
-            "03:42:04 UT. Rohit 36 Jy/beam; applycal of his Cen A table 12 Jy/beam.",
-        ),
-        figure(
-            media, "uv_amp.png",
-            "Visibility amplitude versus baseline",
-            "Channel 84, 0.5 s, 8000 rows near mid-scan. DATA and CORRECTED_DATA.",
-        ),
-        figure(
-            media, "snap_data_vs_corrected.png",
-            "DATA versus CORRECTED_DATA snapshot",
-            "One snapshot, DATA against CORRECTED_DATA.",
-        ),
-        f'<p class="note"><a href="o/{FIG4_OBSID}.html">{FIG4_OBSID}</a></p>',
-        """<p class="kicker">4 December 2015 · 03:50 UT · 1133236216</p>
-<h2 class="section">One day later</h2>
-""",
-        figure(
-            media, "dec4_ours_mean.png",
-            "4 December 2015, four frequencies",
-            "CASA SuperUniform, mean of 579 × 0.5 s. Solar north up. "
-            "Peaks 0.29 / 0.33 / 0.51 / 0.70 million K. "
-            "Flux 0.86 / 2.22 / 5.99 / 5.35 solar flux units (Oberoi 2017 Table 1, 2013 pointing). "
-            "240 MHz Mohan F(ν) = 532; that panel is not a disk.",
-        ),
-        figure(
-            media, "fig4_vs_dec4.png",
-            "3 December remake above, 4 December below",
-            "Each panel scaled to its own peak. Solar north up. "
-            "Top: Figure 4 remake. Bottom: 4 December noon scan.",
-        ),
-        '<p class="note"><a href="o/1133236216.html">1133236216</a></p>',
+        '<p class="kicker">Quiet Sun</p>\n',
+        "<h1>Images</h1>\n",
+        '<p class="lede">Mapped scans in catalogue order. Further plots are on each day.</p>\n',
     ]
+    shown_fig4 = False
+    for d in days:
+        if d["date"] == FIG4_DATE and not shown_fig4:
+            blocks.append(
+                atlas_scan(FIG4_OBSID, FIG4_HEADING, f"o/{FIG4_OBSID}.html", media)
+            )
+            shown_fig4 = True
+        if d["status"] != "mapped":
+            continue
+        href = f'o/{d["obsid"]}.html'
+        if d["obsid"] == FIG4_NOON:
+            href += "#noon"
+        blocks.append(atlas_scan(d["obsid"], d["heading"], href, media))
     return (
         head("Images · Quiet Sun")
         + nav(current="images")
@@ -626,37 +1091,67 @@ def runs_page() -> str:
 <p class="kicker">MWA</p>
 <h1>Runs</h1>
 <table class="days">
-<thead><tr><th>Day</th><th>Observation</th><th>What</th><th>Result</th></tr></thead>
+<thead><tr><th>Time</th><th>Observation</th><th>What</th><th>Result</th></tr></thead>
 <tbody>
 <tr>
-  <td>3 Dec 2015 03:39</td>
+  <td>3 December 2015, 03:39–03:44 UT</td>
   <td class="mono">1133149192</td>
   <td>CASA SuperUniform, Hogbom niter 8000, 570 × 0.5 s, Mohan 5σ, scan mean</td>
   <td>0.89 / 1.01 / 1.10 / 0.63 million K</td>
 </tr>
 <tr>
-  <td>3 Dec 2015 03:39</td>
+  <td>3 December 2015, 03:39–03:44 UT</td>
   <td class="mono">1133149192</td>
   <td>P-AIRCARS, 4 s, 3C444 1133161488, pairs 84–85, 125–126, 169–170, 187–188</td>
   <td>Disk at 108 and 162 MHz. Noise at 217 and 240 MHz.</td>
 </tr>
 <tr>
-  <td>3 Dec 2015 03:39</td>
+  <td>3 December 2015, 03:39–03:44 UT</td>
   <td class="mono">1133149192</td>
   <td>P-AIRCARS pair 113–114, 145.9 MHz, same 4 s recipe</td>
   <td>Disk. Peak 1.04 million K (self-cal), 0.82 (calibrator only).</td>
 </tr>
 <tr>
-  <td>3 Dec 2015 03:42</td>
+  <td>3 December 2015, 03:39–03:44 UT</td>
   <td class="mono">1133149192</td>
   <td>Haslam 1982 sky at this pointing, 4×4 array factor</td>
   <td>2.9 / 6.5 / 11.7 / 8.2 solar flux units</td>
 </tr>
 <tr>
-  <td>4 Dec 2015 03:50</td>
+  <td>3 December 2015, 03:49–03:54 UT</td>
+  <td class="mono">1133149792</td>
+  <td>Published SuperUniform FITS, 570 × 0.5 s, Mohan 5σ, Haslam 1982 at this pointing</td>
+  <td>1.15 / 1.43 / 1.39 / 0.78 MK. F(ν) = 41 / 302 / 49 / 103.</td>
+</tr>
+<tr>
+  <td>4 December 2015, 03:49–03:54 UT</td>
   <td class="mono">1133236216</td>
   <td>CASA SuperUniform, Hogbom niter 8000, 579 × 0.5 s, Mohan 5σ, Oberoi 2017 Table 1 flux</td>
-  <td>0.29 / 0.33 / 0.51 / 0.70 million K. 240 MHz F(ν) = 532.</td>
+  <td>0.29 / 0.33 / 0.51 / 0.70 million K.240 MHz F(ν) = 532.</td>
+</tr>
+<tr>
+  <td>8 December 2015, 03:36–03:41 UT</td>
+  <td class="mono">1133581016</td>
+  <td>CASA SuperUniform, Hogbom niter 8000, 583 × 0.5 s, Mohan 5σ, Haslam 1982 at this pointing</td>
+  <td>0.69 / 0.82 / 2.69 / 0.75 million K. F(ν) = 28 / 12 / 453 / 372.217 MHz is not a disk.</td>
+</tr>
+<tr>
+  <td>8 December 2015, 03:36–03:41 UT</td>
+  <td class="mono">1133581016</td>
+  <td>P-AIRCARS, 280 s, Cen A 1133571896, pairs 84–85 / 125–126 / 169–170 / 187–188</td>
+  <td>0.72 / 0.69 / 0.80 / 0.79 million K (Rayleigh–Jeans).</td>
+</tr>
+<tr>
+  <td>26 March 2015, 03:46–03:50 UT</td>
+  <td class="mono">1111376776</td>
+  <td>CASA SuperUniform, Hogbom niter 8000, 586 × 0.5 s, Mohan 5σ, Haslam 1982 at this pointing</td>
+  <td>Peaks 421 / 3.85 / 368 / 360 MK. Kept 38 / 583 / 225 / 2 of 586 frames.</td>
+</tr>
+<tr>
+  <td>26 March 2015, 03:46–03:50 UT</td>
+  <td class="mono">1111376776</td>
+  <td>P-AIRCARS, 280 s, 3C444 1111367952, four pairs</td>
+  <td>0.53 / 3.44 / 2.18 / 1.42 million K (Rayleigh–Jeans).</td>
 </tr>
 </tbody>
 </table>
@@ -723,6 +1218,10 @@ def catalogue_js() -> str:
 
 def main() -> None:
     days = load_days()
+    recs = load_pointing()
+    apply_pointing(FIG4_EVENT, recs)
+    for d in days:
+        apply_pointing(d, recs)
     SITE.mkdir(parents=True, exist_ok=True)
     media = copy_media()
     write(SITE / ".nojekyll", "")
@@ -731,7 +1230,7 @@ def main() -> None:
         about.unlink()
     write(SITE / "js/catalogue.js", catalogue_js())
     write(SITE / "index.html", index_page(days, media))
-    write(SITE / "images.html", images_page(media))
+    write(SITE / "images.html", images_page(media, days))
     write(SITE / "runs.html", runs_page())
     write(
         SITE / "compare.html",

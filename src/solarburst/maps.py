@@ -188,7 +188,7 @@ def time_reduce_tb(
     how: str = "median",
     shape: tuple[int, int] = (100, 100),
 ) -> NDArray:
-    """Time-median (or mean) of Sharma ``Tb_*.p`` maps, in Kelvin.
+    """Time-median (or mean) of Sharma ``Tb_*.p`` brightness-temperature maps (K).
 
     Frames that are not ``shape``, not arrays, or whose source FITS path
     contains a skipped obsid are dropped. ``median`` is the robust choice:

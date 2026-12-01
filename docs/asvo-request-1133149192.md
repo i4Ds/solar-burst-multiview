@@ -7,8 +7,8 @@ Conversion jobs, measurement sets, delivery acacia. Not gpubox files.
 |---|---|---|---|---|
 | Sun `1133149192` | **1124199** | 0.5 s, 160 kHz, `no_rfi` | 50.9 GiB | Ready (17 Nov) |
 | Cen A `1133139776` | **1124200** | 4 s, 160 kHz, `no_rfi` | 2.4 GiB | Ready (17 Nov) |
-| Sun `1133149192` | **1124500** | 0.5 s, **40 kHz**, `no_rfi` | ~4× the 160 kHz tar | Submitted 18 Nov |
-| Cen A `1133139776` | **1124501** | 4 s, **40 kHz**, `no_rfi` | ~4× the 160 kHz tar | Submitted 18 Nov |
+| Sun `1133149192` | **1124500** | 0.5 s, **40 kHz**, `no_rfi` | 176.8 GiB | Ready; download 219395 (19 Nov) |
+| Cen A `1133139776` | **1124501** | 4 s, **40 kHz**, `no_rfi` | 8.2 GiB | Ready; download 219396 (19 Nov) |
 
 Destination: `/mnt/nas05/data02/MWA_data/data/mwa_data2/`. Not the laptop.
 
