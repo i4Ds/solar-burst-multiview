@@ -15,6 +15,10 @@ import shutil
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import qs_page  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 CSV_PATH = ROOT / "configs/quiet/quiet_noon_2013_2015.csv"
 SITE = ROOT / "site/quiet-sun"
@@ -429,6 +433,7 @@ def copy_media() -> dict[str, str]:
         if src.is_file():
             shutil.copy2(src, MEDIA / name)
             out[name] = f"media/{name}"
+    out.update(qs_page.copy_media(MEDIA))
     dest = MEDIA / "pointing"
     dest.mkdir(parents=True, exist_ok=True)
     if POINTING_DIR.is_dir():
@@ -739,6 +744,11 @@ def day_body(d: dict, media: dict[str, str]) -> str:
 {day_intro()}<h1>{e(d["heading"])}</h1>
 {facts(d, extras)}
 """
+    # Pages from the quiet-Sun controller (one template for every observation).
+    # The hand-written blocks below are retired once the gate days are regenerated.
+    generated = qs_page.body(d, head_block, media, pointing_figure(media, d, prefix="../"))
+    if generated:
+        return generated
     if d["obsid"] == "1133236216":
         pfx = "../"
         return (

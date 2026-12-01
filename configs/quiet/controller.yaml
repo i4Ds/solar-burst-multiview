@@ -1,0 +1,51 @@
+# Controller limits. These change the pace, not the data, so they carry no
+# recipe version.
+
+root: /scratch/{user}/qs          # per-observation state and products
+status_dir: ~/qs                   # status.md, status.json, controller.log
+logs: ~/qs/logs
+tick_minutes: 10
+
+# Reference days of the gate, in this order. While recipe.status is "gate"
+# only these run.
+gate: [1133149192, 1132976944, 1133236216]
+
+limits:
+  asvo_outstanding: 3       # conversion jobs submitted and not yet downloaded
+  downloads: 3
+  days_active: 3            # days between extraction and clean-up
+  cpus: 768                 # all qs jobs together (P-AIRCARS workers not counted)
+  scratch_free_tb: 10       # pause new ASVO/downloads/extractions below this
+  nas_free_tb: 10
+  retries: 1                # a failed stage is resubmitted once, then waits for a new recipe
+
+slurm:
+  cluster: calc-cpu
+  partition: cpu-daily
+  account: null
+
+# Resources per stage (sbatch -c / --mem / --time).
+resources:
+  locate:     {cpus: 1,  mem: 2G,   time: "00:30:00"}
+  submit:     {cpus: 1,  mem: 2G,   time: "00:15:00"}
+  download:   {cpus: 2,  mem: 4G,   time: "23:59:00"}
+  extract:    {cpus: 2,  mem: 4G,   time: "06:00:00"}
+  derive:     {cpus: 2,  mem: 8G,   time: "01:00:00"}
+  casa_cal:   {cpus: 4,  mem: 32G,  time: "04:00:00"}
+  casa_check: {cpus: 4,  mem: 16G,  time: "03:00:00"}
+  casa_frames: {cpus: 8, mem: 48G,  time: "23:59:00"}
+  casa_mean:  {cpus: 4,  mem: 16G,  time: "02:00:00"}
+  pc_run:     {cpus: 1,  mem: 4G,   time: "23:59:00"}   # driver only; P-AIRCARS submits its own workers
+  pc_check:   {cpus: 4,  mem: 16G,  time: "03:00:00"}
+  pc_cube:    {cpus: 2,  mem: 8G,   time: "00:30:00"}
+  rapthor:    {cpus: 64, mem: 120G, time: "12:00:00"}
+  figs:       {cpus: 2,  mem: 16G,  time: "01:00:00"}
+  cleanup:    {cpus: 1,  mem: 2G,   time: "02:00:00"}
+
+# Order of work after the gate (each group in catalogue order).
+order:
+  - on_disk
+  - year_2015_with_cal
+  - year_2014_with_cal
+  - distant_cal
+  - no_cal

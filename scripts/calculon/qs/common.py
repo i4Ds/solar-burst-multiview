@@ -1,0 +1,277 @@
+"""Shared pieces of the quiet-Sun controller: configuration, catalogue, paths, state.
+
+Nothing in this package names an observation. Every per-observation value comes
+from the catalogue row (configs/quiet/quiet_noon_2013_2015.csv), the metafits or
+the measurement set (derive.py).
+
+Layout on calculon (root = /scratch/$USER/qs):
+
+    <root>/<obsid>/state/<stage>[@<key>].{jobid,ok,poor,fail,skip,stale}
+    <root>/<obsid>/raw/<obsid>_ch<a>-<b>.ms, <obsid>.metafits
+    <root>/<obsid>/derive.json
+    <root>/<obsid>/casa/ paircars/ rapthor/ figs/
+    <root>/<obsid>/metrics.json  provenance.json
+
+Calibrators are entities of their own (<root>/<cal_obsid>/...); a target day
+refers to them.
+"""
+from __future__ import annotations
+
+import csv
+import getpass
+import hashlib
+import json
+import os
+import subprocess
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+HERE = Path(__file__).resolve().parent
+# Repo layout: scripts/calculon/qs -> repo root is parents[2].
+# Installed layout (~/mwa/qs/bin/qs): configs are in ~/mwa/qs/configs.
+_CANDIDATES = [HERE.parents[2] / "configs", HERE.parents[1] / "configs", HERE.parent / "configs"]
+CONFIGS = next((c for c in _CANDIDATES if (c / "quiet" / "recipe.yaml").exists()), _CANDIDATES[0])
+RECIPE_PATH = CONFIGS / "quiet" / "recipe.yaml"
+CONTROLLER_PATH = CONFIGS / "quiet" / "controller.yaml"
+CATALOGUE_PATH = CONFIGS / "quiet" / "quiet_noon_2013_2015.csv"
+# Reference scans outside the noon list (the Figure 4 scan), same columns.
+REFERENCE_PATH = CONFIGS / "quiet" / "reference_days.csv"
+RAPTHOR_CONF = CONFIGS / "rapthor"
+
+STATES = ("ok", "poor", "fail", "skip", "stale")
+FINAL = ("ok", "poor", "skip")
+
+
+def user() -> str:
+    return os.environ.get("USER") or getpass.getuser()
+
+
+def load_yaml(p: Path) -> dict:
+    with open(p) as f:
+        return yaml.safe_load(f)
+
+
+def recipe() -> dict:
+    return load_yaml(RECIPE_PATH)
+
+
+def recipe_hash() -> str:
+    return hashlib.sha256(RECIPE_PATH.read_bytes()).hexdigest()[:12]
+
+
+def controller_cfg() -> dict:
+    c = load_yaml(CONTROLLER_PATH)
+    if os.environ.get("QS_ROOT"):
+        c["root"] = os.environ["QS_ROOT"]
+    c["root"] = Path(c["root"].format(user=user())).expanduser()
+    for k in ("status_dir", "logs"):
+        c[k] = Path(os.environ.get(f"QS_{k.upper()}", c[k])).expanduser()
+    return c
+
+
+# --------------------------------------------------------------------- catalogue
+
+@dataclass
+class Day:
+    obsid: str
+    start: str               # ISO UTC
+    duration: int            # s
+    channels: list[int]
+    cal: str | None
+    cal_name: str | None
+    cal_dt_h: float | None
+    sun_alt: float
+    pairs: list[str] = field(default_factory=list)
+
+    @property
+    def year(self) -> int:
+        return int(self.start[:4])
+
+    @property
+    def date(self) -> str:
+        return self.start[:10]
+
+
+def pairs_from_channels(ch: list[int]) -> list[str]:
+    """Consecutive coarse channels form a pair, as ASVO names the MS (ch84-85)."""
+    ch = sorted(ch)
+    out, i = [], 0
+    while i < len(ch):
+        if i + 1 < len(ch) and ch[i + 1] == ch[i] + 1:
+            out.append(f"{ch[i]}-{ch[i + 1]}")
+            i += 2
+        else:
+            out.append(f"{ch[i]}-{ch[i]}")
+            i += 1
+    return out
+
+
+def pair_mhz(pair: str) -> float:
+    a, b = (int(x) for x in pair.split("-"))
+    return round(1.28 * (a + b) / 2, 2)
+
+
+def pair_label(pair: str) -> str:
+    return f"{pair_mhz(pair):.0f}"
+
+
+def pair_channels(pair: str) -> list[int]:
+    a, b = (int(x) for x in pair.split("-"))
+    return list(range(a, b + 1))
+
+
+def _obsid(v: str | None) -> str | None:
+    """Catalogue ids may be written as floats (1132966928.0)."""
+    return str(int(float(v))) if v and v.strip() else None
+
+
+def load_catalogue(path: Path = CATALOGUE_PATH, max_dt_h: float | None = None) -> list[Day]:
+    """Noon catalogue, then the reference scans (reference_days.csv)."""
+    if max_dt_h is None:
+        max_dt_h = recipe()["calibrators"]["max_dt_h"]
+    days = []
+    rows = list(csv.DictReader(open(path)))
+    if path == CATALOGUE_PATH and REFERENCE_PATH.exists():
+        rows += list(csv.DictReader(open(REFERENCE_PATH)))
+    if True:
+        for r in rows:
+            ch = [int(x) for x in r["channel_numbers_csv"].split(",") if x.strip()]
+            cal = _obsid(r.get("cal_obs_id"))
+            dt = float(r["cal_dt_h"]) if r.get("cal_dt_h") else None
+            if cal and (dt is None or abs(dt) > max_dt_h):
+                cal = None
+            d = Day(obsid=_obsid(r["obs_id"]), start=r["starttime_utc"], duration=int(r["duration"]),
+                    channels=ch, cal=cal, cal_name=(r.get("cal_name") or None) if cal else None,
+                    cal_dt_h=dt if cal else None, sun_alt=float(r["sun_alt"] or 0))
+            d.pairs = pairs_from_channels(ch)
+            days.append(d)
+    return days
+
+
+# --------------------------------------------------------------------- state
+
+class State:
+    """Marker files for one entity (target day or calibrator)."""
+
+    def __init__(self, root: Path, obsid: str):
+        self.dir = Path(root) / obsid / "state"
+
+    @staticmethod
+    def key(stage: str, sub: str | None = None) -> str:
+        return stage if not sub else f"{stage}@{sub}"
+
+    def get(self, k: str) -> str | None:
+        """ok/poor/fail/skip/stale, 'running' if a job id is recorded and no result, or None."""
+        for s in STATES:
+            if (self.dir / f"{k}.{s}").exists():
+                return s
+        if (self.dir / f"{k}.jobid").exists():
+            return "running"
+        return None
+
+    def jobid(self, k: str) -> str | None:
+        p = self.dir / f"{k}.jobid"
+        return p.read_text().split()[0] if p.exists() else None
+
+    def text(self, k: str, s: str) -> str:
+        p = self.dir / f"{k}.{s}"
+        return p.read_text() if p.exists() else ""
+
+    def set(self, k: str, s: str, text: str = "") -> None:
+        self.dir.mkdir(parents=True, exist_ok=True)
+        for old in STATES:
+            if old != s:
+                (self.dir / f"{k}.{old}").unlink(missing_ok=True)
+        tmp = self.dir / f".{k}.{s}.tmp"
+        tmp.write_text(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {text}\n")
+        tmp.rename(self.dir / f"{k}.{s}")
+
+    def submitted(self, k: str, jobid: str) -> None:
+        self.dir.mkdir(parents=True, exist_ok=True)
+        (self.dir / f"{k}.jobid").write_text(f"{jobid} {time.strftime('%Y-%m-%dT%H:%M:%S')}\n")
+        for s in ("fail", "stale"):
+            (self.dir / f"{k}.{s}").unlink(missing_ok=True)
+
+    def attempts(self, k: str) -> int:
+        p = self.dir / f"{k}.attempts"
+        return int(p.read_text()) if p.exists() else 0
+
+    def bump(self, k: str) -> int:
+        n = self.attempts(k) + 1
+        self.dir.mkdir(parents=True, exist_ok=True)
+        (self.dir / f"{k}.attempts").write_text(str(n))
+        return n
+
+    def clear(self, k: str) -> None:
+        for p in self.dir.glob(f"{k}.*"):
+            p.unlink(missing_ok=True)
+
+    def all(self) -> dict[str, str]:
+        out: dict[str, str] = {}
+        if not self.dir.exists():
+            return out
+        for p in self.dir.iterdir():
+            if p.name.startswith("."):
+                continue
+            k, _, ext = p.name.rpartition(".")
+            if ext in STATES or ext == "jobid":
+                out[k] = self.get(k) or ""
+        return out
+
+
+# --------------------------------------------------------------------- products
+
+def obs_dir(root: Path, obsid: str) -> Path:
+    return Path(root) / obsid
+
+
+def read_json(p: Path) -> dict:
+    return json.loads(p.read_text()) if p.exists() else {}
+
+
+def write_json(p: Path, data: dict) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(p.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, indent=1, sort_keys=True, default=str))
+    tmp.rename(p)
+
+
+def merge_metrics(root: Path, obsid: str, path: list[str], values: dict) -> None:
+    """metrics.json[path[0]][path[1]]... .update(values); atomic per call."""
+    p = obs_dir(root, obsid) / "metrics.json"
+    m = read_json(p)
+    d = m
+    for k in path:
+        d = d.setdefault(k, {})
+    d.update(values)
+    m["recipe_version"] = recipe()["version"]
+    m["recipe_hash"] = recipe_hash()
+    write_json(p, m)
+
+
+def git_commit() -> str:
+    stamp = HERE.parent / "COMMIT"
+    if stamp.exists():
+        return stamp.read_text().strip()
+    try:
+        return subprocess.run(["git", "-C", str(HERE), "rev-parse", "--short", "HEAD"],
+                              capture_output=True, text=True, timeout=10).stdout.strip()
+    except Exception:  # noqa: BLE001
+        return "unknown"
+
+
+def provenance(root: Path, obsid: str, stage: str, extra: dict | None = None) -> None:
+    p = obs_dir(root, obsid) / "provenance.json"
+    m = read_json(p)
+    m[stage] = {
+        "recipe_version": recipe()["version"],
+        "recipe_hash": recipe_hash(),
+        "commit": git_commit(),
+        "host": os.uname().nodename,
+        "time": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        **(extra or {}),
+    }
+    write_json(p, m)

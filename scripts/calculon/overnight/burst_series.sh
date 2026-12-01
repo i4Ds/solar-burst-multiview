@@ -18,7 +18,7 @@
 #             (an existing unlabelled image folder is renamed ..._prev_<date> first)
 # Status: ~/overnight/<TAG>_<LABEL>.md; PNG: /scratch/$USER/overnight/analysis/<TAG>_<LABEL>.png
 set -uo pipefail
-SUN=${SUN:-1348547272}; CAL=${CAL:-1348574416}
+SUN=${SUN:-1348547272}; CAL=${CAL-1348574416}
 SRC_MS=${SRC_MS:-/scratch/$USER/mwa/flare20220930_025s/1348547272_ch116.ms}
 METAFITS=${METAFITS:-/scratch/$USER/mwa/flare20220930_025s/1348547272.metafits}
 TAG=${TAG:-1348547272_2s_ch116}
@@ -33,7 +33,7 @@ S=/scratch/$USER/overnight
 CALDIR=${CALDIR:-$P/data/${CAL}_all}
 ST=$HOME/overnight/${TAG}_$LABEL.md
 log() { echo "- $(date '+%Y-%m-%d %H:%M') $*" | tee -a "$ST"; }
-notify() { sbatch -M calc-cpu -p cpu-daily --time=00:01:00 -n1 -c1 --mem=50M -J "${TAG}_$LABEL: ${*:0:90}" \
+notify() { [[ -n ${NO_NOTIFY:-} ]] || sbatch -M calc-cpu -p cpu-daily --time=00:01:00 -n1 -c1 --mem=50M -J "${TAG}_$LABEL: ${*:0:90}" \
   -o /dev/null --mail-type=END --mail-user=$MAIL --wrap true >/dev/null 2>&1 || true; log "$*"; }
 waitjob() { while squeue -M calc-cpu -h -j "$1" 2>/dev/null | grep -q .; do sleep 60; done; }
 
@@ -61,11 +61,13 @@ source ~/paircars/env.sh >/dev/null 2>&1
 # is silent for SILENT_MIN minutes the jobs are cancelled and P-AIRCARS is started once more.
 SILENT_MIN=${SILENT_MIN:-120}
 for try in 1 2; do
-  run-mwa-paircars $D --target_metafits $D/$(basename "$METAFITS") \
-    --cal_datadir $CALDIR --cal_metafits $CALDIR/${CAL}.metafits \
+  # PC_OPTIONS (set by the quiet-Sun controller from recipe.yaml) replaces the built-in options;
+  # an empty CAL runs without calibrator arguments (self-calibration only: EXTRA has --no_basic_cal).
+  CALARGS=(); [[ -n $CAL ]] && CALARGS=(--cal_datadir "$CALDIR" --cal_metafits "$CALDIR/${CAL}.metafits")
+  OPTS=${PC_OPTIONS:-"--do_forcereset_weightflag --pol I --no_polcal --cpu_frac 0.05 --mem_frac $MEMFRAC --cluster --partition cpu-daily --max_worker 1 --walltime $WALL"}
+  run-mwa-paircars $D --target_metafits $D/$(basename "$METAFITS") "${CALARGS[@]}" \
     --workdir $P/work/$TAG --outdir $P/out/$TAG \
-    --do_forcereset_weightflag --timerange "$TRANGE" --image_timeres "$TRES" --pol I --no_polcal \
-    --cpu_frac 0.05 --mem_frac $MEMFRAC --cluster --partition cpu-daily --max_worker 1 --walltime $WALL ${EXTRA:-} \
+    --timerange "$TRANGE" --image_timeres "$TRES" $OPTS ${EXTRA:-} \
     > "$SUB" 2>&1
   pid=$(grep -oE "Job ID: [0-9]+" "$SUB" | head -1 | awk '{print $3}')
   [[ -n $pid ]] || { notify "P-AIRCARS submission failed"; exit 1; }

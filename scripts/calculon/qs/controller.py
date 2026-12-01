@@ -1,0 +1,479 @@
+#!/usr/bin/env python3
+"""Quiet-Sun controller: one tick that never waits.
+
+    python -m qs.controller [--dry-run] [--only OBSID ...]
+
+Each tick reads the state files under <root>/<obsid>/state, moves every
+observation forward by whatever is possible now, submits Slurm jobs
+(qs-stage.sbatch), rewrites ~/qs/status.md and ~/qs/status.json, and exits.
+A stuck ASVO conversion or a long P-AIRCARS run holds up only its own
+observation. qs-controller.sbatch repeats the tick every 10 min and resubmits
+itself before the wall time (scrontab is disabled on calculon).
+
+Data stages for an entity (target or calibrator):
+  locate -> (asvo, polled here) -> download -> extract -> derive
+Processing stages: the column modules (qs/columns), then figs, then cleanup.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from qs.columns import all_stages  # noqa: E402
+from qs.common import (  # noqa: E402
+    FINAL, Day, State, controller_cfg, load_catalogue, pair_channels, read_json, recipe, recipe_hash, write_json,
+)
+
+BIN = Path(__file__).resolve().parents[1]
+DATA_STAGES = ("locate", "download", "extract", "derive")
+DONE = FINAL + ("fail",)    # fail counts as final once its retries are used
+
+
+@dataclass
+class Ctx:
+    root: Path
+    day: Day
+    r: dict
+    bin: Path
+    derive: dict | None
+    cal_derive: dict | None
+
+    def pair_of_chan(self, chan: str) -> str:
+        return next(p for p in self.derive["pairs"] if int(chan) in pair_channels(p))
+
+
+class Controller:
+    def __init__(self, dry: bool = False, only: list[str] | None = None, now: float | None = None):
+        self.cfg = controller_cfg()
+        self.r = recipe()
+        self.root: Path = self.cfg["root"]
+        self.dry = dry
+        self.only = set(only or [])
+        self.now = now or time.time()
+        self.lines: list[str] = []
+        self.submitted: list[list[str]] = []
+        self.cfg["status_dir"].mkdir(parents=True, exist_ok=True)
+        self.cfg["logs"].mkdir(parents=True, exist_ok=True)
+        self.days = load_catalogue()
+        self.by_id = {d.obsid: d for d in self.days}
+        self.stages = all_stages()
+        self.jobs, self.cpus_used = self._squeue()
+        self.asvo = None   # giant-squid list, fetched on demand
+
+    # ------------------------------------------------------------ cluster
+
+    def _squeue(self) -> tuple[set[str], int]:
+        if self.dry:
+            f = os.environ.get("QS_FAKE_SQUEUE")
+            ids = set(Path(f).read_text().split()) if f and Path(f).exists() else set()
+            return ids, 0
+        out = subprocess.run(["squeue", "-M", self.cfg["slurm"]["cluster"], "-u", os.environ["USER"], "-h",
+                              "-o", "%i %j %C"], capture_output=True, text=True).stdout
+        ids, cpus = set(), 0
+        for line in out.splitlines():
+            parts = line.split()
+            if len(parts) == 3:
+                ids.add(parts[0].split("_")[0])
+                if parts[1].startswith("qs-"):
+                    cpus += int(parts[2])
+        return ids, cpus
+
+    def sbatch(self, obsid: str, key: str, res_key: str, cmd: list[str]) -> str | None:
+        res = self.cfg["resources"][res_key]
+        if self.cpus_used + res["cpus"] > self.cfg["limits"]["cpus"]:
+            return None
+        log = self.cfg["logs"] / f"{obsid}_{key.replace('@', '_')}_%j.log"
+        argv = ["sbatch", "-M", self.cfg["slurm"]["cluster"], "-p", self.cfg["slurm"]["partition"],
+                "-n1", "-c", str(res["cpus"]), f"--mem={res['mem']}", f"--time={res['time']}",
+                "-J", f"qs-{key.split('@')[0]}", "-o", str(log), "--parsable",
+                f"--export=ALL,QS_LOG={log}", str(BIN / "qs" / "qs-stage.sbatch"),
+                str(self.root), obsid, key, "--", *cmd]
+        st = State(self.root, obsid)
+        if self.dry:
+            jid = f"dry{time.time_ns() % 10**12}"
+            self.submitted.append(argv)
+        else:
+            p = subprocess.run(argv, capture_output=True, text=True)
+            if p.returncode != 0:
+                self.note(f"sbatch failed for {obsid} {key}: {p.stderr.strip()[:200]}")
+                return None
+            jid = p.stdout.strip().split(";")[0]
+        st.submitted(key, jid)
+        st.bump(key)
+        self.cpus_used += res["cpus"]
+        self.jobs.add(jid)
+        self.note(f"submitted {obsid} {key} as {jid}")
+        return jid
+
+    def note(self, s: str) -> None:
+        self.lines.append(f"{time.strftime('%Y-%m-%d %H:%M')} {s}")
+
+    # ------------------------------------------------------------ state
+
+    def status(self, obsid: str, key: str) -> str | None:
+        """Final state, 'running', 'waiting' (failed with retries left: resubmit) or None."""
+        st = State(self.root, obsid)
+        s = st.get(key)
+        if s == "running":
+            jid = st.jobid(key)
+            if jid not in self.jobs:
+                st.set(key, "fail", f"job {jid} ended without a result (wall time, node failure or cancel)")
+                (st.dir / f"{key}.jobid").unlink(missing_ok=True)
+                s = "fail"
+        if s == "stale":
+            return None
+        if s == "fail" and st.attempts(key) <= self.cfg["limits"]["retries"] \
+                and not st.text(key, "fail").split(" ", 1)[-1].startswith("mismatch"):
+            return None
+        return s
+
+    def stale_check(self, obsid: str) -> None:
+        """Processing products of another recipe version are marked stale (re-run), data stages kept."""
+        st = State(self.root, obsid)
+        vf = st.dir / "recipe_version"
+        cur = f"{self.r['version']} {recipe_hash()}"
+        if vf.exists() and vf.read_text().split()[0] != str(self.r["version"]):
+            for k, s in st.all().items():
+                if k.split("@")[0] not in DATA_STAGES and s in ("ok", "poor", "fail", "skip"):
+                    st.set(k, "stale", f"recipe {vf.read_text().strip()} -> {cur}")
+                    (st.dir / f"{k}.attempts").unlink(missing_ok=True)
+            self.note(f"{obsid}: products of recipe {vf.read_text().split()[0]} marked stale")
+            if not any((self.root / obsid / "raw").glob("*.ms")):
+                for k in ("extract", "derive"):     # visibilities were cleaned up: extract again
+                    st.clear(k)
+        st.dir.mkdir(parents=True, exist_ok=True)
+        vf.write_text(cur)
+
+    # ------------------------------------------------------------ disk and ASVO
+
+    def disk_ok(self) -> bool:
+        lim = self.cfg["limits"]
+        try:
+            s = shutil.disk_usage(self.root).free / 1e12
+            n = shutil.disk_usage(self.r["data"]["download_to"]).free / 1e12
+        except OSError:
+            return True
+        ok = s >= lim["scratch_free_tb"] and n >= lim["nas_free_tb"]
+        if not ok:
+            self.note(f"disk floor: scratch {s:.1f} TB, NAS {n:.1f} TB free; no new data")
+        return ok
+
+    def asvo_list(self) -> dict:
+        if self.asvo is None:
+            f = os.environ.get("QS_FAKE_ASVO")
+            if self.dry or f:
+                self.asvo = json.loads(Path(f).read_text()) if f and Path(f).exists() else {}
+            else:
+                raw = self._giant_squid(["list", "--json"])
+                self.asvo = json.loads(raw[raw.index("{"):]) if "{" in raw else {}
+        return self.asvo
+
+    def _giant_squid(self, args: list[str]) -> str:
+        env = dict(os.environ, MWA_ASVO_API_KEY=(Path.home() / ".config/mwa_asvo/api_key").read_text().strip())
+        sif = subprocess.run("source ~/mwa/mwa-env.sh >/dev/null 2>&1; echo $MWA_DEMO_SIF", shell=True,
+                             capture_output=True, text=True, executable="/bin/bash").stdout.strip()
+        p = subprocess.run(["singularity", "exec", sif, "giant-squid", *args], capture_output=True, text=True,
+                           env=env, timeout=300)
+        return p.stdout + p.stderr
+
+    def asvo_outstanding(self) -> int:
+        n = 0
+        for d in self.root.glob("*/asvo.json"):
+            a = read_json(d)
+            if a.get("state") not in ("downloaded", "Error", "Expired", "Cancelled"):
+                n += 1
+        return n
+
+    def asvo_step(self, obsid: str) -> str:
+        """Submit or poll the ASVO conversion. Returns 'ready', 'waiting' or 'failed'."""
+        p = self.root / obsid / "asvo.json"
+        a = read_json(p)
+        if not a:
+            if self.asvo_outstanding() >= self.cfg["limits"]["asvo_outstanding"] or not self.disk_ok():
+                return "waiting"
+            params = self.r["data"]["asvo_params"]
+            if "no_rfi=true" not in params:
+                raise SystemExit("recipe asvo_params without no_rfi=true")
+            if self.dry:
+                job = f"9{obsid[-6:]}"
+                self.note(f"[dry] giant-squid submit-conv -p {params} {obsid}")
+            else:
+                out = self._giant_squid(["submit-conv", "-p", params, obsid])
+                m = re.findall(r"\b(\d{6,8})\b", out.replace(obsid, ""))
+                if not m:
+                    self.note(f"ASVO submit for {obsid} refused: {out.strip()[-200:]}")
+                    return "waiting"
+                job = m[-1]
+            write_json(p, {"job": job, "params": params, "state": "submitted",
+                           "submitted": time.strftime("%Y-%m-%dT%H:%M:%S")})
+            self.note(f"ASVO job {job} submitted for {obsid}")
+            return "waiting"
+        if a.get("state") == "downloaded":
+            return "ready"
+        j = self.asvo_list().get(str(a["job"])) or next(
+            (v for v in self.asvo_list().values() if str(v.get("jobId")) == str(a["job"])), None)
+        if j is None:
+            return "waiting"
+        a["state"] = j["jobState"]
+        a["bytes"] = sum(f.get("fileSize") or 0 for f in (j.get("files") or []))
+        write_json(p, a)
+        if a["state"] in ("Error", "Expired", "Cancelled"):
+            return "failed"
+        return "ready" if a["state"] == "Ready" else "waiting"
+
+    def n_downloads(self) -> int:
+        return sum(1 for f in self.root.glob("*/state/download.jobid"))
+
+    # ------------------------------------------------------------ data stages
+
+    def data_ready(self, obsid: str, fetch_only: bool = False) -> bool:
+        """Advance the data stages of one entity; True when derive is ok."""
+        st = State(self.root, obsid)
+        s = {k: self.status(obsid, k) for k in DATA_STAGES}
+        if s["derive"] in ("ok", "poor"):
+            return True
+        if any(v == "running" for v in s.values()):
+            return False
+        if s["derive"] == "fail":
+            txt = st.text("derive", "fail")
+            src = read_json(self.root / obsid / "source.json")
+            if "mismatch" in txt and not src.get("asvo_job"):
+                # A conversion found on disk does not match the recipe: ask ASVO for one that does.
+                write_json(self.root / obsid / "source.json", {"tar": None, "rejected": src.get("tar")})
+                for k in ("extract", "derive"):
+                    st.clear(k)
+                shutil.rmtree(self.root / obsid / "raw", ignore_errors=True)
+                self.note(f"{obsid}: data on disk do not match the recipe; requesting a new conversion")
+            return False
+        if s["extract"] in ("ok", "poor"):
+            self.sbatch(obsid, "derive", "derive", ["python", "-m", "qs.steps", "derive", str(self.root), obsid])
+            return False
+        if s["extract"] == "fail":
+            return False
+        src = read_json(self.root / obsid / "source.json")
+        if s["locate"] is None and not src:
+            self.sbatch(obsid, "locate", "locate", ["python", "-m", "qs.steps", "locate", str(self.root), obsid])
+            return False
+        if s["locate"] == "fail":
+            return False
+        if src.get("tar"):
+            if fetch_only:
+                return False
+            if self.active_extractions() < self.cfg["limits"]["days_active"] * 2 and self.disk_ok():
+                self.sbatch(obsid, "extract", "extract", ["python", "-m", "qs.steps", "extract", str(self.root), obsid])
+            return False
+        # nothing usable on disk: ASVO
+        a = self.asvo_step(obsid)
+        if a == "ready" and s["download"] is None and self.n_downloads() < self.cfg["limits"]["downloads"]:
+            info = read_json(self.root / obsid / "asvo.json")
+            self.sbatch(obsid, "download", "download",
+                        ["python", "-m", "qs.steps", "download", str(self.root), obsid, str(info["job"]),
+                         str(info.get("bytes", 0))])
+        if s["download"] in ("ok", "poor"):
+            a = read_json(self.root / obsid / "asvo.json")
+            a["state"] = "downloaded"
+            write_json(self.root / obsid / "asvo.json", a)
+        return False
+
+    def active_extractions(self) -> int:
+        return sum(1 for _ in self.root.glob("*/state/extract.jobid"))
+
+    # ------------------------------------------------------------ processing stages
+
+    def keys(self, stage, ctx: Ctx) -> list[str]:
+        pairs = sorted(ctx.derive["pairs"], key=lambda p: int(p.split("-")[0]))
+        if stage.scope == "pair":
+            return pairs
+        if stage.scope == "chan":
+            return [str(c) for p in pairs for c in pair_channels(p)]
+        return [""]
+
+    def process(self, day: Day) -> dict:
+        """Advance every processing stage of one day. Returns {key: state} for the status page."""
+        st = State(self.root, day.obsid)
+        ctx = Ctx(self.root, day, self.r, BIN, read_json(self.root / day.obsid / "derive.json") or None,
+                  read_json(self.root / day.cal / "derive.json") or None if day.cal else None)
+        out: dict[str, str] = {}
+        newest = 0.0
+        for stage in self.stages:
+            for k in self.keys(stage, ctx):
+                key = State.key(stage.name, k)
+                s = self.status(day.obsid, key)
+                if s is None:
+                    need = stage.needs(ctx, k)
+                    if isinstance(need, str):
+                        st.set(key, "skip", need)
+                        s = "skip"
+                    else:
+                        dep = [(o, dk, self.status(o, dk)) for o, dk in need]
+                        bad = [f"{dk} {ds}" for o, dk, ds in dep if ds in ("skip", "fail")]
+                        if bad:
+                            st.set(key, "skip", "upstream: " + ", ".join(bad))
+                            s = "skip"
+                        elif all(ds in ("ok", "poor") for _, _, ds in dep):
+                            if self.sbatch(day.obsid, key, stage.resources, stage.command(ctx, k)):
+                                s = "running"
+                if s in FINAL or s == "fail":
+                    m = (st.dir / f"{key}.{s}")
+                    if m.exists():
+                        newest = max(newest, m.stat().st_mtime)
+                out[key] = s or "waiting"
+        # figures whenever a stage finished since the last figure job
+        fs = self.status(day.obsid, "figs")
+        fmark = next((st.dir / f"figs.{x}" for x in ("ok", "fail") if (st.dir / f"figs.{x}").exists()), None)
+        if fs != "running" and newest and (fmark is None or fmark.stat().st_mtime < newest):
+            st.clear("figs")
+            self.sbatch(day.obsid, "figs", "figs", ["python", "-m", "qs.figs", str(self.root), day.obsid])
+        out["figs"] = self.status(day.obsid, "figs") or "waiting"
+        # clean-up when every stage is final and the figures are up to date
+        if all(v in DONE for k, v in out.items() if k != "figs") and out["figs"] == "ok" \
+                and self.status(day.obsid, "cleanup") is None:
+            self.sbatch(day.obsid, "cleanup", "cleanup", ["python", "-m", "qs.steps", "cleanup", str(self.root), day.obsid])
+        out["cleanup"] = self.status(day.obsid, "cleanup") or "waiting"
+        return out
+
+    # ------------------------------------------------------------ ordering
+
+    def queue(self) -> list[Day]:
+        gate = [str(x) for x in self.cfg["gate"]]
+        if self.only:
+            return [self.by_id[o] for o in self.only if o in self.by_id]
+        first = [self.by_id[g] for g in gate if g in self.by_id]
+        if self.r.get("status") == "gate":
+            return first
+        rest = [d for d in self.days if d.obsid not in gate]
+        on_disk = {p.parent.parent.name for p in self.root.glob("*/state/extract.ok")}
+        groups = {
+            "on_disk": lambda d: d.obsid in on_disk,
+            "year_2015_with_cal": lambda d: d.year == 2015 and d.cal,
+            "year_2014_with_cal": lambda d: d.year == 2014 and d.cal,
+            "distant_cal": lambda d: d.cal is None and d.year > 2013,
+            "no_cal": lambda d: True,
+        }
+        ordered, seen = list(first), set(gate)
+        for g in self.cfg["order"]:
+            for d in rest:
+                if d.obsid not in seen and groups[g](d):
+                    ordered.append(d)
+                    seen.add(d.obsid)
+        return ordered
+
+    # ------------------------------------------------------------ tick
+
+    def tick(self) -> dict:
+        report = {}
+        active = prefetch = 0
+        for day in self.queue():
+            st = State(self.root, day.obsid)
+            self.stale_check(day.obsid)
+            if st.get("cleanup") in ("ok",):
+                report[day.obsid] = {"phase": "done"}
+                continue
+            started = (self.root / day.obsid / "raw").exists()
+            if not started and active >= self.cfg["limits"]["days_active"]:
+                # Fetch ahead: locate and ASVO for the next days, no extraction.
+                if prefetch < self.cfg["limits"]["asvo_outstanding"]:
+                    prefetch += 1
+                    for o in filter(None, (day.obsid, day.cal)):
+                        self.data_ready(o, fetch_only=True)
+                    report[day.obsid] = {"phase": "fetching", **self.data_summary(day)}
+                else:
+                    report[day.obsid] = {"phase": "queued"}
+                continue
+            active += 1
+            t_ok = self.data_ready(day.obsid)
+            if day.cal:
+                self.data_ready(day.cal)     # calibrator stages wait for its derive through their needs
+            if not t_ok:
+                report[day.obsid] = {"phase": "data", **self.data_summary(day)}
+                continue
+            report[day.obsid] = {"phase": "processing", **self.data_summary(day), "stages": self.process(day)}
+            if report[day.obsid]["stages"].get("cleanup") == "ok":
+                report[day.obsid]["phase"] = "done"
+        self.cal_cleanup(report)
+        self.write_status(report)
+        return report
+
+    def data_summary(self, day: Day) -> dict:
+        def one(o):
+            if o is None:
+                return None
+            a = read_json(self.root / o / "asvo.json")
+            return {k: self.status(o, k) for k in DATA_STAGES} | ({"asvo": f"{a['job']} {a['state']}"} if a else {})
+        return {"target": one(day.obsid), "calibrator": one(day.cal), "cal": day.cal, "cal_name": day.cal_name}
+
+    def cal_cleanup(self, report: dict) -> None:
+        """Delete a calibrator's scratch MSs when no unfinished day uses it."""
+        users: dict[str, list[str]] = {}
+        for d in self.days:
+            if d.cal:
+                users.setdefault(d.cal, []).append(d.obsid)
+        for cal, days in users.items():
+            raw = self.root / cal / "raw"
+            if not raw.exists() or not any(raw.glob("*.ms")):
+                continue
+            if all(State(self.root, o).get("cleanup") == "ok" or o not in report for o in days) \
+                    and any(State(self.root, o).get("cleanup") == "ok" for o in days):
+                if self.dry:
+                    self.note(f"[dry] remove calibrator MSs {raw}")
+                else:
+                    for ms in raw.glob("*.ms"):
+                        shutil.rmtree(ms, ignore_errors=True)
+                    self.note(f"calibrator {cal}: scratch MSs removed")
+
+    def write_status(self, report: dict) -> None:
+        sd = self.cfg["status_dir"]
+        write_json(sd / "status.json", {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "recipe": self.r["version"],
+                                        "recipe_hash": recipe_hash(), "mode": self.r.get("status"),
+                                        "cpus_used": self.cpus_used, "days": report})
+        rows = [f"# Quiet-Sun controller, {time.strftime('%Y-%m-%d %H:%M')} (recipe v{self.r['version']}, "
+                f"{self.r.get('status')}), {self.cpus_used} CPUs in qs jobs", "",
+                "| obsid | date | phase | detail |", "|---|---|---|---|"]
+        for o, rep in report.items():
+            if rep["phase"] == "queued":
+                continue
+            det = ""
+            if rep["phase"] == "data":
+                det = f"target {rep['target']}; cal {rep['cal']} {rep['calibrator']}"
+            elif rep["phase"] == "processing":
+                cnt: dict[str, int] = {}
+                for v in rep["stages"].values():
+                    cnt[v] = cnt.get(v, 0) + 1
+                det = ", ".join(f"{k} {v}" for k, v in sorted(cnt.items()))
+            rows.append(f"| {o} | {self.by_id[o].date} | {rep['phase']} | {det} |")
+        n = {}
+        for rep in report.values():
+            n[rep["phase"]] = n.get(rep["phase"], 0) + 1
+        rows += ["", "Totals: " + ", ".join(f"{k} {v}" for k, v in sorted(n.items())), "", "## This tick", ""]
+        rows += [f"- {line}" for line in self.lines] or ["- nothing new"]
+        (sd / "status.md").write_text("\n".join(rows) + "\n")
+        with open(sd / "controller.log", "a") as f:
+            for line in self.lines:
+                f.write(line + "\n")
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser()
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--only", nargs="*")
+    a = p.parse_args(argv)
+    c = Controller(dry=a.dry_run, only=a.only)
+    c.tick()
+    for s in c.submitted:
+        print("DRY", " ".join(s[s.index("--") - 3:]))
+    for line in c.lines:
+        print(line)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,44 @@
+# {header}
+# Template filled by scripts/calculon/qs/steps.py (rapthor). Values in braces come
+# from configs/quiet/recipe.yaml (rapthor) and from derive.json (Sun position at
+# mid-scan). Same settings as run A of 3 December 2015 (quiet_1133149192_ch84_A.parset).
+# The starting sky model is made by rapthor-quiet.sbatch with WSClean at MWA
+# resolution and filtered by rapthor_filter_skymodel.py.
+
+[global]
+dir_working = {dir_working}
+input_ms = {input_ms}
+data_colname = DATA
+generate_initial_skymodel = False
+input_skymodel = {dir_working}/skymodel/init-filt-sources-pb.txt
+apparent_skymodel = {dir_working}/skymodel/init-filt-sources.txt
+download_initial_skymodel = False
+strategy = {strategy}
+selfcal_data_fraction = 1.0
+final_data_fraction = 1.0
+
+[calibration]
+use_included_skymodels = False
+
+[imaging]
+cellsize_arcsec = {cellsize}
+robust = {robust}
+min_uv_lambda = {min_uv}
+do_multiscale_clean = {multiscale}
+average_visibilities = {average}
+skip_final_major_iteration = {skip_final}
+grid_center_ra = {ra:.5f}
+grid_center_dec = {dec:.5f}
+grid_width_ra_deg = {width}
+grid_width_dec_deg = {width}
+grid_nsectors_ra = 1
+
+[cluster]
+batch_system = single_machine
+max_cores = {cores}
+max_threads = 8
+mem_per_node_gb = {mem}
+local_scratch_dir = {dir_working}/tmp
+global_scratch_dir = {dir_working}/tmp
+use_container = False
+allow_internet_access = False

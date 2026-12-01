@@ -11,6 +11,7 @@
 # NMITER_FIXED=1  overlay rapthor's lib/sector.py so WSClean nmiter = the strategy's
 #         max_nmiter (rapthor otherwise scales it to LOFAR bandwidth x time: 2 for a
 #         5 min, 1 MHz MWA scan)
+# FILTER  path of rapthor_filter_skymodel.py (default $CONF/../rapthor_filter_skymodel.py)
 # SKY_SCALE, SKY_SIZE  pixel size and width of the WSClean starting model
 #         (default 40asec, 1440 = 16 deg; use 30asec, 1920 at 160 MHz)
 # Status: ~/overnight/rapthor_$RUN.md (Slurm mail does not arrive on calculon).
@@ -80,7 +81,7 @@ fi
 read -r SUN_RA SUN_DEC < <(R python3 -I -c "from casacore.tables import table; import math; \
 d = table('$D/input/$ms/FIELD', ack=False).getcol('PHASE_DIR')[0][0]; \
 print(math.degrees(d[0]) % 360, math.degrees(d[1]))")
-R python3 -I "$CONF/../rapthor_filter_skymodel.py" "$D/skymodel/init" \
+R python3 -I "${FILTER:-$CONF/../rapthor_filter_skymodel.py}" "$D/skymodel/init" \
   --keep-ra "$SUN_RA" --keep-dec "$SUN_DEC" --min-beam 0.2 | tee -a "$ST"
 note "starting rapthor"
 R rapthor "$D/run.parset"

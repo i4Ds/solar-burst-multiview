@@ -1,0 +1,130 @@
+# Quiet-Sun recipe: one set of parameters for every observation in
+# configs/quiet/quiet_noon_2013_2015.csv. Nothing here names an observation.
+# Values that differ between observations (time range, Sun position, P-angle,
+# reference tile, date directory) are derived from the data by
+# scripts/calculon/qs/derive.py.
+#
+# Any change to a value that affects the data needs a new `version`. Products
+# record the version and a hash of this file (provenance.json). The
+# controller marks products of an older version stale and does not mix
+# versions on a page.
+
+version: 1
+status: gate   # gate: only the reference days run. continuous: the whole catalogue.
+
+data:
+  # MWA ASVO conversion (giant-squid submit-conv). AOFlagger off for every
+  # observation, target and calibrator alike.
+  asvo_params: output=ms,avg_time_res=0.5,avg_freq_res=40,flag_edge_width=80,no_rfi=true
+  time_res_s: 0.5
+  freq_res_khz: 40
+  # Where to look first for an existing conversion (tar named <obsid>_<job>_ms.tar
+  # or an extracted <obsid>_ch<a>-<b>.ms).
+  search:
+    - /mnt/nas05/data02/MWA_data/data/mwa_data2
+    - /mnt/nas05/data02/MWA_data/data/mwa_data
+  download_to: /mnt/nas05/data02/MWA_data/data/mwa_data2
+  # A conversion is accepted only if the MS HISTORY shows Birli with --no-rfi
+  # and the MS has this time and frequency resolution (tolerance 1 %).
+  require_no_rfi: true
+
+calibrators:
+  # J2000 positions used to centre calibrator images. Catalogue names as in
+  # cal_name of the catalogue CSV.
+  HydA: "J2000 09h18m05.65s -12d05m43.9s"
+  CenA: "J2000 13h25m27.62s -43d01m08.8s"
+  PicA: "J2000 05h19m49.73s -45d46m43.9s"
+  HerA: "J2000 16h51m08.15s +04d59m33.3s"
+  3C444: "J2000 22h14m25.75s -17d01m36.3s"
+  PKS2356: "J2000 23h59m04.36s -60d54m59.4s"
+  max_dt_h: 24.0          # a calibrator further away than this is not used
+
+refant_order: [Tile011, Tile012, Tile013, Tile014, Tile015, Tile016]
+
+casa:
+  enabled: true
+  bandpass:
+    # model: point  = CASA default (1 Jy point source at the phase centre)
+    #        ggsm   = MODEL_DATA from hyperdrive (GGSM, MWA FEE beam), as P-AIRCARS
+    # Decided at the gate (point-source maps were offset ~256" on Cen A).
+    model: ggsm
+    solint: inf
+    combine: scan
+    minblperant: 4
+    minsnr: 3.0
+    bandtype: B
+    phase_only: true      # |g| forced to 1; flux comes from Haslam + Mohan
+  applycal:
+    applymode: calonly
+    calwt: false
+    interp: nearest,linear
+  frames:                 # Sharma & Oberoi 2020 Figure 4 imaging
+    datacolumn: corrected
+    weighting: superuniform
+    npixels: 0
+    deconvolver: hogbom
+    gain: 0.1
+    niter: 8000
+    imsize: 1024
+    cell_arcsec: 50
+    stokes: I
+    int_s: 0.5
+  flux:
+    sky: haslam           # Oberoi 2017 r_N with Haslam 1982 at the actual pointing
+    column: DATA
+  mean:
+    nsig: 5               # Mohan & Oberoi 2017 frame selection
+    crop_px: 100
+  selfcheck:              # calibrator imaged with its own bandpass
+    weighting: briggs
+    robust: 0.0
+    cell_arcsec: 40
+    imsize: 1536
+    niter: 3000
+
+paircars:
+  enabled: true
+  options: >-
+    --do_forcereset_weightflag --pol I --no_polcal
+    --cpu_frac 0.05 --mem_frac 0.10 --cluster --partition cpu-daily
+    --max_worker 1 --walltime 12:00:00
+  image_timeres: scan    # one map over the whole interior time range
+  quack_s: 4.0            # P-AIRCARS drops 4 s at each end when it splits; TRANGE stays inside
+  trange_margin_s: 1.5    # measured: the 1 Dec 2015 split lost 5.25 s at each end
+  noself_extra: --no_selfcal --keep_calibrated_ms
+  no_calibrator_extra: --no_basic_cal
+  silent_min: 120         # watchdog: cancel and retry once if the log is silent
+  cube:
+    half_arcsec: 2000
+    cell_arcsec: 20
+
+rapthor:
+  enabled: true
+  # Input: the P-AIRCARS calibrated MS without self-calibration, one coarse
+  # channel per run (the two channels of a pair cannot be joined).
+  strategy: strategy_sun_phaseonly.py
+  nmiter_fixed: false     # decided at the gate (runs A, A2, A3)
+  skip_final_major_iteration: false
+  min_uv_lambda: 0.0
+  robust: 0.0
+  multiscale: true
+  average_visibilities: false
+  field_deg: 2.0
+  # Imaging cell scales with frequency: cell = cell_ref * f_ref / f, rounded to 5".
+  cell_ref_arcsec: 40.0
+  f_ref_mhz: 107.5
+  start_model:
+    field_deg: 16.0
+    min_beam: 0.2
+  resources: {cpus: 64, mem: 120G, time: "12:00:00"}
+
+quality:
+  # A band beyond any of these is marked poor (shown on the page with the reason),
+  # never fixed by hand.
+  bandpass_flagged_max: 0.40
+  bandpass_phase_sd_max_deg: 30.0
+  mohan_kept_min_fraction: 0.5
+  peak_over_rms_min: 5.0
+
+figures:
+  dpi: 140
