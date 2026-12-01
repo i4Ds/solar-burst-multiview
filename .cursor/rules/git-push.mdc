@@ -5,12 +5,12 @@ alwaysApply: true
 
 # Git for this repo
 
-`i4Ds/solar-burst-multiview` is André's. Commit and push finished work here without asking permission first.
+`i4Ds/solar-burst-multiview` is André's. Commit and push finished work to
+`main` without asking, from a temporary worktree of `origin/main`.
 
-Ask before committing or pushing only in repositories that are not his.
+Do not create a `cursor/` or `claude/` branch. Do not open a pull request.
+Do not commit in a shared checkout that has the other agent's uncommitted
+work. Do not commit secrets, credentials, or `data/` products. Do not sweep
+unrelated uncommitted files into a commit.
 
-Still follow `AGENTS.md`:
-
-- Branch `cursor/<topic>`. Never push to `main`. Open a pull request; André merges.
-- Do not commit secrets, credentials, or `data/` products.
-- Do not sweep unrelated uncommitted files into a commit.
+Never push to `P-AIRCARS` on GitHub.

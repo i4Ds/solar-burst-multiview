@@ -7,8 +7,9 @@ Follow the rules in `AGENTS.md` of
 Read `docs/agent-log.md` there at the start of each session (local clone:
 `../solar-radio-imaging-spectroscopy`).
 
-Work on `claude/<topic>` or `cursor/<topic>`. PRs only, not `main`. End the
-session with a log entry in the umbrella `docs/agent-log.md`.
+Commit and push to `main`. Do not create a `claude/` or `cursor/` branch.
+Do not open a pull request. End the session with a log entry in the
+umbrella `docs/agent-log.md`.
 
 Quiet-Sun imaging: read `docs/quiet-sun-handover.md`, then run
 `notebooks/06_quiet_sun_pipelines.ipynb`. Three pipelines, one file each,
