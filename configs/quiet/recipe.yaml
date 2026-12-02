@@ -91,7 +91,7 @@ paircars:
   image_timeres: scan    # one map over the whole interior time range
   quack_s: 4.0            # P-AIRCARS drops 4 s at each end when it splits; TRANGE stays inside
   trange_margin_s: 1.5    # measured: the 1 Dec 2015 split lost 5.25 s at each end
-  noself_extra: --no_selfcal --keep_calibrated_ms
+  noself_extra: --no_selfcal
   no_calibrator_extra: --no_basic_cal
   silent_min: 120         # watchdog: cancel and retry once if the log is silent
   cube:
@@ -100,8 +100,9 @@ paircars:
 
 rapthor:
   enabled: true
-  # Input: the P-AIRCARS calibrated MS without self-calibration, one coarse
-  # channel per run (the two channels of a pair cannot be joined).
+  # Input: the raw visibilities (extracted Birli MS, DATA), one coarse channel
+  # per run, cut to TRANGE and phase-shifted to the Sun with DP3. No P-AIRCARS
+  # or CASA product is used.
   strategy: strategy_sun_phaseonly.py
   nmiter_fixed: false     # decided at the gate (runs A, A2, A3)
   skip_final_major_iteration: false

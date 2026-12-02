@@ -1,6 +1,6 @@
 """P-AIRCARS column: calibrator bandpass and gains, intensity self-calibration,
 one Stokes I map over the interior scan per pair; plus a run without
-self-calibration whose calibrated MS is the Rapthor input."""
+self-calibration (calibrator solutions only) for comparison."""
 from __future__ import annotations
 
 COLUMN = "P-AIRCARS"

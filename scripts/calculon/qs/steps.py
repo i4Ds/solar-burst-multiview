@@ -261,7 +261,6 @@ def pc_run(root: Path, obsid: str, pair: str, label: str) -> int:
     else:
         env.update(CAL="", CALDIR="")
         extra.append(r["no_calibrator_extra"])
-        extra.append("--keep_calibrated_ms")     # the self-calibrated MS is the Rapthor input
     env["EXTRA"] = " ".join(extra)
     subprocess.run(["bash", str(BIN / "burst_series.sh")], env=env, check=False)
     st = (Path.home() / "overnight" / f"{tag}_{env['LABEL']}.md").read_text()
@@ -299,20 +298,47 @@ def pc_check(root: Path, obsid: str, pair: str) -> int:
 
 # ------------------------------------------------------------------ Rapthor
 
-def rapthor(root: Path, obsid: str, chan: str) -> int:
-    rr = recipe()["rapthor"]
-    day = day_of(obsid)
-    d = read_json(root / obsid / "derive.json")
+def _rapthor_input(root: Path, obsid: str, chan: str, d: dict, work: Path) -> Path:
+    """One coarse channel of the raw Birli MS (DATA, no calibration applied), cut to
+    the derived TRANGE and phase-shifted to the Sun at mid-scan, made with DP3 from
+    the Rapthor image. The raw MS itself is not modified."""
     pair = next(p for p in d["pairs"] if int(chan) in pair_channels(p))
-    label = "noself" if day.cal else "self"
-    td = pc_target_dir(obsid, pair, label, d["datedir"])
-    cands = sorted(td.glob(f"calibrated_ms/target_{obsid}_ch_{int(chan)}_t_*.ms"))
-    if not cands:
-        raise SystemExit(f"no P-AIRCARS calibrated MS for channel {chan} in {td}/calibrated_ms")
-    src = cands[-1]
+    info = d["pairs"][pair]
+    raw = Path(info["ms"])
+    if not raw.exists():
+        raise SystemExit(f"raw MS {raw} missing (extract again)")
+    lo, hi = 1.28 * int(chan) - 0.64, 1.28 * int(chan) + 0.64
+    idx = [i for i, f in enumerate(info["freq_mhz"]) if lo <= f < hi]
+    if not idx or idx != list(range(idx[0], idx[-1] + 1)):
+        raise SystemExit(f"channel {chan}: no contiguous fine channels in {lo:.3f}-{hi:.3f} MHz in {raw}")
+    t0, t1 = info["trange"].split("~")
+    out = work / "input" / f"{obsid}_ch{int(chan)}_raw.ms"
+    if (out / "table.dat").exists():
+        return out
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sun = d["sun"]
+    cmd = ["singularity", "exec", "--env", "OPENBLAS_NUM_THREADS=1", "--bind", "/scratch,/mnt/nas05",
+           os.environ["RAPTHOR_SIF"], "DP3",
+           f"msin={raw}", "msin.datacolumn=DATA", f"msin.startchan={idx[0]}", f"msin.nchan={len(idx)}",
+           f"msin.starttime={t0}", f"msin.endtime={t1}",
+           f"msout={out}", "msout.overwrite=true", "msout.antennacompression=false", "msout.uvwcompression=false",
+           "msout.scalarflags=false", "steps=[shift]", "shift.type=phaseshift",
+           f"shift.phasecenter=[{sun['ra_deg']:.6f}deg,{sun['dec_deg']:.6f}deg]"]
+    print("RAPTHOR_INPUT", " ".join(cmd), flush=True)
+    if subprocess.run(cmd).returncode != 0 or not (out / "table.dat").exists():
+        shutil.rmtree(out, ignore_errors=True)
+        raise SystemExit(f"DP3 failed for {raw} channel {chan}")
+    return out
+
+
+def rapthor(root: Path, obsid: str, chan: str) -> int:
+    """Rapthor from the raw visibilities: no P-AIRCARS or CASA product is used."""
+    rr = recipe()["rapthor"]
+    d = read_json(root / obsid / "derive.json")
     v = recipe()["version"]
     run = f"qs{v}_{obsid}_ch{chan}"
     work = Path(f"/scratch/{user()}/rapthor/{run}")
+    src = _rapthor_input(root, obsid, chan, d, work)
     conf = root / obsid / "rapthor" / f"ch{chan}" / "conf"
     conf.mkdir(parents=True, exist_ok=True)
     mhz = 1.28 * int(chan)
@@ -320,7 +346,7 @@ def rapthor(root: Path, obsid: str, chan: str) -> int:
     sky_size = int(round(rr["start_model"]["field_deg"] * 3600 / cell))
     tpl = (BIN / "configs" / "rapthor" / "quiet.parset.in").read_text()
     parset = tpl.format(
-        dir_working=work, input_ms=work / "input" / src.name, strategy=work / rr["strategy"],
+        dir_working=work, input_ms=src, strategy=work / rr["strategy"],
         cellsize=cell, robust=rr["robust"], min_uv=rr["min_uv_lambda"],
         multiscale=str(rr["multiscale"]), average=str(rr["average_visibilities"]),
         skip_final=str(rr["skip_final_major_iteration"]),
@@ -351,7 +377,6 @@ def cleanup(root: Path, obsid: str) -> int:
     freed = 0
     paths = (list((root / obsid / "raw").glob("*.ms")) + list((root / obsid / "casa").glob("*/*.ms"))
              + list((P / "data").glob(f"qs{v}_{obsid}_ch*")) + list((P / "work").glob(f"qs{v}_{obsid}_ch*"))
-             + list((P / "out").glob(f"qs{v}_{obsid}_ch*/*/{obsid}_target/calibrated_ms"))
              + list(Path(f"/scratch/{user()}/rapthor").glob(f"qs{v}_{obsid}_ch*/input")))
     for p in paths:
         freed += sum(f.stat().st_size for f in p.rglob("*") if f.is_file())

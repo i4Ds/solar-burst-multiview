@@ -1,6 +1,7 @@
 """Rapthor column: phase-only self-calibration in one direction on the Sun, one
-run per coarse channel, starting from the P-AIRCARS calibrated MS (without
-self-calibration when a calibrator exists, with it otherwise)."""
+run per coarse channel, starting from the raw visibilities (the extracted Birli
+MS, DATA column). It uses no P-AIRCARS or CASA product, so it runs with or
+without a calibrator and independently of the other two columns."""
 from __future__ import annotations
 
 COLUMN = "Rapthor"
@@ -9,9 +10,7 @@ COLUMN = "Rapthor"
 def _needs(ctx, chan):
     if not ctx.r["rapthor"]["enabled"]:
         return "Rapthor column disabled in the recipe"
-    pair = ctx.pair_of_chan(chan)
-    src = "pc_noself" if ctx.day.cal else "pc_self"
-    return [(ctx.day.obsid, f"{src}@{pair}")]
+    return [(ctx.day.obsid, "derive")]
 
 
 def stages(Stage):

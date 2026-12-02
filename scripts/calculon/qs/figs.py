@@ -327,7 +327,7 @@ def fig_rapthor(root, day, d, out):
     rr = recipe()["rapthor"]
     return ("Rapthor", "Self-calibration rounds",
             f"Rapthor phase-only self-calibration in one direction ({rr['strategy']}), one run per coarse channel, "
-            "starting from the P-AIRCARS calibrated visibilities. Top: first round; bottom: last round.")
+            "starting from the raw visibilities (Birli DATA, no calibrator solutions applied). Top: first round; bottom: last round.")
 
 
 FIGS = [

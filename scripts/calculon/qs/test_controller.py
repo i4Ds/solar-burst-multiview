@@ -65,7 +65,8 @@ def main() -> int:
     c, rep = run(tmp, only=[sun])
     assert [s[s.index("--") - 1] for s in c.submitted] == ["extract", "extract"]
 
-    # 3. derive ok -> CASA cal and both P-AIRCARS runs per pair
+    # 3. derive ok -> CASA cal and both P-AIRCARS runs per pair, and Rapthor per
+    #    channel straight from the raw visibilities (it waits for no other column)
     for o in (sun, cal):
         mark(root, o, "extract")
         mark(root, o, "derive")
@@ -73,7 +74,8 @@ def main() -> int:
     c, rep = run(tmp, only=[sun])
     got = sorted(s[s.index("--") - 1] for s in c.submitted)
     want = sorted(f"{st}@{p}" for st in ("casa_cal", "pc_self", "pc_noself") for p in pairs)
-    assert got == want, got
+    want_r = sorted(f"rapthor@{c}" for p in pairs for c in p.split("-"))
+    assert got == sorted(want + want_r), got
 
     # 4. a job that vanished without a result -> fail, retried once
     jid = State(root, sun).jobid("casa_cal@84-85")
@@ -92,7 +94,6 @@ def main() -> int:
     c, rep = run(tmp, only=[sun])
     got = sorted(s[s.index("--") - 1] for s in c.submitted)
     assert "casa_frames@125-126" in got and "casa_check@125-126" in got, got
-    assert "rapthor@125" in got and "rapthor@126" in got and "rapthor@84" in got, got
     assert State(root, sun).get("figs") is not None, "figures should have been requested by now"
 
     # 6. everything final -> clean-up after the figures
@@ -113,7 +114,7 @@ def main() -> int:
     got += [s[s.index("--") - 1] for s in c.submitted]
     assert "cleanup" in got, (got, st.all())
 
-    # 7. a day without calibrator: CASA skipped, P-AIRCARS self only, Rapthor from it
+    # 7. a day without calibrator: CASA skipped, P-AIRCARS self only, Rapthor from the raw data
     nocal = next(o for o, d in days.items() if d.cal is None and d.year == 2013)
     mark(root, nocal, "locate")
     mark(root, nocal, "extract")
@@ -122,9 +123,7 @@ def main() -> int:
     c, rep = run(tmp, only=[nocal])
     s = rep[nocal]["stages"]
     assert s["casa_cal@62-63"] == "skip" and s["pc_noself@62-63"] == "skip" and s["pc_self@62-63"] == "running", s
-    mark(root, nocal, "pc_self@62-63")
-    c, rep = run(tmp, only=[nocal])
-    assert rep[nocal]["stages"]["rapthor@62"] == "running", rep[nocal]["stages"]
+    assert s["rapthor@62"] == "running" and s["rapthor@63"] == "running", s
 
     # 8. stuck ASVO for one day does not hold another
     a, b = "1133236216", "1133149192"
