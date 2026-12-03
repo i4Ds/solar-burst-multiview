@@ -19,8 +19,9 @@ candidate needs `total_archived_data_bytes > 0`, not deleted, mode HW_LFILES.
 
 Within `calibrators.max_dt_h` (24 h) for 259 days (was 238): 2014: 91, 2015: 168.
 None for the 42 days of 2013 (no same-channel calibrator within 24 h). 40 rows changed,
-all to G0002 scans from (b). New sources, added to `recipe.yaml`: VirA (3 days) and
-3C392 (= W44, an extended supernova remnant, 5 days, end of October 2014).
+all to G0002 scans from (b). New source, added to `recipe.yaml`: VirA (3 days). 3C392 (= W44, an extended
+supernova remnant, ~30') is excluded: its 5 days (30 Oct – 4 Nov 2014) use the
+next-nearest calibrator, HydA (−7 to +21 h).
 1089174016 (12 July 2014): VirA 1089193288 (+5.4 h); 3C444 1089154616 (−5.4 h) is
 equally usable. First plan was an ASVO conversion (10 s, 160 kHz, no_rfi=true, no
 AOFlagger). On hold since 12 Nov for the full list: André brings those data on an
