@@ -522,6 +522,7 @@ def facts(d: dict, extra: list[tuple[str, str]] | None = None) -> str:
 
 def index_highlight(media: dict[str, str]) -> str:
     """One quiet-Sun result above the catalogue. Not a second image list."""
+    return ""  # 3 Dec 2026: André took the 8 December highlight off the main page
     img = figure(
         media,
         "dec8_casa_vs_paircars.png",
