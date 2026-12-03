@@ -32,6 +32,7 @@ def run(tmp: Path, only=None, squeue=()):
     (tmp / "squeue").write_text(" ".join(squeue))
     os.environ["QS_FAKE_SQUEUE"] = str(tmp / "squeue")
     c = Controller(dry=True, only=only)
+    c.cfg["limits"]["asvo_outstanding"] = 3     # test the logic, not the live (possibly paused) limit
     rep = c.tick()
     return c, rep
 
