@@ -15,6 +15,7 @@ gate: []
 done_elsewhere:
   - 1132976944   # 1 December 2015 (P-AIRCARS and CASA sessions)
   - 1133149192   # 3 December 2015 (Figure 4, Rapthor run A)
+  - 1133236216   # 4 December 2015 (CASA session)
 
 limits:
   asvo_outstanding: 0       # conversion jobs submitted and not yet downloaded (0: no new ASVO requests)
