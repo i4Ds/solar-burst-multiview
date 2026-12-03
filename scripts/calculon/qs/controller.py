@@ -189,8 +189,11 @@ class Controller:
         n = 0
         for d in self.root.glob("*/asvo.json"):
             a = read_json(d)
-            if a.get("state") not in ("downloaded", "Error", "Expired", "Cancelled"):
-                n += 1
+            if a.get("state") in ("downloaded", "Error", "Expired", "Cancelled"):
+                continue
+            if State(self.root, d.parent.name).get("download") in ("ok", "poor"):
+                continue    # on the NAS already; its state may not have been updated
+            n += 1
         return n
 
     def asvo_step(self, obsid: str) -> str:

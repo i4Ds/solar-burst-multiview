@@ -22,6 +22,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from qs.common import (  # noqa: E402
+    accepted_resolutions, resolution_ok,
     load_catalogue, merge_metrics, pair_channels, pair_label, pair_mhz, provenance, read_json,
     recipe, user, write_json,
 )
@@ -77,6 +78,7 @@ def locate(root: Path, obsid: str) -> int:
     from qs.derive import ms_info
     r = recipe()["data"]
     odir = root / obsid
+    accepted = accepted_resolutions(obsid)
     tars = []
     for d in r["search"]:
         tars += sorted(Path(d).glob(f"{obsid}_*_ms.tar"), key=lambda p: p.stat().st_mtime, reverse=True)
@@ -93,8 +95,7 @@ def locate(root: Path, obsid: str) -> int:
             if not (probe / first).exists():
                 _extract(tar, [first + "/"], probe, mem)
             info = ms_info(probe / first)
-            ok = (abs((info["int_s"] or 0) - r["time_res_s"]) <= 0.01 * r["time_res_s"]
-                  and abs((info["chan_khz"] or 0) - r["freq_res_khz"]) <= 0.01 * r["freq_res_khz"]
+            ok = (resolution_ok(info["int_s"], info["chan_khz"], accepted)
                   and (info["no_rfi"] or not r["require_no_rfi"]))
             verdicts.append((str(tar), f"int {info['int_s']} s, chan {info['chan_khz']} kHz, no_rfi {info['no_rfi']}"))
             if ok:

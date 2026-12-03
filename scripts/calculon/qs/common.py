@@ -151,6 +151,28 @@ def load_catalogue(path: Path = CATALOGUE_PATH, max_dt_h: float | None = None) -
     return days
 
 
+def accepted_resolutions(obsid: str) -> list[tuple[float, float]]:
+    """(integration s, channel kHz) a conversion of this observation may have.
+
+    Targets: the requested resolution only. Calibrators also accept the extra
+    resolutions in recipe data.calibrator_also_accept: their bandpass is one
+    solution over the whole scan, so coarser averaging does not change it, and
+    existing tars can be used without a new ASVO conversion.
+    """
+    r = recipe()["data"]
+    res = [(float(r["time_res_s"]), float(r["freq_res_khz"]))]
+    if obsid in {d.cal for d in load_catalogue() if d.cal}:
+        res += [(float(t), float(f)) for t, f in r.get("calibrator_also_accept", [])]
+    return res
+
+
+def resolution_ok(int_s: float | None, chan_khz: float | None, accepted: list[tuple[float, float]]) -> bool:
+    """True if (int_s, chan_khz) matches one accepted pair within 1 %."""
+    if int_s is None or chan_khz is None:
+        return False
+    return any(abs(int_s - t) <= 0.01 * t and abs(chan_khz - f) <= 0.01 * f for t, f in accepted)
+
+
 # --------------------------------------------------------------------- state
 
 class State:

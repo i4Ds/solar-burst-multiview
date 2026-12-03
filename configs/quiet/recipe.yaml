@@ -27,6 +27,11 @@ data:
   # A conversion is accepted only if the MS HISTORY shows Birli with --no-rfi
   # and the MS has this time and frequency resolution (tolerance 1 %).
   require_no_rfi: true
+  # Calibrators also accept these (integration s, channel kHz): the bandpass is
+  # one solution over the whole scan, so existing 4 s / 160 kHz tars serve
+  # (André, 3 December 2026). Targets accept only time_res_s / freq_res_khz.
+  calibrator_also_accept:
+    - [4.0, 160]
 
 calibrators:
   # J2000 positions used to centre calibrator images. Catalogue names as in

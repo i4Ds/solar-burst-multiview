@@ -153,7 +153,8 @@ def pick_refant(order: list[str], ms: dict, meta: dict) -> str | None:
     return good[0] if good else None
 
 
-def derive(odir: Path, refant_order: list[str], want_time_s: float, want_chan_khz: float) -> dict:
+def derive(odir: Path, refant_order: list[str], accepted: list[tuple[float, float]]) -> dict:
+    from qs.common import resolution_ok
     raw = odir / "raw"
     obsid = odir.name
     mf = raw / f"{obsid}.metafits"
@@ -162,9 +163,7 @@ def derive(odir: Path, refant_order: list[str], want_time_s: float, want_chan_kh
     for ms in sorted(raw.glob(f"{obsid}_ch*.ms")):
         pair = ms.name.split("_ch")[1].rsplit(".ms", 1)[0]
         info = ms_info(ms)
-        ok_t = info["int_s"] is not None and abs(info["int_s"] - want_time_s) <= 0.01 * want_time_s
-        ok_f = info["chan_khz"] is not None and abs(info["chan_khz"] - want_chan_khz) <= 0.01 * want_chan_khz
-        info["resolution_ok"] = bool(ok_t and ok_f)
+        info["resolution_ok"] = resolution_ok(info["int_s"], info["chan_khz"], accepted)
         info["refant"] = pick_refant(refant_order, info, meta)
         info["ms"] = str(ms)
         info.pop("antennas")
@@ -188,7 +187,7 @@ def derive(odir: Path, refant_order: list[str], want_time_s: float, want_chan_kh
 
 def main(argv: list[str] | None = None) -> int:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from qs.common import recipe
+    from qs.common import accepted_resolutions, recipe
 
     argv = argv if argv is not None else sys.argv[1:]
     odir = Path(argv[0])
@@ -196,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
     global QUACK_S, MARGIN_S
     QUACK_S = float(r["paircars"].get("quack_s", QUACK_S))
     MARGIN_S = float(r["paircars"].get("trange_margin_s", MARGIN_S))
-    d = derive(odir, r["refant_order"], r["data"]["time_res_s"], r["data"]["freq_res_khz"])
+    d = derive(odir, r["refant_order"], accepted_resolutions(odir.name))
     (odir / "derive.json").write_text(json.dumps(d, indent=1))
     bad = [p for p, i in d["pairs"].items() if not (i["resolution_ok"] and (i["no_rfi"] or not r["data"]["require_no_rfi"]))]
     print(f"DERIVE_OK {odir.name} pairs={len(d['pairs'])} bad={bad}")
