@@ -148,6 +148,14 @@ def main() -> int:
     assert State(root, sun).get("locate") == "ok"
     assert any("stale" in l for l in c.lines), c.lines
 
+    # 10. data on the NAS that do not match the recipe: held, never requested from ASVO
+    h = next(o for o, d in days.items() if d.year == 2014 and d.cal)
+    mark(root, h, "locate")
+    (root / h / "source.json").write_text(json.dumps({"tar": None, "on_nas": [f"/nas/{h}_1_ms.tar"]}))
+    c, rep = run(tmp, only=[h])
+    assert not (root / h / "asvo.json").exists(), "held day must not go to ASVO"
+    assert not any(h in " ".join(x) for x in c.submitted), c.submitted
+
     print(f"ALL CONTROLLER TESTS PASSED ({tmp})")
     return 0
 

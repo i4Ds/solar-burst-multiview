@@ -106,7 +106,9 @@ def locate(root: Path, obsid: str) -> int:
         except Exception as e:  # noqa: BLE001
             verdicts.append((str(tar), f"unreadable: {e}"))
     shutil.rmtree(odir / "probe", ignore_errors=True)
-    write_json(odir / "source.json", {"tar": None, "checked": verdicts})
+    # Tars on the NAS that do not match the recipe: the observation is held, not
+    # requested again from ASVO (data on the NAS are never re-requested).
+    write_json(odir / "source.json", {"tar": None, "on_nas": [str(t) for t in tars], "checked": verdicts})
     print(f"LOCATE_NONE {obsid} ({len(tars)} tars checked)")
     return 0
 

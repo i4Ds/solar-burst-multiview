@@ -196,11 +196,21 @@ class Controller:
             n += 1
         return n
 
+    def on_nas(self, obsid: str) -> list[str]:
+        """Any data of this observation already on the NAS (tar or MS), in the search folders."""
+        hits = []
+        for d in self.r["data"]["search"]:
+            hits += sorted(str(p) for p in Path(d).glob(f"{obsid}_*") if p.name.endswith((".tar", ".ms")))
+        return hits
+
     def asvo_step(self, obsid: str) -> str:
         """Submit or poll the ASVO conversion. Returns 'ready', 'waiting' or 'failed'."""
         p = self.root / obsid / "asvo.json"
         a = read_json(p)
         if not a:
+            # Rule (André, 3 December 2026): data already on the NAS are never requested again.
+            if not self.dry and self.on_nas(obsid):
+                return "on_nas"
             if self.asvo_outstanding() >= self.cfg["limits"]["asvo_outstanding"] or not self.disk_ok():
                 return "waiting"
             params = self.r["data"]["asvo_params"]
@@ -249,13 +259,8 @@ class Controller:
         if s["derive"] == "fail":
             txt = st.text("derive", "fail")
             src = read_json(self.root / obsid / "source.json")
-            if "mismatch" in txt and not src.get("asvo_job"):
-                # A conversion found on disk does not match the recipe: ask ASVO for one that does.
-                write_json(self.root / obsid / "source.json", {"tar": None, "rejected": src.get("tar")})
-                for k in ("extract", "derive"):
-                    st.clear(k)
-                shutil.rmtree(self.root / obsid / "raw", ignore_errors=True)
-                self.note(f"{obsid}: data on disk do not match the recipe; requesting a new conversion")
+            # Data that do not match the recipe stay failed with the reason; they are
+            # never requested again from ASVO (data on the NAS are not re-requested).
             return False
         if s["extract"] in ("ok", "poor"):
             self.sbatch(obsid, "derive", "derive", ["python", "-m", "qs.steps", "derive", str(self.root), obsid])
@@ -268,6 +273,8 @@ class Controller:
             return False
         if s["locate"] == "fail":
             return False
+        if src.get("on_nas") and not src.get("tar"):
+            return False    # on the NAS but not matching the recipe: held, never re-requested
         if src.get("tar"):
             if fetch_only:
                 return False
@@ -413,7 +420,10 @@ class Controller:
             if o is None:
                 return None
             a = read_json(self.root / o / "asvo.json")
-            return {k: self.status(o, k) for k in DATA_STAGES} | ({"asvo": f"{a['job']} {a['state']}"} if a else {})
+            src = read_json(self.root / o / "source.json")
+            held = {"held": "on the NAS, not matching the recipe; not requested again"} \
+                if src.get("on_nas") and not src.get("tar") else {}
+            return {k: self.status(o, k) for k in DATA_STAGES} | ({"asvo": f"{a['job']} {a['state']}"} if a else {}) | held
         return {"target": one(day.obsid), "calibrator": one(day.cal), "cal": day.cal, "cal_name": day.cal_name}
 
     def cal_cleanup(self, report: dict) -> None:
