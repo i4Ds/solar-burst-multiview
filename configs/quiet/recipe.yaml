@@ -42,6 +42,8 @@ calibrators:
   HerA: "J2000 16h51m08.15s +04d59m33.3s"
   3C444: "J2000 22h14m25.75s -17d01m36.3s"
   PKS2356: "J2000 23h59m04.36s -60d54m59.4s"
+  VirA: "J2000 12h30m49.42s +12d23m28.0s"     # M87 (SIMBAD)
+  3C392: "J2000 18h56m10.65s +01d13m21.3s"    # W44, extended SNR ~30' (SIMBAD)
   max_dt_h: 24.0          # a calibrator further away than this is not used
 
 refant_order: [Tile011, Tile012, Tile013, Tile014, Tile015, Tile016]
