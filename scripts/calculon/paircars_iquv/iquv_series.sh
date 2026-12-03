@@ -96,12 +96,13 @@ img=$(ls -d "$T"/imagedir_*_pol_${POL}_w_briggs_0.0 2>/dev/null | head -1)
 # image dir inside it (23 Oct, 1449551392 ch 132)
 [[ -n $img && -d ${img}_$LABEL ]] && mv "${img}_$LABEL" "${img}_${LABEL}_prev_$(date +%Y%m%d%H%M)"
 [[ -n $img ]] && mv "$img" "${img}_$LABEL" && img="${img}_$LABEL"
-n=$(ls "$img"/pbcor_hpcs/*.fits 2>/dev/null | wc -l)
-log "$n images in $img/pbcor_hpcs"
-if [[ $n -gt 0 ]]; then
+hpc=$img/final_hpcs; [[ -d $hpc ]] || hpc=$img/pbcor_hpcs   # upstream: final_hpcs; older fork: pbcor_hpcs
+n=$(ls "$hpc"/*.fits 2>/dev/null | wc -l)
+log "$n images in $hpc"
+if [[ $n -gt 0 && $POL == I ]]; then   # IQUV: upstream already writes final_gifs/final_pngs
   j=$(sbatch -M calc-cpu -p cpu-daily --time=00:30:00 -n1 -c2 --mem=8G -J plot-${TAG}_$LABEL -o "$S/logs/%x_%j.log" \
       --wrap "source \$HOME/mwa/mwa-env.sh; R(){ singularity exec --bind /scratch \$MWA_DEMO_SIF \"\$@\"; }; \
-      R python3 $BIN/make_cube.py $img/pbcor_hpcs $S/analysis/${TAG}_$LABEL.npz && \
+      R python3 $BIN/make_cube.py $hpc $S/analysis/${TAG}_$LABEL.npz && \
       R python3 $BIN/montage.py $S/analysis/${TAG}_$LABEL.npz $S/analysis/${TAG}_$LABEL.png" | awk '{print $4}')
   waitjob "$j"
 fi
