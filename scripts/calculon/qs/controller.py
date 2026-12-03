@@ -350,10 +350,12 @@ class Controller:
         gate = [str(x) for x in self.cfg["gate"]]
         if self.only:
             return [self.by_id[o] for o in self.only if o in self.by_id]
+        done = {str(x) for x in self.cfg.get("done_elsewhere") or []}
+        gate = [g for g in gate if g not in done]
         first = [self.by_id[g] for g in gate if g in self.by_id]
         if self.r.get("status") == "gate":
             return first
-        rest = [d for d in self.days if d.obsid not in gate]
+        rest = [d for d in self.days if d.obsid not in gate and d.obsid not in done]
         on_disk = {p.parent.parent.name for p in self.root.glob("*/state/extract.ok")}
         groups = {
             "on_disk": lambda d: d.obsid in on_disk,

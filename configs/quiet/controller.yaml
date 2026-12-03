@@ -7,11 +7,17 @@ logs: ~/qs/logs
 tick_minutes: 10
 
 # Reference days of the gate, in this order. While recipe.status is "gate"
-# only these run.
-gate: [1133149192, 1132976944, 1133236216]
+# only these run. Empty: the controller starts nothing new (paused,
+# André, 3 December 2026, until he names the days to run).
+gate: []
+
+# Days finished elsewhere: never processed or requested again.
+done_elsewhere:
+  - 1132976944   # 1 December 2015 (P-AIRCARS and CASA sessions)
+  - 1133149192   # 3 December 2015 (Figure 4, Rapthor run A)
 
 limits:
-  asvo_outstanding: 3       # conversion jobs submitted and not yet downloaded
+  asvo_outstanding: 0       # conversion jobs submitted and not yet downloaded (0: no new ASVO requests)
   downloads: 3
   days_active: 3            # days between extraction and clean-up
   cpus: 768                 # all qs jobs together (P-AIRCARS workers not counted)
