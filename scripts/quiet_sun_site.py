@@ -396,7 +396,9 @@ MEDIA_FILES = {
     "dec8_ours_mean.png": "quiet2015/dec8_ours_mean.png",
     "dec8_casa_vs_paircars.png": "quiet2015/dec8_casa_vs_paircars.png",
     "dec4_casa_vs_paircars.png": "quiet2015/dec4_casa_vs_paircars.png",
-    "dec4_iquv_239.35.gif": "quiet2015/dec4_iquv/dec4_iquv_239.35.gif",
+    "dec4_iquv_108.8.gif": "quiet2015/dec4_iquv/dec4_iquv_108.8.gif",
+    "dec4_iquv_161.28.gif": "quiet2015/dec4_iquv/dec4_iquv_161.28.gif",
+    "dec4_iquv_217.59.gif": "quiet2015/dec4_iquv/dec4_iquv_217.59.gif",
     "dec4_iquv_240.63.gif": "quiet2015/dec4_iquv/dec4_iquv_240.63.gif",
     "dec1_casa_vs_paircars.png": "quiet2015/dec1_casa_vs_paircars.png",
     "dec1_cena_selfcheck.png": "quiet2015/dec1_cena_selfcheck.png",
@@ -810,25 +812,33 @@ def day_body(d: dict, media: dict[str, str]) -> str:
                 "1133236216_ch{84-85,125-126,169-170,187-188}.</p>\n"
             )
             + '<h2 class="section">P-AIRCARS full Stokes, 10 s</h2>\n'
+            + (
+                '<p class="note">Upstream P-AIRCARS (master ddd88cb40 plus three of our fixes), the same Cen A calibrator with polarisation calibration (cross-hand phase 25–40°, smooth across the band, nothing flagged), then self-calibration on the Sun. 28 maps of 10 s from 03:50:06 to 03:54:46 UT, Briggs 0, primary-beam corrected, one channel of each band shown. Stokes I in the colour table of the P-AIRCARS maps above (Rayleigh–Jeans brightness temperature, 0–1.4 MK, 50 % and 80 % contours); Q, U, V in Jy/beam, one scale per parameter for all frames. Circles at 1 and 2 solar radii. Dynamic range: P-AIRCARS calc_solar_image_stat, Stokes I peak over the RMS outside 50′ of the peak. Brightest pixel in Q, U and V: at most 3 % of the I peak in every channel.</p>\n'
+                '<table class="days"><thead><tr><th>MHz</th><th>Stokes I DR, median (range)</th><th>median |Q| / |U| / |V| over I</th></tr></thead><tbody><tr><td>107.52</td><td>467 (292–492)</td><td>0.010 / 0.006 / 0.011</td></tr><tr><td>108.80</td><td>505 (296–540)</td><td>0.009 / 0.006 / 0.009</td></tr><tr><td>160.00</td><td>476 (375–525)</td><td>0.016 / 0.005 / 0.016</td></tr><tr><td>161.28</td><td>529 (400–596)</td><td>0.013 / 0.005 / 0.012</td></tr><tr><td>216.31</td><td>450 (378–503)</td><td>0.011 / 0.027 / 0.005</td></tr><tr><td>217.59</td><td>330 (311–349)</td><td>0.013 / 0.027 / 0.006</td></tr><tr><td>239.35</td><td>348 (311–441)</td><td>0.011 / 0.026 / 0.022</td></tr><tr><td>240.63</td><td>298 (267–326)</td><td>0.019 / 0.028 / 0.015</td></tr></tbody></table>\n'
+            )
             + figure(
-                media, "dec4_iquv_239.35.gif",
-                f"{d['heading']}, P-AIRCARS Stokes I, Q, U, V at 239.35 MHz, 10 s frames",
-                "Upstream P-AIRCARS (master ddd88cb40 plus three of our fixes), the same Cen A calibrator with polarisation calibration (cross-hand phase 25–40°, smooth across the band, nothing flagged), then self-calibration on the Sun. 28 maps of 10 s from 03:50:06 to 03:54:46 UT, Briggs 0, primary-beam corrected. Stokes I in the colour table of the P-AIRCARS maps above (Rayleigh–Jeans brightness temperature, 0–1.4 MK, 50 % and 80 % contours); Q, U, V in Jy/beam, one scale per parameter for all frames. Circles at 1 and 2 solar radii. Stokes I dynamic range (P-AIRCARS calc_solar_image_stat: peak over the RMS outside 50′ of the peak) "
-                "median 348 (311–441 over the 28 frames). Brightest pixel in Q, U and V: at most 3 % of the I peak "
-                "(median |Q| / |U| / |V| over I 0.011 / 0.026 / 0.022).",
+                media, "dec4_iquv_108.8.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I, Q, U, V at 108.80 MHz, 10 s frames",
+                "108.80 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_iquv_161.28.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I, Q, U, V at 161.28 MHz, 10 s frames",
+                "161.28 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_iquv_217.59.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I, Q, U, V at 217.59 MHz, 10 s frames",
+                "217.59 MHz.",
                 prefix=pfx,
             )
             + figure(
                 media, "dec4_iquv_240.63.gif",
                 f"{d['heading']}, P-AIRCARS Stokes I, Q, U, V at 240.63 MHz, 10 s frames",
-                "As above, 240.63 MHz. Stokes I dynamic range median 298 (267–326 over the 28 frames). "
-                "Brightest pixel in Q, U and V: at most 3 % of the I peak "
-                "(median |Q| / |U| / |V| over I 0.019 / 0.028 / 0.015).",
+                "240.63 MHz.",
                 prefix=pfx,
-            )
-            + (
-                '<p class="note">Full Stokes at 108, 162 and 217 MHz running on calculon '
-                "since 3 December 2026 12:24.</p>\n"
             )
             + '<h2 class="section">Calibrator</h2>\n'
             + (
