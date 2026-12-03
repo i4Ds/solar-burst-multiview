@@ -813,7 +813,7 @@ def day_body(d: dict, media: dict[str, str]) -> str:
             + figure(
                 media, "dec4_iquv_239.35.gif",
                 f"{d['heading']}, P-AIRCARS Stokes I, Q, U, V at 239.35 MHz, 10 s frames",
-                "Upstream P-AIRCARS (master ddd88cb40 plus three of our fixes), the same Cen A calibrator with polarisation calibration (cross-hand phase 25–40°, smooth across the band, nothing flagged), then self-calibration on the Sun. 28 maps of 10 s from 03:50:06 to 03:54:46 UT, Briggs 0, primary-beam corrected, Jy/beam; green circle: optical disk. Stokes I dynamic range (P-AIRCARS calc_solar_image_stat: peak over the RMS outside 50′ of the peak) "
+                "Upstream P-AIRCARS (master ddd88cb40 plus three of our fixes), the same Cen A calibrator with polarisation calibration (cross-hand phase 25–40°, smooth across the band, nothing flagged), then self-calibration on the Sun. 28 maps of 10 s from 03:50:06 to 03:54:46 UT, Briggs 0, primary-beam corrected. Stokes I in the colour table of the P-AIRCARS maps above (Rayleigh–Jeans brightness temperature, 0–1.4 MK, 50 % and 80 % contours); Q, U, V in Jy/beam, one scale per parameter for all frames. Circles at 1 and 2 solar radii. Stokes I dynamic range (P-AIRCARS calc_solar_image_stat: peak over the RMS outside 50′ of the peak) "
                 "median 348 (311–441 over the 28 frames). Brightest pixel in Q, U and V: at most 3 % of the I peak "
                 "(median |Q| / |U| / |V| over I 0.011 / 0.026 / 0.022).",
                 prefix=pfx,
