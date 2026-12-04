@@ -184,7 +184,7 @@ EXTRAS = {
     ],
     "1089174016": [
         ("P-angle", "+2.3°"),
-        ("Images", "CASA SuperUniform, 24 × 10 s, DATA column"),
+        ("Images", "CASA SuperUniform, 24 × 10 s, Vir A phase-only bandpass, phase centre at the Sun; Mohan 5σ kept 24 of 24 in every band"),
         ("Flux", "Haslam 1982 at this pointing"),
     ],
     "1093148224": [
@@ -222,11 +222,11 @@ ATLAS: dict[str, dict[str, str]] = {
         ),
     },
     "1089174016": {
-        "thumb": "jul12_ours_mean.png",
-        "alt": "12 July 2014, 108 / 162 / 217 / 240 MHz",
+        "thumb": "jul12_vira_aia.png",
+        "alt": "12 July 2014, 108 / 162 / 217 / 240 MHz, Vir A bandpass, AIA 193 Å",
         "caption": (
-            "CASA SuperUniform, 24 × 10 s, DATA column. Haslam 1982 at this pointing. "
-            "162 MHz is a compact disk. Uncalibrated scale."
+            "CASA SuperUniform, 24 × 10 s, Vir A bandpass, imaged at the Sun; AIA 193 Å. "
+            "Peaks 0.41 / 0.54 / 0.81 / 0.57 MK."
         ),
     },
     "1093148224": {
@@ -412,6 +412,9 @@ MEDIA_FILES = {
     "march26_casa_vs_paircars.png": "quiet2015/march26_casa_vs_paircars.png",
     "dec3noon_casa_vs_paircars.png": "quiet2015/dec3noon_casa_vs_paircars.png",
     "jul12_ours_mean.png": "quiet2015/jul12_ours_mean.png",
+    "jul12_vira_aia.png": "quiet2015/jul12_vira_aia.png",
+    "jul12_calibrated.png": "quiet2015/jul12_calibrated.png",
+    "jul12_cal_selfcheck.png": "quiet2015/jul12_cal_selfcheck.png",
     "aug27_ours_mean.png": "quiet2015/aug27_ours_mean.png",
     "sep17_ours_mean.png": "quiet2015/sep17_ours_mean.png",
     "oct15_ours_mean.png": "quiet2015/oct15_ours_mean.png",
@@ -1054,15 +1057,42 @@ def day_body(d: dict, media: dict[str, str]) -> str:
             "White contours on P-AIRCARS and AIA are the CASA 50 % and 80 %.",
             prefix="../",
         ) + pointing_figure(media, d, prefix="../")
+    if d["obsid"] == "1089174016":
+        return head_block + figure(
+            media, "jul12_vira_aia.png",
+            f"{d['heading']}, CASA 108 / 162 / 217 / 240 MHz with Vir A bandpass, and AIA 193 Å",
+            "CASA SuperUniform, Mohan mean of 24 × 10 s (24 of 24 frames kept in every band), "
+            "phase-only bandpass from Vir A (1089193288, 12 July 09:41 UT, +5.4 h) solved against "
+            "the GGSM sky model, phase centre at the Sun. Haslam 1982 at this pointing. "
+            "Peaks 0.41 / 0.54 / 0.81 / 0.57 MK; whole-Sun flux 1.36 / 3.41 / 6.30 / 5.99 solar "
+            "flux units. One colour scale, 0–0.9 MK; contours at 50 % and 80 % of each band's "
+            "peak. Bottom: AIA 193 Å (Fe XII) at 04:21:30 UT with those contours. A compact source "
+            "just beyond the west limb at about (+1200″, −450″) at 162–240 MHz, above the bright "
+            "active region near (+900″, −300″) in AIA. The emission centroid lies 120–200″ west "
+            "of Sun centre in every band (not explained).",
+            prefix="../",
+        ) + figure(
+            media, "jul12_calibrated.png",
+            f"{d['heading']}, uncalibrated, 3C444, Vir A, and Vir A imaged at the Sun",
+            "The same scan four ways, each panel scaled to its own peak, white cross at the centroid "
+            "of the emission above 50 %. Row 1: DATA column, no bandpass (Mohan 5σ kept 1 / 24 / 24 "
+            "/ 18 frames; peaks 215 / 4.6 / 48 / 65 MK, not physical). Row 2: 3C444 bandpass "
+            "(1089154616, 11 July 22:56 UT, −5.4 h). Row 3: Vir A bandpass. Rows 1–3 are imaged at "
+            "the tile pointing, 3.4° from the Sun; with the standard gridder (no w-projection) "
+            "the w-term moves the Sun about 370″ towards the zenith, here south (centroid "
+            "−380 to −450″). Row 4: Vir A, imaged at the Sun (centroid −16 to −86″). 3C444 and "
+            "Vir A give the same Sun; the Vir A bandpass is cleaner (2.3 % of solutions flagged, "
+            "phase scatter below 1.5° across channels; 3C444 16 / 3 / 22 / 37 % flagged).",
+            prefix="../",
+        ) + figure(
+            media, "jul12_cal_selfcheck.png",
+            f"{d['heading']}, 3C444 and Vir A imaged with their own bandpass",
+            "Each calibrator imaged with its own phase-only bandpass (CASA, Briggs 0, 40″ cells). "
+            "Both land within one pixel of their catalogue positions in all four bands; "
+            "peak / rms 203–330 (3C444) and 640–1017 (Vir A). Amplitudes are not flux-calibrated.",
+            prefix="../",
+        ) + pointing_figure(media, d, prefix="../")
     mapped_2014 = {
-        "1089174016": (
-            "jul12_ours_mean.png",
-            "CASA SuperUniform, 24 × 10 s, DATA column (no calibrator applycal). "
-            "Haslam 1982 at this pointing, Mohan mean. "
-            "Mohan 5σ kept 1 / 24 / 24 / 18 of 24 frames. "
-            "Peaks 215 / 4.62 / 47.6 / 65.3 MK on this uncalibrated scale. "
-            "162 MHz is a compact disk.",
-        ),
         "1093148224": (
             "aug27_ours_mean.png",
             "CASA SuperUniform, 30 × 10 s, DATA column (no calibrator applycal). "
