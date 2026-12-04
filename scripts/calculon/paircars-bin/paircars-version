@@ -1,0 +1,21 @@
+#!/bin/bash
+# Which P-AIRCARS the current shell would run: env, source clone, commit.
+# Use after `source ~/paircars/env.sh`.
+set -u
+if [ -z "${CONDA_PREFIX:-}" ]; then
+  echo "No conda env active; source ~/paircars/env.sh first." >&2
+  exit 1
+fi
+# Run from / : started in $HOME, Python would take the folder ~/paircars for the package.
+src=$(cd / && python -c 'import os, paircars; print(os.path.dirname(os.path.dirname(paircars.__file__)))' 2>/dev/null | tail -1)
+ver=$(cd / && python -c 'import importlib.metadata as m; print(m.version("paircars"))' 2>/dev/null)
+echo "PAIRCARS_VERSION=${PAIRCARS_VERSION:-?}  env=$(basename "$CONDA_PREFIX")  paircars ${ver:-?}"
+if [ -n "$src" ] && git -C "$src" rev-parse >/dev/null 2>&1; then
+  echo "source: $src"
+  echo "commit: $(git -C "$src" log -1 --format='%h %ad %s' --date=short)"
+  echo "branch: $(git -C "$src" rev-parse --abbrev-ref HEAD)  tags: $(git -C "$src" tag --points-at HEAD | tr '\n' ' ')"
+  dirty=$(git -C "$src" status --porcelain --untracked-files=no)
+  [ -n "$dirty" ] && echo "WARNING: uncommitted changes in $src"
+else
+  echo "source: ${src:-not found} (not a git checkout)"
+fi

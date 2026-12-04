@@ -14,6 +14,43 @@ documented command (Python 3.10, GCC 14 compilers, cmake, pkg-config) by
 PyPI 3.0.6 env, which is kept. With `-e`, a `git pull` in the clone takes
 effect without reinstalling.
 
+## Two versions side by side: old and new
+
+Since 3 Dec 2026 a second, newer P-AIRCARS is installed next to the one above.
+Neither replaces the other; `env.sh` picks one per shell or script:
+
+| `PAIRCARS_VERSION` | Clone | Env | Git tag |
+|---|---|---|---|
+| `old` (default) | `~/paircars/P-AIRCARS`, branch `calculon-fixes` | `paircars_env` | `calculon-old`: `fa4aa91` (1 Oct) + 4 patches |
+| `new` | `~/paircars/P-AIRCARS-upstream`, branch `calculon-upstream` | `paircars_up_env` | `calculon-new`: upstream `ddd88cb` (6 Nov) + 3 patches |
+| `pypi` | none (PyPI 3.0.6) | `paircars` | none |
+
+```bash
+PAIRCARS_VERSION=new source ~/paircars/env.sh   # or old, pypi
+paircars-version                                 # prints env, clone, commit, tag
+```
+
+Each env is an editable install of its own clone. P-AIRCARS starts its Slurm
+workers with the master's Python (`sys.executable`) and clears `PYTHONPATH` in
+its job scripts, so a whole run, workers included, uses the version chosen when
+`run-mwa-paircars` was started. A run already in the queue keeps its version.
+`PAIRCARS_ENV=<env name>` still works and overrides `PAIRCARS_VERSION`
+(`scripts/calculon/paircars_iquv/iquv_series.sh` uses it).
+
+The new clone carries our patches `6877129`, `395cdff` and `9cb1f67`, rebased
+(`f8a5d63`, `fd52fd4`, `8323c74`). `1dd4535` (Prefect config path) is fixed
+upstream and was dropped. Upstream between the two also fixed the GIF error at the
+end of primary-beam correction, reworked the Slurm code (new datadir/configdir
+layout), and downloads the interpolated beam files from Zenodo instead of making
+them locally. Both envs have Prefect 3.4.9 and share the one Prefect server.
+The full-Stokes runs of 3–4 Dec 2026 used `new`.
+
+**Going back.** If `new` breaks: `PAIRCARS_VERSION=old` (or just leave it unset
+while `old` is the default). Nothing has to be reinstalled. If a clone itself
+gets damaged (a bad `git pull`, a broken rebase): `git -C <clone> reset --hard
+calculon-old` (or `calculon-new`); with `-e` installs that is all it takes.
+`env.sh` before the switch was added: `~/paircars/env.sh.before-20261204`.
+
 Beam files and udocker images go to `/scratch/$USER/paircars`
 (`--datadir`). The login node is Ubuntu 24.04.
 CPU nodes are Rocky Linux 9.8. Upstream tests Ubuntu 22/24 and CentOS 7 only.

@@ -20,9 +20,32 @@ export TEMP="$TMPDIR"
 
 # shellcheck disable=SC1091
 source "$PAIRCARS_PREFIX/etc/profile.d/conda.sh"
-# paircars_env: developer-mode install from ~/paircars/P-AIRCARS (paircars-dev-install.sbatch).
-# PAIRCARS_ENV=paircars selects the older PyPI 3.0.6 env.
-conda activate "${PAIRCARS_ENV:-paircars_env}"
+# Which P-AIRCARS: PAIRCARS_VERSION=old|new|pypi (see docs/calculon-paircars.md).
+#   old   ~/paircars/P-AIRCARS           env paircars_env     tag calculon-old  (fa4aa91, 1 Oct 2026, + 4 patches)
+#   new   ~/paircars/P-AIRCARS-upstream  env paircars_up_env  tag calculon-new  (ddd88cb, 6 Nov 2026, + 3 patches)
+#   pypi  PyPI 3.0.6                     env paircars
+# Each env is an editable install of its own clone, and Slurm workers start with
+# the master's Python, so the whole run follows this choice. PAIRCARS_ENV, if
+# set, overrides it (older scripts use that).
+if [ -n "${PAIRCARS_ENV:-}" ]; then
+  case "$PAIRCARS_ENV" in
+    paircars_env)    PAIRCARS_VERSION=old ;;
+    paircars_up_env) PAIRCARS_VERSION=new ;;
+    paircars)        PAIRCARS_VERSION=pypi ;;
+    *)               PAIRCARS_VERSION=custom ;;
+  esac
+else
+  PAIRCARS_VERSION="${PAIRCARS_VERSION:-old}"
+  case "$PAIRCARS_VERSION" in
+    old)  PAIRCARS_ENV=paircars_env ;;
+    new)  PAIRCARS_ENV=paircars_up_env ;;
+    pypi) PAIRCARS_ENV=paircars ;;
+    *)    echo "env.sh: PAIRCARS_VERSION must be old, new or pypi (got '$PAIRCARS_VERSION')" >&2
+          return 1 2>/dev/null || exit 1 ;;
+  esac
+fi
+export PAIRCARS_VERSION PAIRCARS_ENV
+conda activate "$PAIRCARS_ENV"
 
 # Pass-through sinfo (see paircars-bin/sinfo): the site wrapper in /usr/local/bin
 # adds --clusters=all and a fixed -O format that P-AIRCARS cannot parse.
