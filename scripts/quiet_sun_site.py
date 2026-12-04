@@ -400,6 +400,11 @@ MEDIA_FILES = {
     "dec4_iquv_161.28.gif": "quiet2015/dec4_iquv/dec4_iquv_161.28.gif",
     "dec4_iquv_217.59.gif": "quiet2015/dec4_iquv/dec4_iquv_217.59.gif",
     "dec4_iquv_240.63.gif": "quiet2015/dec4_iquv/dec4_iquv_240.63.gif",
+    "dec4_aia24_I.png": "quiet2015/dec4_aia24/dec4_aia24_I.png",
+    "dec4_aia24_Q.png": "quiet2015/dec4_aia24/dec4_aia24_Q.png",
+    "dec4_aia24_U.png": "quiet2015/dec4_aia24/dec4_aia24_U.png",
+    "dec4_aia24_V.png": "quiet2015/dec4_aia24/dec4_aia24_V.png",
+    "dec4_aia24_spectrum.png": "quiet2015/dec4_aia24/dec4_aia24_spectrum.png",
     "dec1_casa_vs_paircars.png": "quiet2015/dec1_casa_vs_paircars.png",
     "dec1_cena_selfcheck.png": "quiet2015/dec1_cena_selfcheck.png",
     "dec1_paircars_aia.png": "quiet2015/dec1_paircars_aia.png",
@@ -838,6 +843,47 @@ def day_body(d: dict, media: dict[str, str]) -> str:
                 media, "dec4_iquv_240.63.gif",
                 f"{d['heading']}, P-AIRCARS Stokes I, Q, U, V at 240.63 MHz, 10 s frames",
                 "240.63 MHz.",
+                prefix=pfx,
+            )
+            + '<h2 class="section">P-AIRCARS, 24 coarse channels at the AIA time</h2>\n'
+            + (
+                '<p class="note">Same upstream P-AIRCARS run with polarisation calibration, now for all 24 coarse channels (12 pairs, 79–241 MHz). One 10 s full-Stokes image per 1.28 MHz channel, 03:52:26.5–03:52:36.5 UT, around AIA 193 Å at 03:52:30. Calibration and self-calibration on the full 280 s scan; Briggs 0, primary-beam corrected. Dynamic range: P-AIRCARS calc_solar_image_stat on Stokes I. Leakage: brightest |Q|, |U|, |V| pixel over the Stokes I peak. Computed 4 December 2026.</p>\n'
+                '<ul class="note">'
+                '<li>Stokes I peak brightness temperature is 0.9–1.1 MK in most channels. Exceptions: 98.56 MHz (1.54 MK) and 195.84–217.59 MHz (1.31–1.41 MK).</li>'
+                '<li>98.56 MHz also has the lowest dynamic range (175) and the largest Q leakage (4.5 %), so that channel looks badly calibrated. The cause is not confirmed.</li>'
+                '<li>Dynamic range is 475–739 from 107 to 197 MHz, 175–286 below 100 MHz and 291–461 from 216 to 241 MHz.</li>'
+                '<li>|U| / I rises from about 0.5 % below 180 MHz to 2.2–2.8 % from 196 MHz up. |Q| / I and |V| / I stay at 0.4–2 % except at 79 and 98 MHz.</li>'
+                '<li>Stokes V shows a small positive patch (about +1 to +2 % of the I peak) near (+300″, +400″) in most channels from 120 to 240 MHz. That is at the leakage level, so whether it is real circular polarisation is not confirmed.</li>'
+                '</ul>\n'
+            )
+            + figure(
+                media, "dec4_aia24_I.png",
+                f"{d['heading']}, 24 coarse channels, P-AIRCARS Stokes I, 10 s at 03:52:26.5 UT, with AIA 193 Å",
+                "Stokes I, one 10 s image per coarse channel. Rayleigh–Jeans brightness temperature with each channel's beam, 0–1.4 MK; contours at 50 % and 80 % of each channel's peak; circles at 1 and 2 solar radii. First panel: AIA 193 Å at 03:52:30 UT with every channel's 50 % contour, coloured by frequency.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_aia24_spectrum.png",
+                f"{d['heading']}, 24 coarse channels, peak brightness temperature, dynamic range and leakage",
+                "Peak Stokes I brightness temperature, dynamic range and peak |Q|, |U|, |V| over the I peak, per channel.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_aia24_V.png",
+                f"{d['heading']}, 24 coarse channels, P-AIRCARS Stokes V in % of the Stokes I peak",
+                "Stokes V in % of each channel's Stokes I peak, ±3 %; black: Stokes I 50 % contour.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_aia24_Q.png",
+                f"{d['heading']}, 24 coarse channels, P-AIRCARS Stokes Q in % of the Stokes I peak",
+                "Stokes Q, same scale.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_aia24_U.png",
+                f"{d['heading']}, 24 coarse channels, P-AIRCARS Stokes U in % of the Stokes I peak",
+                "Stokes U, same scale.",
                 prefix=pfx,
             )
             + '<h2 class="section">Calibrator</h2>\n'
