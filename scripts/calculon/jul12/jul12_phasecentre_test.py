@@ -5,8 +5,8 @@ at the tile pointing (3.4 deg from the Sun) instead of at the MS phase centre (t
 One 10 s frame (index 12) of the Vir A-calibrated MS per band, imaged twice with the
 same tclean settings as quiet_noon_casa_snap.py: phase centre at the metafits pointing
 (RA/DEC, as in the gallery maps) and at the Sun (RAPHASE/DECPHASE). Prints the centroid
-of the emission above 50 % of the peak relative to the ephemeris Sun, in arcsec (+x west
-on the sky is not applied: equatorial offsets dRA*cos(dec), dDec).
+of the emission above 50 % of the peak relative to the ephemeris Sun, in arcsec equatorial
+offsets: west = increasing column (CDELT1 < 0), north = increasing row.
 
     python jul12_phasecentre_test.py 125-126
 """
@@ -65,4 +65,4 @@ for tag, pc in (("pointing", snap.pointing_phasecenter(meta)),
     cx = (np.sum(xx * wt) / wt.sum() + x0 - sx) * cell
     cy = (np.sum(yy * wt) / wt.sum() + y0 - sy) * cell
     print(f"RESULT {pair} {tag:8s} phasecentre {pc}  centroid(>50%) - Sun: "
-          f"east {cx * -1 * np.sign(hdr['CDELT1']):+.0f}\"  north {cy:+.0f}\"", flush=True)
+          f"west {cx * -1 * np.sign(hdr['CDELT1']):+.0f}\"  north {cy:+.0f}\"", flush=True)
