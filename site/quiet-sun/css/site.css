@@ -295,3 +295,9 @@ footer {
   .hide-sm { display: none; }
   .wrap, .wrap-wide { width: calc(100% - 1.6rem); }
 }
+.stamp {
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: var(--mute);
+  margin: -0.3rem 0 0.9rem;
+}

@@ -464,6 +464,19 @@ def figure(media: dict[str, str], name: str, alt: str, caption: str, *, prefix: 
     )
 
 
+def dated_section(title: str, added: str, updated: str | None = None) -> str:
+    """Section heading with the time it went on the gallery (and last changed), gallery-repo
+    commit times in the laptop's local time, UTC+5:30. Add the stamp by hand for new sections."""
+    def f(t: str) -> str:
+        d = datetime.strptime(t, "%Y-%m-%d %H:%M")
+        return f"{d.day} {d:%b %Y}, {d:%H:%M}"
+    stamp = f"Added {f(added)}"
+    if updated and updated != added:
+        stamp += f" · updated {f(updated)}"
+    return (f'<h2 class="section">{e(title)}</h2>\n'
+            f'<p class="stamp">{stamp} (UTC+5:30)</p>\n')
+
+
 def pointing_figure(media: dict[str, str], d: dict, *, prefix: str = "") -> str:
     mid = d.get("pointing_mid")
     if mid:
@@ -765,7 +778,7 @@ def day_body(d: dict, media: dict[str, str]) -> str:
         # Result sections newest first; Calibrator and P-AIRCARS steps stay at the end as reference.
         return (
             head_block
-            + '<h2 class="section">P-AIRCARS, 24 coarse channels at the AIA time</h2>\n'
+            + dated_section("P-AIRCARS, 24 coarse channels at the AIA time", "2026-12-04 07:43", "2026-12-04 08:38")
             + (
                 '<p class="note">Upstream P-AIRCARS with polarisation calibration, as in the 10 s full-Stokes section below, for all 24 coarse channels (12 pairs, 79–241 MHz). One 10 s full-Stokes image per 1.28 MHz channel, 03:52:26.5–03:52:36.5 UT, around AIA 193 Å at 03:52:30. Calibration and self-calibration on the full 280 s scan; Briggs 0, primary-beam corrected. Dynamic range: P-AIRCARS calc_solar_image_stat on Stokes I. Leakage: brightest |Q|, |U|, |V| pixel over the Stokes I peak. Computed 4 December 2026.</p>\n'
                 '<ul class="note">'
@@ -806,7 +819,7 @@ def day_body(d: dict, media: dict[str, str]) -> str:
                 "Stokes U, same scale.",
                 prefix=pfx,
             )
-            + '<h2 class="section">P-AIRCARS full Stokes, 10 s</h2>\n'
+            + dated_section("P-AIRCARS full Stokes, 10 s", "2026-12-03 17:41", "2026-12-03 22:24")
             + (
                 '<p class="note">Upstream P-AIRCARS (master ddd88cb40 plus three of our fixes), the same Cen A calibrator with polarisation calibration (cross-hand phase 25–40°, smooth across the band, nothing flagged), then self-calibration on the Sun. 28 maps of 10 s from 03:50:06 to 03:54:46 UT, Briggs 0, primary-beam corrected, one channel of each band shown. Stokes I in the colour table of the P-AIRCARS maps below (Rayleigh–Jeans brightness temperature, 0–1.4 MK, 50 % and 80 % contours); Q, U, V in Jy/beam, one scale per parameter for all frames. Circles at 1 and 2 solar radii. Dynamic range: P-AIRCARS calc_solar_image_stat, Stokes I peak over the RMS outside 50′ of the peak. Brightest pixel in Q, U and V: at most 3 % of the I peak in every channel.</p>\n'
                 '<table class="days"><thead><tr><th>MHz</th><th>Stokes I DR, median (range)</th><th>median |Q| / |U| / |V| over I</th></tr></thead><tbody><tr><td>107.52</td><td>467 (292–492)</td><td>0.010 / 0.006 / 0.011</td></tr><tr><td>108.80</td><td>505 (296–540)</td><td>0.009 / 0.006 / 0.009</td></tr><tr><td>160.00</td><td>476 (375–525)</td><td>0.016 / 0.005 / 0.016</td></tr><tr><td>161.28</td><td>529 (400–596)</td><td>0.013 / 0.005 / 0.012</td></tr><tr><td>216.31</td><td>450 (378–503)</td><td>0.011 / 0.027 / 0.005</td></tr><tr><td>217.59</td><td>330 (311–349)</td><td>0.013 / 0.027 / 0.006</td></tr><tr><td>239.35</td><td>348 (311–441)</td><td>0.011 / 0.026 / 0.022</td></tr><tr><td>240.63</td><td>298 (267–326)</td><td>0.019 / 0.028 / 0.015</td></tr></tbody></table>\n'
@@ -835,7 +848,7 @@ def day_body(d: dict, media: dict[str, str]) -> str:
                 "240.63 MHz.",
                 prefix=pfx,
             )
-            + '<h2 class="section">CASA with Cen A bandpass, against P-AIRCARS</h2>\n'
+            + dated_section("CASA with Cen A bandpass, against P-AIRCARS", "2026-12-01 18:39", "2026-12-02 00:07")
             + figure(
                 media, "dec4_casa_vs_paircars.png",
                 f"{d['heading']}, CASA SuperUniform with Cen A bandpass, P-AIRCARS and AIA 193 Å, "
@@ -865,7 +878,7 @@ def day_body(d: dict, media: dict[str, str]) -> str:
                 "1.6–4× too cold a sky for this scan.",
                 prefix=pfx,
             )
-            + '<h2 class="section">P-AIRCARS</h2>\n'
+            + dated_section("P-AIRCARS", "2026-11-30 18:46", "2026-12-01 18:39")
             + figure(
                 media, "dec4_paircars_aia.png",
                 f"{d['heading']}, P-AIRCARS 108 / 162 / 217 / 240 MHz, AIA 193 Å with P-AIRCARS contours",
@@ -887,7 +900,7 @@ def day_body(d: dict, media: dict[str, str]) -> str:
                 "all four bands Successful. Products in /scratch/andre_csillaghy/paircars/out/"
                 "1133236216_ch{84-85,125-126,169-170,187-188}.</p>\n"
             )
-            + '<h2 class="section">Calibrator</h2>\n'
+            + dated_section("Calibrator", "2026-11-30 18:46", "2026-12-02 00:07")
             + (
                 '<p class="note">Catalogue calibrator: Cen A 1133236576, 03:56 UT, 6 min after '
                 "the Sun scan, elevation 46° (76° on 1 December). Metafits delay centre "
@@ -915,7 +928,7 @@ def day_body(d: dict, media: dict[str, str]) -> str:
                 prefix=pfx,
             )
             + pointing_figure(media, d, prefix=pfx)
-            + '<h2 class="section">P-AIRCARS steps</h2>\n'
+            + dated_section("P-AIRCARS steps", "2026-12-01 18:39")
             + figure(
                 media, "dec4_paircars_ds.png",
                 f"{d['heading']}, P-AIRCARS dynamic spectra after solutions ",
