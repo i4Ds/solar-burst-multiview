@@ -18,7 +18,7 @@ TAG=${TAGS[$((i / 4))]}
 read -r LABEL PAIR <<< "${BANDS[$((i % 4))]}"
 Q=/scratch/$USER/mwa/quiet_noon
 MS=$Q/$SUN/cal_$TAG/${SUN}_ch${PAIR}.ms
-OUT=$Q/$SUN/casa_su_$TAG
+OUT=$Q/$SUN/casa_su_$TAG${SUFFIX:-}   # SUFFIX=_sunpc: Sun phase centre (default since 4 Dec 2026)
 mkdir -p "$OUT/tmp-$LABEL"
 export TMPDIR="$OUT/tmp-$LABEL" TMP="$OUT/tmp-$LABEL" TEMP="$OUT/tmp-$LABEL" OPENBLAS_NUM_THREADS=1
 export PYTHONPATH="$HOME/mwa/sharma2020"

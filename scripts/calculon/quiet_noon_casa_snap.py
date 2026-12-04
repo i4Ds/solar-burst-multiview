@@ -2,9 +2,15 @@
 """0.5 s CASA SuperUniform images for one quiet-Sun noon scan.
 
 Same numbers as Sharma & Oberoi 2020 Figure 4 (FITS HISTORY): 1024², 50″,
-Stokes I, MFS, SuperUniform, Hogbom, gain 0.1, niter 8000. Phase centre is
-this observation's pointing (metafits RA/DEC), not the 3 December 2015
-coordinates. Classic ``clean`` when present, else ``tclean``.
+Stokes I, MFS, SuperUniform, Hogbom, gain 0.1, niter 8000. Classic ``clean``
+when present, else ``tclean``.
+
+Phase centre (since 4 December 2026): the Sun, i.e. the MS phase centre
+(metafits RAPHASE/DECPHASE). Before, the images were centred on the tile pointing
+(metafits RA/DEC, Rohit's convention), which is ~3 deg from the Sun. With the
+standard gridder (no w-projection) that moves the Sun by about r^2/2 tan z
+towards the zenith: ~370" south on 12 July 2014 (pointing at 45 deg elevation),
+~40" in December 2015. ``--phasecenter pointing`` reproduces the old maps.
 
     python quiet_noon_casa_snap.py MS OUT_PREFIX --metafits OBS.metafits --all-frames
 """
@@ -46,8 +52,10 @@ CASA_SUFFIXES = (
 def pointing_phasecenter(metafits: Path) -> str:
     """CASA phasecentre string from the metafits pointing (Rohit's convention)."""
     hdr = fits.getheader(metafits)
-    ra = float(hdr["RA"])
-    dec = float(hdr["DEC"])
+    return _casa_radec(float(hdr["RA"]), float(hdr["DEC"]))
+
+
+def _casa_radec(ra: float, dec: float) -> str:
     ra_h = ra / 15.0
     rh = int(ra_h)
     rm = int((ra_h - rh) * 60.0)
@@ -58,6 +66,12 @@ def pointing_phasecenter(metafits: Path) -> str:
     dm = int((ad - dd) * 60.0)
     ds = ((ad - dd) * 60.0 - dm) * 60.0
     return f"J2000 {rh:02d}h{rm:02d}m{rs:05.2f}s {sign}{dd:02d}d{dm:02d}m{ds:05.2f}s"
+
+
+def sun_phasecenter(metafits: Path) -> str:
+    """CASA phasecentre string from the MS phase centre (metafits RAPHASE/DECPHASE, the Sun)."""
+    hdr = fits.getheader(metafits)
+    return _casa_radec(float(hdr["RAPHASE"]), float(hdr["DECPHASE"]))
 
 
 def scan_start_from_metafits(metafits: Path) -> datetime:
@@ -178,9 +192,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--stop", type=int, default=None)
     p.add_argument("--int-s", type=float, default=0.5)
     p.add_argument("--datacolumn", default="corrected")
+    p.add_argument("--phasecenter", choices=("sun", "pointing"), default="sun",
+                   help="sun: MS phase centre RAPHASE/DECPHASE (default); pointing: metafits RA/DEC")
     args = p.parse_args(argv)
 
-    phasecenter = pointing_phasecenter(args.metafits)
+    phasecenter = (sun_phasecenter if args.phasecenter == "sun" else pointing_phasecenter)(args.metafits)
     scan_start = scan_start_from_metafits(args.metafits)
     n_frames = n_frames_from_metafits(args.metafits, args.int_s)
     stop = n_frames if args.stop is None else args.stop
