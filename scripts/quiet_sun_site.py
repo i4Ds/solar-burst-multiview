@@ -400,6 +400,14 @@ MEDIA_FILES = {
     "dec4_iquv_161.28.gif": "quiet2015/dec4_iquv/dec4_iquv_161.28.gif",
     "dec4_iquv_217.59.gif": "quiet2015/dec4_iquv/dec4_iquv_217.59.gif",
     "dec4_iquv_240.63.gif": "quiet2015/dec4_iquv/dec4_iquv_240.63.gif",
+    "dec4_I_107.52.gif": "quiet2015/dec4_stokesI/dec4_I_107.52.gif",
+    "dec4_I_108.8.gif": "quiet2015/dec4_stokesI/dec4_I_108.8.gif",
+    "dec4_I_160.0.gif": "quiet2015/dec4_stokesI/dec4_I_160.0.gif",
+    "dec4_I_161.28.gif": "quiet2015/dec4_stokesI/dec4_I_161.28.gif",
+    "dec4_I_216.31.gif": "quiet2015/dec4_stokesI/dec4_I_216.31.gif",
+    "dec4_I_217.59.gif": "quiet2015/dec4_stokesI/dec4_I_217.59.gif",
+    "dec4_I_239.35.gif": "quiet2015/dec4_stokesI/dec4_I_239.35.gif",
+    "dec4_I_240.63.gif": "quiet2015/dec4_stokesI/dec4_I_240.63.gif",
     "dec4_aia24_I.png": "quiet2015/dec4_aia24/dec4_aia24_I.png",
     "dec4_aia24_Q.png": "quiet2015/dec4_aia24/dec4_aia24_Q.png",
     "dec4_aia24_U.png": "quiet2015/dec4_aia24/dec4_aia24_U.png",
@@ -781,6 +789,58 @@ def day_body(d: dict, media: dict[str, str]) -> str:
         # Result sections newest first; Calibrator and P-AIRCARS steps stay at the end as reference.
         return (
             head_block
+            + dated_section("P-AIRCARS Stokes I movies, 10 s", "2026-12-04 22:02")
+            + (
+                '<p class="note">Stokes I from the 10 s full-Stokes run below: 28 frames from 03:50:06.5 to 03:54:46.5 UT, Briggs 0, primary-beam corrected. Rayleigh–Jeans brightness temperature with each frame\'s beam, 0–1.4 MK, contours at 50 % and 80 % of each frame\'s peak, circles at 1 and 2 solar radii. The other 16 coarse channels are being imaged on calculon over the same 280 s and will be added here.</p>\n'
+            )
+            + figure(
+                media, "dec4_I_107.52.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 107.52 MHz, 28 frames of 10 s",
+                "107.52 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_108.8.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 108.80 MHz, 28 frames of 10 s",
+                "108.80 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_160.0.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 160.00 MHz, 28 frames of 10 s",
+                "160.00 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_161.28.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 161.28 MHz, 28 frames of 10 s",
+                "161.28 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_216.31.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 216.31 MHz, 28 frames of 10 s",
+                "216.31 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_217.59.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 217.59 MHz, 28 frames of 10 s",
+                "217.59 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_239.35.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 239.35 MHz, 28 frames of 10 s",
+                "239.35 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_240.63.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 240.63 MHz, 28 frames of 10 s",
+                "240.63 MHz.",
+                prefix=pfx,
+            )
             + dated_section("P-AIRCARS, 24 coarse channels at the AIA time", "2026-12-04 07:43", "2026-12-04 08:38")
             + (
                 '<p class="note">Upstream P-AIRCARS with polarisation calibration, as in the 10 s full-Stokes section below, for all 24 coarse channels (12 pairs, 79–241 MHz). One 10 s full-Stokes image per 1.28 MHz channel, 03:52:26.5–03:52:36.5 UT, around AIA 193 Å at 03:52:30. Calibration and self-calibration on the full 280 s scan; Briggs 0, primary-beam corrected. Dynamic range: P-AIRCARS calc_solar_image_stat on Stokes I. Leakage: brightest |Q|, |U|, |V| pixel over the Stokes I peak. Computed 4 December 2026.</p>\n'
