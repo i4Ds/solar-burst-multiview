@@ -37,10 +37,9 @@ CHANNELS = [62, 63, 69, 70, 76, 77, 84, 85, 93, 94, 103, 104,
 # P-AIRCARS at 217 and 240 MHz (169-170, 187-188) is noise on this scan, and one
 # channel of the 113 cube is empty: only maps above 0.3 MK are plotted.
 PAIRCARS = ["84-85", "113", "125-126"]
-# Channels whose 3C444 solution diverged (DP3 ddecal, 4-5 Dec 2026): gain amplitudes
-# off by more than 3x for 88-103 of 128 tiles, and Sun peak / off-Sun rms of the dirty
-# image 0.5-8 instead of 30-58. Left out of the figure; cause not confirmed.
-FAILED_CAL = {103, 104, 113, 114, 139, 140, 153, 154, 169, 170, 187, 188}
+# Channels to leave out. With uvlambdamin 50 the 3C444 solve diverged at 103-114 and
+# 139-188 (4 Dec 2026); prep.sbatch now uses 300 there (UVMIN), so none are left out.
+FAILED_CAL: set[int] = set()
 
 
 def run_name(cc: int) -> str:
@@ -129,8 +128,8 @@ def plot(cycle: int, out: Path) -> Path:
     for j, (key, unit, scale) in enumerate((("peak", "peak T_B (MK)", 1.0),
                                              ("flux", "flux within 2 R☉ (kJy)", 1e-3))):
         ax = fig.add_subplot(gs[nrow, 3 * j:3 * j + 3])
-        # break the lines across gaps wider than one channel pair
-        gap = np.r_[False, np.diff(f) > 5.0]
+        # break the lines across gaps wider than the 7-13 MHz between channel pairs
+        gap = np.r_[False, np.diff(f) > 15.0]
         fx = np.insert(f, np.where(gap)[0], np.nan)
         for k, colour, lab in ((key + "1", "0.6", "rapthor cycle 1"),
                                (key, "tab:red", f"rapthor cycle {cycle}")):
@@ -147,9 +146,11 @@ def plot(cycle: int, out: Path) -> Path:
         ax.grid(alpha=0.3)
         ax.legend(fontsize=8)
     gone = sorted(set(CHANNELS) - {r["cc"] for r in recs})
-    fig.suptitle(f"{OBS_TIME} · rapthor, cycle {cycle}, own DP3 calibration on 3C444 from the raw "
-                 f"visibilities · solar north up\nnot shown (3C444 calibration failed or run "
-                 f"missing): ch {', '.join(map(str, gone))}", fontsize=12)
+    title = (f"{OBS_TIME} · rapthor, cycle {cycle}, own DP3 calibration on 3C444 from the raw "
+             "visibilities · solar north up")
+    if gone:
+        title += f"\nnot shown (3C444 calibration failed or run missing): ch {', '.join(map(str, gone))}"
+    fig.suptitle(title, fontsize=12)
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=110)
     print(f"wrote {out}")

@@ -88,6 +88,11 @@ sky=$OUT/3c444_ggsm.skymodel
 D python3 -I "$HOME/mwa-repo-scripts/ggsm_to_dp3.py" "$SRC" --ra "$CAL_RA" --dec "$CAL_DEC" \
   --freq "$FMID" --nsrc 300 --out "$sky" >> "$OUT/ggsm.txt"
 sol=$OUT/dp3_3c444_ch$PAIR.h5
+# UVMIN (default 50 lambda): 300 for 103-104, 113-114 and 139-188. With 50 the 3C444 solve
+# diverged there (88-103 of 128 tiles off by >3x); with 300 at most 1 tile (tests 5 Dec
+# 2026 on 113-114, 139-140, 187-188). Short baselines carry something the GGSM model
+# lacks; possibly the Sun in a grating lobe (the 3C444 scan is in daytime), not confirmed.
+note "3C444 solve with uvlambdamin ${UVMIN:-50}"
 if [[ ! -s $sol ]]; then
   rm -rf "$OUT/3c444_8s.ms" "$sol.partial"
   # shellcheck disable=SC2046
@@ -96,7 +101,7 @@ if [[ ! -s $sol ]]; then
     avg.type=averager avg.timestep="$(ifloor 8 "$CINT")" avg.freqstep="$(ifloor 80 "$CDCH")" \
     solve.type=ddecal solve.mode=diagonal solve.sourcedb="$sky" solve.h5parm="$sol.partial" \
     solve.solint=0 solve.nchan=1 solve.maxiter=200 solve.tolerance=1e-5 \
-    solve.uvlambdamin=50 solve.usebeammodel=true solve.beammode=full \
+    solve.uvlambdamin="${UVMIN:-50}" solve.usebeammodel=true solve.beammode=full \
     solve.coefficients_path=/opt/mwa_full_embedded_element_pattern.h5 solve.usefastpredict=false \
     > "$OUT/solve.log" 2>&1
   mv "$sol.partial" "$sol"
