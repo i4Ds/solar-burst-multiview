@@ -2,7 +2,7 @@
 """Cut the P-AIRCARS full-Stokes HPC frames to +-2500" and pack one npz per frequency.
 
     python iquv_crop.py <imagedir>/final_hpcs <outdir> <tag>
--> <outdir>/<tag>_<freq>.npz: data (t, 4, y, x) Jy/beam I Q U V, times, beam (bmaj, bmin, bpa
+-> <outdir>/<tag>_<freq>.npz: data (t, npol, y, x) Jy/beam (I Q U V, or I only), times, beam (bmaj, bmin, bpa
    in arcsec / deg), extent (arcsec), freq_mhz.
 """
 import glob, os, sys
@@ -11,7 +11,7 @@ from astropy.io import fits
 
 src, out, tag = sys.argv[1:4]
 HALF = 2500.0
-files = sorted(glob.glob(os.path.join(src, "*_pol_IQUV_pbcor_HPC.fits")))
+files = sorted(glob.glob(os.path.join(src, "*_pbcor_HPC.fits")))
 by = {}
 for f in files:
     by.setdefault(f.split("_freq_")[1].split("_")[0], []).append(f)
@@ -19,7 +19,8 @@ for freq, fs in by.items():
     data, times, beams = [], [], []
     for f in fs:
         h = fits.getheader(f)
-        d = np.squeeze(fits.getdata(f)).astype(np.float32)  # (4, y, x)
+        d = np.squeeze(fits.getdata(f)).astype(np.float32)  # (4, y, x), or (y, x) for Stokes I only
+        d = d[None] if d.ndim == 2 else d
         c = abs(h["CDELT1"])
         n = int(round(HALF / c))
         x0, y0 = int(round(h["CRPIX1"] - 1 - h["CRVAL1"] / c)), int(round(h["CRPIX2"] - 1 - h["CRVAL2"] / c))

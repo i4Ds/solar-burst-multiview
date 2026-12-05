@@ -400,10 +400,27 @@ MEDIA_FILES = {
     "dec4_iquv_161.28.gif": "quiet2015/dec4_iquv/dec4_iquv_161.28.gif",
     "dec4_iquv_217.59.gif": "quiet2015/dec4_iquv/dec4_iquv_217.59.gif",
     "dec4_iquv_240.63.gif": "quiet2015/dec4_iquv/dec4_iquv_240.63.gif",
+    "dec4_I24.gif": "quiet2015/dec4_stokesI/dec4_I24.gif",
+    "dec4_I_79.36.gif": "quiet2015/dec4_stokesI/dec4_I_79.36.gif",
+    "dec4_I_80.64.gif": "quiet2015/dec4_stokesI/dec4_I_80.64.gif",
+    "dec4_I_88.31.gif": "quiet2015/dec4_stokesI/dec4_I_88.31.gif",
+    "dec4_I_89.59.gif": "quiet2015/dec4_stokesI/dec4_I_89.59.gif",
+    "dec4_I_97.28.gif": "quiet2015/dec4_stokesI/dec4_I_97.28.gif",
+    "dec4_I_98.56.gif": "quiet2015/dec4_stokesI/dec4_I_98.56.gif",
     "dec4_I_107.52.gif": "quiet2015/dec4_stokesI/dec4_I_107.52.gif",
     "dec4_I_108.8.gif": "quiet2015/dec4_stokesI/dec4_I_108.8.gif",
+    "dec4_I_119.03.gif": "quiet2015/dec4_stokesI/dec4_I_119.03.gif",
+    "dec4_I_120.31.gif": "quiet2015/dec4_stokesI/dec4_I_120.31.gif",
+    "dec4_I_131.84.gif": "quiet2015/dec4_stokesI/dec4_I_131.84.gif",
+    "dec4_I_133.12.gif": "quiet2015/dec4_stokesI/dec4_I_133.12.gif",
+    "dec4_I_144.63.gif": "quiet2015/dec4_stokesI/dec4_I_144.63.gif",
+    "dec4_I_145.91.gif": "quiet2015/dec4_stokesI/dec4_I_145.91.gif",
     "dec4_I_160.0.gif": "quiet2015/dec4_stokesI/dec4_I_160.0.gif",
     "dec4_I_161.28.gif": "quiet2015/dec4_stokesI/dec4_I_161.28.gif",
+    "dec4_I_177.91.gif": "quiet2015/dec4_stokesI/dec4_I_177.91.gif",
+    "dec4_I_179.19.gif": "quiet2015/dec4_stokesI/dec4_I_179.19.gif",
+    "dec4_I_195.84.gif": "quiet2015/dec4_stokesI/dec4_I_195.84.gif",
+    "dec4_I_197.12.gif": "quiet2015/dec4_stokesI/dec4_I_197.12.gif",
     "dec4_I_216.31.gif": "quiet2015/dec4_stokesI/dec4_I_216.31.gif",
     "dec4_I_217.59.gif": "quiet2015/dec4_stokesI/dec4_I_217.59.gif",
     "dec4_I_239.35.gif": "quiet2015/dec4_stokesI/dec4_I_239.35.gif",
@@ -789,9 +806,51 @@ def day_body(d: dict, media: dict[str, str]) -> str:
         # Result sections newest first; Calibrator and P-AIRCARS steps stay at the end as reference.
         return (
             head_block
-            + dated_section("P-AIRCARS Stokes I movies, 10 s", "2026-12-04 22:02")
+            + dated_section("P-AIRCARS Stokes I movies, 10 s", "2026-12-04 22:02", "2026-12-05 09:26")
             + (
-                '<p class="note">Stokes I from the 10 s full-Stokes run below: 28 frames from 03:50:06.5 to 03:54:46.5 UT, Briggs 0, primary-beam corrected. Rayleigh–Jeans brightness temperature with each frame\'s beam, 0–1.4 MK, contours at 50 % and 80 % of each frame\'s peak, circles at 1 and 2 solar radii. The other 16 coarse channels are being imaged on calculon over the same 280 s and will be added here.</p>\n'
+                '<p class="note">All 24 coarse channels, Stokes I, 28 frames of 10 s from 03:50:06.5 to 03:54:46.5 UT, Briggs 0, primary-beam corrected, calibration as in the sections below (Cen A with polarisation calibration, then self-calibration on the Sun). Eight channels (107.52, 108.80, 160.00, 161.28, 216.31, 217.59, 239.35, 240.63 MHz) are Stokes I from the full-Stokes run below; the other 16 come from a Stokes I run finished on 5 December 2026, 01:57 (UTC+5:30). Rayleigh–Jeans brightness temperature with each frame\'s beam, 0–1.4 MK, contours at 50 % and 80 % of each frame\'s peak, circles at 1 and 2 solar radii. 131.84 MHz: the first two frames (03:50:06.5 and 03:50:16.5 UT) are much noisier, about one sixth of that channel\'s usual peak over off-disk noise; every other frame in all 24 channels is within the normal scatter.</p>\n'
+            )
+            + figure(
+                media, "dec4_I24.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I, all 24 coarse channels side by side, 28 frames of 10 s",
+                "All 24 coarse channels side by side, frame by frame (±2000″, circle at 1 solar radius).",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_79.36.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 79.36 MHz, 28 frames of 10 s",
+                "79.36 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_80.64.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 80.64 MHz, 28 frames of 10 s",
+                "80.64 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_88.31.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 88.31 MHz, 28 frames of 10 s",
+                "88.31 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_89.59.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 89.59 MHz, 28 frames of 10 s",
+                "89.59 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_97.28.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 97.28 MHz, 28 frames of 10 s",
+                "97.28 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_98.56.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 98.56 MHz, 28 frames of 10 s",
+                "98.56 MHz.",
+                prefix=pfx,
             )
             + figure(
                 media, "dec4_I_107.52.gif",
@@ -806,6 +865,42 @@ def day_body(d: dict, media: dict[str, str]) -> str:
                 prefix=pfx,
             )
             + figure(
+                media, "dec4_I_119.03.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 119.03 MHz, 28 frames of 10 s",
+                "119.03 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_120.31.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 120.31 MHz, 28 frames of 10 s",
+                "120.31 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_131.84.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 131.84 MHz, 28 frames of 10 s",
+                "131.84 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_133.12.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 133.12 MHz, 28 frames of 10 s",
+                "133.12 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_144.63.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 144.63 MHz, 28 frames of 10 s",
+                "144.63 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_145.91.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 145.91 MHz, 28 frames of 10 s",
+                "145.91 MHz.",
+                prefix=pfx,
+            )
+            + figure(
                 media, "dec4_I_160.0.gif",
                 f"{d['heading']}, P-AIRCARS Stokes I at 160.00 MHz, 28 frames of 10 s",
                 "160.00 MHz.",
@@ -815,6 +910,30 @@ def day_body(d: dict, media: dict[str, str]) -> str:
                 media, "dec4_I_161.28.gif",
                 f"{d['heading']}, P-AIRCARS Stokes I at 161.28 MHz, 28 frames of 10 s",
                 "161.28 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_177.91.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 177.91 MHz, 28 frames of 10 s",
+                "177.91 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_179.19.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 179.19 MHz, 28 frames of 10 s",
+                "179.19 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_195.84.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 195.84 MHz, 28 frames of 10 s",
+                "195.84 MHz.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_I_197.12.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I at 197.12 MHz, 28 frames of 10 s",
+                "197.12 MHz.",
                 prefix=pfx,
             )
             + figure(
