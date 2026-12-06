@@ -569,33 +569,34 @@ def facts(d: dict, extra: list[tuple[str, str]] | None = None) -> str:
 
 
 def index_highlight(media: dict[str, str]) -> str:
-    """One quiet-Sun result above the catalogue. Not a second image list."""
-    return ""  # 3 Dec 2026: André took the 8 December highlight off the main page
+    """One quiet-Sun result above the catalogue. Not a second image list.
+    3 Dec 2026: 8 December highlight removed. 6 Dec 2026: 4 December 24-channel Stokes I movie."""
     img = figure(
         media,
-        "dec8_casa_vs_paircars.png",
-        "8 December 2015, 03:36–03:41 UT, CASA SuperUniform, P-AIRCARS, AIA 193 Å",
+        "dec4_I24.gif",
+        "4 December 2015, P-AIRCARS Stokes I, all 24 coarse channels side by side, 28 frames of 10 s",
         (
-            "CASA SuperUniform, mean of 583 × 0.5 s, against P-AIRCARS, one map over "
-            "the scan, with AIA 193 Å (Fe XII). Radio colour scale 0–1.10 million K. "
-            "Peaks CASA 0.68 / 0.82 / 2.69 / 0.75 MK; P-AIRCARS 0.72 / 0.69 / 0.80 / 0.79 MK. "
-            "108 and 162 MHz are disks. 217 MHz is not."
+            "P-AIRCARS Stokes I, one 1.28 MHz coarse channel per panel, 79–241 MHz, 28 frames of "
+            "10 s from 03:50:06.5 to 03:54:46.5 UT. Rayleigh–Jeans brightness temperature, "
+            "0–1.4 million K; contours at 50 % and 80 % of each frame's peak; circle at 1 solar "
+            "radius. Peaks 0.9–1.1 MK in most channels, 1.3–1.4 MK at 196–218 MHz."
         ),
     )
     if not img:
         return ""
     return (
         '<div class="highlight">\n'
-        '<p class="kicker">Quiet disk, two pipelines</p>\n'
-        '<h2 class="section">8 December 2015, 03:36–03:41 UT</h2>\n'
+        '<p class="kicker">Quiet Sun, 24 frequencies, 10 s</p>\n'
+        '<h2 class="section">4 December 2015, 03:50–03:55 UT</h2>\n'
+        '<p class="stamp">Added 6 Dec 2026, 12:02 (UTC+5:30)</p>\n'
         '<p class="lede">'
-        "The clearest quiet-Sun noon we have so far: both CASA SuperUniform and "
-        "P-AIRCARS show a disk at 108 and 162 MHz, near 0.7 million K, with AIA 193 Å "
-        "as the EUV reference."
+        "The quiet Sun at all 24 MWA coarse channels, 79 to 241 MHz, every 10 s over the "
+        "whole 280 s scan, calibrated on Cen A and self-calibrated with P-AIRCARS. "
+        "The disk shows in every channel and frame; only the first two frames at 131.84 MHz are noisy."
         "</p>\n"
         f"{img}"
-        '<p class="note"><a href="o/1133581016.html">'
-        "8 December 2015, 03:36–03:41 UT</a></p>\n"
+        '<p class="note"><a href="o/1133236216.html">'
+        "4 December 2015: single-channel movies, full Stokes, AIA 193 Å comparison</a></p>\n"
         "</div>\n"
     )
 
