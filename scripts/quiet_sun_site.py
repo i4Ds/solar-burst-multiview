@@ -570,7 +570,9 @@ def facts(d: dict, extra: list[tuple[str, str]] | None = None) -> str:
 
 def index_highlight(media: dict[str, str]) -> str:
     """One quiet-Sun result above the catalogue. Not a second image list.
-    3 Dec 2026: 8 December highlight removed. 6 Dec 2026: 4 December 24-channel Stokes I movie."""
+    3 Dec 2026: 8 December highlight removed. 6 Dec 2026: André wants no highlight on the gallery
+    (highlights go on the umbrella repo README)."""
+    return ""
     img = figure(
         media,
         "dec4_I24.gif",
