@@ -1,0 +1,40 @@
+CenA bandpass     ch76: shape (128, 6, 2) median |g| 0.7034  pol XX 0.6726 YY 0.7273  flagged 0.0%  per-chan median [0.7020000219345093, 0.7020000219345093, 0.7009999752044678, 0.699999988079071, 0.7039999961853027, 0.7099999785423279]
+CenA bandpass     ch77: shape (128, 6, 2) median |g| 0.7841  pol XX 0.7657 YY 0.7930  flagged 0.0%  per-chan median [2.2039999961853027, 0.7170000076293945, 0.718999981880188, 0.7210000157356262, 0.7350000143051147, 1.5609999895095825]
+selfcal bandpass  ch76: shape (128, 6, 2) median |g| 1.0000  pol XX 1.0000 YY 1.0000  flagged 0.0%  per-chan median [0.996999979019165, 1.0, 1.0, 1.0, 1.0, 1.0]
+selfcal bandpass  ch77: shape (128, 6, 2) median |g| 1.0000  pol XX 1.0000 YY 1.0000  flagged 0.0%  per-chan median [0.36399999260902405, 1.0379999876022339, 1.0360000133514404, 1.0379999876022339, 1.0169999599456787, 0.5450000166893005]
+selfcal gain      ch76: shape (640, 1, 2) median |g| 1.0000  pol XX 1.0000 YY 1.0000  flagged 12.0%  per-chan median [1.0]
+selfcal gain      ch77: shape (640, 1, 2) median |g| 1.0000  pol XX 1.0000 YY 1.0000  flagged 22.5%  per-chan median [1.0]
+Sun raw |V| median per channel (cross-corr, XX+YY):
+     96.715 MHz     57.495  flagged  16.8%
+     96.875 MHz     42.752  flagged  16.8%
+     97.035 MHz     42.877  flagged  16.8%
+     97.195 MHz     43.020  flagged  16.8%
+     97.355 MHz     48.275  flagged  16.8%
+     97.515 MHz     43.176  flagged  16.8%
+     97.675 MHz     43.389  flagged  16.8%
+     97.835 MHz     58.756  flagged  16.8%
+     97.995 MHz     59.823  flagged  16.8%
+     98.155 MHz     45.363  flagged  16.8%
+     98.315 MHz     44.075  flagged  16.8%
+     98.475 MHz     44.072  flagged  16.8%
+     98.635 MHz     49.605  flagged  16.8%
+     98.795 MHz     44.409  flagged  16.8%
+     98.955 MHz     44.605  flagged  16.8%
+     99.115 MHz     59.636  flagged  16.8%
+CenA raw |V| median per channel (cross-corr, XX+YY):
+     96.715 MHz    230.098  flagged   0.0%
+     96.875 MHz    228.497  flagged   0.0%
+     97.035 MHz    228.691  flagged   0.0%
+     97.195 MHz    229.692  flagged   0.0%
+     97.355 MHz    233.709  flagged   0.0%
+     97.515 MHz    230.460  flagged   0.0%
+     97.675 MHz    232.897  flagged   0.0%
+     97.835 MHz    247.663  flagged   0.0%
+     97.995 MHz   1036.535  flagged   0.0%
+     98.155 MHz   2830.989  flagged   0.0%
+     98.315 MHz    235.535  flagged   0.0%
+     98.475 MHz    236.821  flagged   0.0%
+     98.635 MHz    241.509  flagged   0.0%
+     98.795 MHz    300.755  flagged   0.0%
+     98.955 MHz   1489.787  flagged   0.0%
+     99.115 MHz    245.100  flagged   0.0%
