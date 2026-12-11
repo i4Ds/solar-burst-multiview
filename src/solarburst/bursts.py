@@ -57,6 +57,50 @@ def _filter_islands(det: NDArray, min_pix: int) -> NDArray:
     return kept
 
 
+def run_lengths(det: NDArray) -> NDArray:
+    """Histogram of run lengths along time: ``out[k]`` = number of runs of k frames.
+
+    Paper §4.4: a burst's duration is the number of contiguous time slices
+    above threshold at a pixel.
+    """
+    t = det.astype(np.int8)
+    pad = np.zeros((1,) + t.shape[1:], dtype=np.int8)
+    d = np.diff(np.concatenate([pad, t, pad], axis=0), axis=0).reshape(t.shape[0] + 1, -1)
+    lengths: list[NDArray] = []
+    for j in np.flatnonzero((d == 1).any(axis=0)):
+        starts = np.flatnonzero(d[:, j] == 1)
+        ends = np.flatnonzero(d[:, j] == -1)
+        lengths.append(ends - starts)
+    if not lengths:
+        return np.zeros(1, dtype=np.int64)
+    return np.bincount(np.concatenate(lengths))
+
+
+def island_catalogue(
+    data: NDArray, det: NDArray, sig_map: NDArray, frame_index: NDArray, cell_arcsec: float
+) -> list[dict]:
+    """One row per island per frame: peak position (arcsec from centre), peak, size."""
+    ny, nx = data.shape[1:]
+    rows: list[dict] = []
+    for i in range(det.shape[0]):
+        if not det[i].any():
+            continue
+        lab, n = label(det[i])
+        for k in range(1, n + 1):
+            m = lab == k
+            vals = np.where(m, data[i], -np.inf)
+            y, x = np.unravel_index(int(np.argmax(vals)), vals.shape)
+            rows.append({
+                "frame": int(frame_index[i]),
+                "x_arcsec": float((x - (nx - 1) / 2.0) * cell_arcsec),
+                "y_arcsec": float((y - (ny - 1) / 2.0) * cell_arcsec),
+                "peak": float(data[i, y, x]),
+                "peak_snr_map": float(data[i, y, x] / sig_map[i]),
+                "npix": int(m.sum()),
+            })
+    return rows
+
+
 @dataclass
 class BurstMaps:
     counts: NDArray
@@ -68,6 +112,10 @@ class BurstMaps:
     npix_beam: float
     n_frames: int
     n_detected: int
+    min_pix: int = 3
+    durations: NDArray | None = None
+    events: list[dict] | None = None
+    frame_index: NDArray | None = None
 
 
 def detect(
@@ -78,13 +126,22 @@ def detect(
     cell_arcsec: float = 25.0,
     nsigma_time: float = 6.0,
     nsigma_map: float = 5.0,
-    min_pix: int = 3,
+    min_pix: int | str = 3,
     offsun_arcsec: float = 1800.0,
     noise_clip: float = 5.0,
     ref_npix_beam: float | None = None,
+    floor: float = 1.0,
 ) -> BurstMaps:
-    """Return count / rms / mean maps from a residual cube in Kelvin."""
-    good = np.nanmax(np.abs(cube), axis=(1, 2)) > 1.0
+    """Return count / rms / mean maps from a residual cube (K, or Jy/beam).
+
+    ``min_pix="beam"`` keeps only islands at least one beam in area (paper
+    §4.3, criterion 3); an integer keeps islands of at least that many pixels.
+    ``floor`` is in the cube's unit: frames whose peak |value| is below it are
+    empty, and it is the smallest per-pixel σ (1 K for Sharma's cubes; use a
+    small value such as 1e-6 for Jy/beam).
+    """
+    good = np.nanmax(np.abs(cube), axis=(1, 2)) > floor
+    frame_index = np.flatnonzero(good)
     data = np.asarray(cube[good], dtype=np.float32)
     if data.size == 0:
         raise ValueError("residual cube has no non-zero frames")
@@ -101,8 +158,13 @@ def detect(
     keep = sig_map < (np.nanmedian(sig_map) * noise_clip)
     data = data[keep]
     sig_map = sig_map[keep]
+    frame_index = frame_index[keep]
+    npix_b = pixels_per_beam(bmaj_deg, bmin_deg, cell_arcsec)
+    if min_pix == "beam":
+        min_pix = int(np.ceil(npix_b))
+    min_pix = int(min_pix)
     sig_pix = mad_std(data, axis=0)
-    sig_pix = np.where(sig_pix < 1.0, 1.0, sig_pix)
+    sig_pix = np.where(sig_pix < floor, floor, sig_pix)
 
     det = (
         (data > (nsigma_time * sig_pix)[None, :, :])
@@ -111,7 +173,6 @@ def detect(
     )
     det = _filter_islands(det, min_pix)
     raw = _n_runs(det).astype(np.float64)
-    npix_b = pixels_per_beam(bmaj_deg, bmin_deg, cell_arcsec)
     scale = (ref_npix_beam / npix_b) if ref_npix_beam else 1.0
     counts = raw * scale
 
@@ -138,4 +199,8 @@ def detect(
         npix_beam=npix_b,
         n_frames=int(data.shape[0]),
         n_detected=int(det.sum()),
+        min_pix=min_pix,
+        durations=run_lengths(det),
+        events=island_catalogue(data, det, sig_map, frame_index, cell_arcsec),
+        frame_index=frame_index,
     )

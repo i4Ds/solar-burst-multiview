@@ -79,62 +79,15 @@ def running_median(
 ) -> ComplexArray:
     """Subtract a running median of Re and Im independently (paper §4.1).
 
-    `window_s` is the full window width in seconds. Outliers beyond
-    `clip_sigma` (MAD-scaled) are ignored inside each baseline light curve
-    before the median is taken, matching the paper's 5σ clip.
+    Thin wrapper around :mod:`solarburst.residual` (two-pass 5σ clip, flagged
+    samples left out of the median). Samples with no background come back as 0.
     """
-    from scipy.ndimage import median_filter
+    from solarburst import residual as R
 
-    _, inverse = _baseline_index(antenna1, antenna2)
-    nbl = int(inverse.max()) + 1
-    d = np.asarray(data, dtype=np.complex128).copy()
-    nchan, npol = d.shape[1], d.shape[2]
-    flagged = np.zeros(d.shape, dtype=bool) if flag is None else np.asarray(flag, dtype=bool)
-
-    cadence = float(np.median(np.diff(np.unique(time))))
-    width = max(1, int(round(window_s / cadence)))
-    if width % 2 == 0:
-        width += 1
-
-    out = np.empty_like(d)
-    for bl in range(nbl):
-        rows = np.flatnonzero(inverse == bl)
-        order = np.argsort(time[rows], kind="mergesort")
-        idx = rows[order]
-        sl = d[idx]
-        fl = flagged[idx]
-        for c in range(nchan):
-            for p in range(npol):
-                re = sl[:, c, p].real.copy()
-                im = sl[:, c, p].imag.copy()
-                bad = fl[:, c, p]
-                if clip_sigma is not None:
-                    for arr in (re, im):
-                        finite = arr[~bad] if bad.any() else arr
-                        if finite.size < 3:
-                            continue
-                        med0 = np.median(finite)
-                        mad = np.median(np.abs(finite - med0))
-                        sigma = 1.4826 * mad if mad > 0 else np.std(finite)
-                        if sigma > 0:
-                            bad = bad | (np.abs(arr - med0) > clip_sigma * sigma)
-                re_m = re.copy()
-                im_m = im.copy()
-                re_m[bad] = np.nan
-                im_m[bad] = np.nan
-                # median_filter cannot nan; fill with local median of valid
-                fill_re = np.nanmedian(re_m)
-                fill_im = np.nanmedian(im_m)
-                if not np.isfinite(fill_re):
-                    fill_re = 0.0
-                if not np.isfinite(fill_im):
-                    fill_im = 0.0
-                re_f = np.where(np.isfinite(re_m), re_m, fill_re)
-                im_f = np.where(np.isfinite(im_m), im_m, fill_im)
-                bg_re = median_filter(re_f, size=width, mode="nearest")
-                bg_im = median_filter(im_f, size=width, mode="nearest")
-                sl[:, c, p] = (re - bg_re) + 1j * (im - bg_im)
-        out[idx] = sl
+    ti, bi, nt, nb, cadence = R.row_grid(time, antenna1, antenna2)
+    width = R._window_samples(window_s, cadence)
+    fl = np.zeros(data.shape, dtype=bool) if flag is None else np.asarray(flag, dtype=bool)
+    out, _ = R.residual_rows(data, fl, ti, bi, nt, nb, width, clip_sigma=clip_sigma)
     return out.astype(data.dtype, copy=False)
 
 
