@@ -1,0 +1,216 @@
+/mnt/nas05/clusterdata01/home2/andre_csillaghy/paircars/miniforge3/envs/paircars_env/lib/python3.10/site-packages/numpy/lib/nanfunctions.py:1217: RuntimeWarning: All-NaN slice encountered
+  return function_base._ureduce(a, func=_nanmedian, keepdims=keepdims,
+/home2/andre_csillaghy/mwa/ch77/steps.py:95: RuntimeWarning: All-NaN slice encountered
+  a = cal_amp(path); put(p + tag, np.nanmedian(a, axis=(0, 2)))
+76 Cen A columns: ['UVW', 'FLAG', 'FLAG_CATEGORY', 'WEIGHT', 'SIGMA', 'ANTENNA1', 'ANTENNA2', 'ARRAY_ID', 'DATA_DESC_ID', 'EXPOSURE', 'FEED1', 'FEED2', 'FIELD_ID', 'FLAG_ROW', 'INTERVAL', 'OBSERVATION_ID', 'PROCESSOR_ID', 'SCAN_NUMBER', 'STATE_ID', 'TIME', 'TIME_CENTROID', 'DATA', 'WEIGHT_SPECTRUM', 'MODEL_DATA', 'CORRECTED_DATA']
+76 selfcal-input columns: ['UVW', 'FLAG', 'FLAG_CATEGORY', 'WEIGHT', 'SIGMA', 'ANTENNA1', 'ANTENNA2', 'ARRAY_ID', 'DATA_DESC_ID', 'EXPOSURE', 'FEED1', 'FEED2', 'FIELD_ID', 'FLAG_ROW', 'INTERVAL', 'OBSERVATION_ID', 'PROCESSOR_ID', 'SCAN_NUMBER', 'STATE_ID', 'TIME', 'TIME_CENTROID', 'DATA', 'WEIGHT_SPECTRUM', 'CORRECTED_DATA'] markers: ['.splited', '.solarcenter_move_succeed', '.att', '.applied_sol']
+76 calibrated target columns: ['UVW', 'FLAG', 'FLAG_CATEGORY', 'WEIGHT', 'SIGMA', 'ANTENNA1', 'ANTENNA2', 'ARRAY_ID', 'DATA_DESC_ID', 'EXPOSURE', 'FEED1', 'FEED2', 'FIELD_ID', 'FLAG_ROW', 'INTERVAL', 'OBSERVATION_ID', 'PROCESSOR_ID', 'SCAN_NUMBER', 'STATE_ID', 'TIME', 'TIME_CENTROID', 'DATA', 'WEIGHT_SPECTRUM', 'SIGMA_SPECTRUM', 'CORRECTED_DATA']
+77 Cen A columns: ['UVW', 'FLAG', 'FLAG_CATEGORY', 'WEIGHT', 'SIGMA', 'ANTENNA1', 'ANTENNA2', 'ARRAY_ID', 'DATA_DESC_ID', 'EXPOSURE', 'FEED1', 'FEED2', 'FIELD_ID', 'FLAG_ROW', 'INTERVAL', 'OBSERVATION_ID', 'PROCESSOR_ID', 'SCAN_NUMBER', 'STATE_ID', 'TIME', 'TIME_CENTROID', 'DATA', 'WEIGHT_SPECTRUM', 'MODEL_DATA', 'CORRECTED_DATA']
+77 selfcal-input columns: ['UVW', 'FLAG', 'FLAG_CATEGORY', 'WEIGHT', 'SIGMA', 'ANTENNA1', 'ANTENNA2', 'ARRAY_ID', 'DATA_DESC_ID', 'EXPOSURE', 'FEED1', 'FEED2', 'FIELD_ID', 'FLAG_ROW', 'INTERVAL', 'OBSERVATION_ID', 'PROCESSOR_ID', 'SCAN_NUMBER', 'STATE_ID', 'TIME', 'TIME_CENTROID', 'DATA', 'WEIGHT_SPECTRUM', 'CORRECTED_DATA'] markers: ['.splited', '.solarcenter_move_succeed', '.att', '.applied_sol']
+77 calibrated target columns: ['UVW', 'FLAG', 'FLAG_CATEGORY', 'WEIGHT', 'SIGMA', 'ANTENNA1', 'ANTENNA2', 'ARRAY_ID', 'DATA_DESC_ID', 'EXPOSURE', 'FEED1', 'FEED2', 'FIELD_ID', 'FLAG_ROW', 'INTERVAL', 'OBSERVATION_ID', 'PROCESSOR_ID', 'SCAN_NUMBER', 'STATE_ID', 'TIME', 'TIME_CENTROID', 'DATA', 'WEIGHT_SPECTRUM', 'SIGMA_SPECTRUM', 'CORRECTED_DATA']
+
+==== 98.56/97.28 ratios ====
+bp_att                 97.28: [0.157, 0.157, 0.157, 0.157, 0.158, 0.159]
+                       98.56: [0.159, 0.161, 0.161, 0.162, 0.164, 0.176]  ratio 1.027
+bp_final               97.28: [0.702, 0.702, 0.701, 0.7, 0.704, 0.71]
+                       98.56: [0.712, 0.717, 0.719, 0.722, 0.733, 0.786]  ratio 1.027
+bp_r1                  97.28: [0.7, 0.699, 0.7, 0.701, 0.703, 0.708]
+                       98.56: [nan, 0.715, 0.717, 0.72, nan, nan]  ratio 1.024
+bp_r2                  97.28: [0.7, 0.7, 0.7, 0.7, 0.703, 0.71]
+                       98.56: [nan, 0.716, 0.718, 0.721, 0.733, 1.032]  ratio 1.030
+cal_CORRECTED_DATA     97.28: [457.906, 458.118, 455.125, 455.023, 453.452, 451.22]
+                       98.56: [nan, 448.246, 446.939, 445.882, 548.899, 540.542]  ratio 0.985
+cal_DATA               97.28: [227.646, 228.215, 228.875, 230.599, 230.768, 232.531]
+                       98.56: [nan, 237.246, 237.708, 240.323, 278.382, 360.543]  ratio 1.046
+cal_MODEL_DATA         97.28: [454.16, 453.816, 453.887, 451.259, 450.697, 449.36]
+                       98.56: [nan, 445.541, 443.145, 442.256, 442.259, 280.15]  ratio 0.977
+fin_bcal               97.28: [0.997, 1.0, 1.0, 1.0, 1.0, 1.0]
+                       98.56: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]  ratio 1.000
+fin_gcal               97.28: [1.0]
+                       98.56: [1.0]  ratio 1.000
+img_flux               97.28: [26898.369]
+                       98.56: [34084.119]  ratio 1.267
+img_peak               97.28: [723.75]
+                       98.56: [887.918]  ratio 1.227
+int0_bmaj              97.28: [309.778]
+                       98.56: [305.705]  ratio 0.987
+int0_bmin              97.28: [281.744]
+                       98.56: [278.42]  ratio 0.988
+int0_flux              97.28: [25662.568]
+                       98.56: [27253.068]  ratio 1.062
+int0_g                 97.28: [1.0, 0.119]
+                       98.56: [1.0, 0.164]  ratio 1.041
+int0_peak              97.28: [581.147]
+                       98.56: [580.068]  ratio 0.998
+int0_pix               97.28: [88.3]
+                       98.56: [87.1]  ratio 0.986
+int1_bmaj              97.28: [309.778]
+                       98.56: [305.705]  ratio 0.987
+int1_bmin              97.28: [281.744]
+                       98.56: [278.42]  ratio 0.988
+int1_flux              97.28: [25684.985]
+                       98.56: [27330.341]  ratio 1.064
+int1_g                 97.28: [1.0, 0.117]
+                       98.56: [1.0, 0.156]  ratio 1.035
+int1_peak              97.28: [598.397]
+                       98.56: [598.324]  ratio 1.000
+int1_pix               97.28: [88.3]
+                       98.56: [87.1]  ratio 0.986
+int2_bmaj              97.28: [309.778]
+                       98.56: [305.705]  ratio 0.987
+int2_bmin              97.28: [281.744]
+                       98.56: [278.42]  ratio 0.988
+int2_flux              97.28: [25669.888]
+                       98.56: [27305.825]  ratio 1.064
+int2_g                 97.28: [1.0, 0.123]
+                       98.56: [1.0, 0.133]  ratio 1.008
+int2_peak              97.28: [609.354]
+                       98.56: [611.654]  ratio 1.004
+int2_pix               97.28: [88.3]
+                       98.56: [87.1]  ratio 0.986
+int3_bmaj              97.28: [309.778]
+                       98.56: [305.705]  ratio 0.987
+int3_bmin              97.28: [281.744]
+                       98.56: [278.42]  ratio 0.988
+int3_flux              97.28: [25656.901]
+                       98.56: [27328.539]  ratio 1.065
+int3_g                 97.28: [1.0, 0.12]
+                       98.56: [1.0, 0.148]  ratio 1.025
+int3_peak              97.28: [614.588]
+                       98.56: [621.103]  ratio 1.011
+int3_pix               97.28: [88.3]
+                       98.56: [87.1]  ratio 0.986
+int4_b                 97.28: [0.994, 1.001, 1.003, 1.001, 1.002, 0.998]
+                       98.56: [0.998, 1.0, 1.0, 1.004, 0.969, 1.021]  ratio 0.999
+int4_bmaj              97.28: [309.778]
+                       98.56: [305.705]  ratio 0.987
+int4_bmin              97.28: [281.744]
+                       98.56: [278.42]  ratio 0.988
+int4_flux              97.28: [25664.944]
+                       98.56: [27343.717]  ratio 1.065
+int4_g                 97.28: [1.0, 0.117]
+                       98.56: [1.0, 0.205]  ratio 1.078
+int4_peak              97.28: [616.794]
+                       98.56: [625.399]  ratio 1.014
+int4_pix               97.28: [88.3]
+                       98.56: [87.1]  ratio 0.986
+int5_b                 97.28: [0.993, 1.001, 1.002, 1.0, 1.002, 0.999]
+                       98.56: [0.998, 0.999, 1.0, 1.004, 0.968, 1.022]  ratio 0.999
+int5_bmaj              97.28: [307.837]
+                       98.56: [301.955]  ratio 0.981
+int5_bmin              97.28: [280.001]
+                       98.56: [276.232]  ratio 0.987
+int5_flux              97.28: [25555.61]
+                       98.56: [25415.703]  ratio 0.995
+int5_g                 97.28: [1.0, 0.098]
+                       98.56: [1.0, 0.198]  ratio 1.091
+int5_peak              97.28: [618.266]
+                       98.56: [588.836]  ratio 0.952
+int5_pix               97.28: [88.3]
+                       98.56: [87.1]  ratio 0.986
+int6_b                 97.28: [0.993, 1.001, 1.002, 1.001, 1.002, 0.999]
+                       98.56: [0.999, 0.999, 1.0, 1.004, 0.968, 1.022]  ratio 0.999
+int6_bmaj              97.28: [307.781]
+                       98.56: [301.881]  ratio 0.981
+int6_bmin              97.28: [280.116]
+                       98.56: [276.421]  ratio 0.987
+int6_flux              97.28: [25393.406]
+                       98.56: [25130.762]  ratio 0.990
+int6_g                 97.28: [1.0, 0.095]
+                       98.56: [1.0, 0.198]  ratio 1.094
+int6_peak              97.28: [620.761]
+                       98.56: [586.519]  ratio 0.945
+int6_pix               97.28: [88.3]
+                       98.56: [87.1]  ratio 0.986
+int7_b                 97.28: [0.993, 1.001, 1.002, 1.001, 1.003, 0.998]
+                       98.56: [0.998, 0.999, 1.0, 1.004, 0.969, 1.021]  ratio 0.999
+int7_bmaj              97.28: [307.837]
+                       98.56: [301.899]  ratio 0.981
+int7_bmin              97.28: [280.051]
+                       98.56: [276.402]  ratio 0.987
+int7_flux              97.28: [25344.675]
+                       98.56: [25131.833]  ratio 0.992
+int7_g                 97.28: [1.0, 0.108]
+                       98.56: [1.0, 0.198]  ratio 1.082
+int7_peak              97.28: [619.745]
+                       98.56: [586.59]  ratio 0.947
+int7_pix               97.28: [88.3]
+                       98.56: [87.1]  ratio 0.986
+int8_b                 97.28: [0.993, 1.001, 1.002, 1.001, 1.002, 0.998]
+                       98.56: [0.999, 0.999, 1.0, 1.004, 0.969, 1.021]  ratio 0.998
+int8_bmaj              97.28: [307.845]
+                       98.56: [301.901]  ratio 0.981
+int8_bmin              97.28: [280.051]
+                       98.56: [276.49]  ratio 0.987
+int8_flux              97.28: [25446.892]
+                       98.56: [25090.609]  ratio 0.986
+int8_g                 97.28: [1.0, 0.103]
+                       98.56: [1.0, 0.198]  ratio 1.086
+int8_peak              97.28: [621.451]
+                       98.56: [585.514]  ratio 0.942
+int8_pix               97.28: [88.3]
+                       98.56: [87.1]  ratio 0.986
+int9_b                 97.28: [0.993, 1.001, 1.002, 1.0, 1.002, 1.0]
+                       98.56: [1.0, 0.999, 1.0, 1.003, 0.968, 1.022]  ratio 0.999
+int9_bmaj              97.28: [307.835]
+                       98.56: [301.884]  ratio 0.981
+int9_bmin              97.28: [280.101]
+                       98.56: [276.469]  ratio 0.987
+int9_flux              97.28: [25399.927]
+                       98.56: [25103.151]  ratio 0.988
+int9_g                 97.28: [1.0, 0.12]
+                       98.56: [1.0, 0.205]  ratio 1.075
+int9_peak              97.28: [621.187]
+                       98.56: [585.943]  ratio 0.943
+int9_pix               97.28: [88.3]
+                       98.56: [87.1]  ratio 0.986
+int_CORRECTED_DATA     97.28: [23569.633, 23574.106, 23532.928, 23589.156, 23509.199, 23560.838]
+                       98.56: [24646.463, 24610.372, 24600.219, 24636.361, 23912.924, 16369.681]  ratio 1.044
+int_DATA               97.28: [23971.096, 24303.343, 24319.83, 24138.395, 24277.934, 24122.189]
+                       98.56: [24795.849, 24553.895, 24690.891, 24770.112, 23921.205, 16278.016]  ratio 1.017
+int_MODEL_DATA         97.28: [23650.641, 23635.318, 23637.604, 23640.53, 23650.465, 23627.967]
+                       98.56: [23314.997, 23307.169, 23302.287, 23299.384, 23302.428, 23445.342]  ratio 0.986
+pbc_flux               97.28: [28082.034]
+                       98.56: [35587.291]  ratio 1.267
+pbc_peak               97.28: [754.877]
+                       98.56: [926.687]  ratio 1.228
+pol0_flux              97.28: [25343.231]
+                       98.56: [25159.984]  ratio 0.993
+pol0_peak              97.28: [621.193]
+                       98.56: [589.476]  ratio 0.949
+pol1_flux              97.28: [27795.248]
+                       98.56: [35041.4]  ratio 1.261
+pol1_peak              97.28: [693.072]
+                       98.56: [851.781]  ratio 1.229
+pol2_flux              97.28: [28056.303]
+                       98.56: [34942.438]  ratio 1.245
+pol2_peak              97.28: [701.455]
+                       98.56: [857.871]  ratio 1.223
+pol3_flux              97.28: [28008.722]
+                       98.56: [35164.979]  ratio 1.256
+pol3_peak              97.28: [704.892]
+                       98.56: [863.826]  ratio 1.225
+pol4_flux              97.28: [27649.83]
+                       98.56: [34702.56]  ratio 1.255
+pol4_peak              97.28: [696.172]
+                       98.56: [845.655]  ratio 1.215
+pol5_flux              97.28: [27575.04]
+                       98.56: [34612.322]  ratio 1.255
+pol5_peak              97.28: [694.18]
+                       98.56: [843.299]  ratio 1.215
+pol6_flux              97.28: [27546.002]
+                       98.56: [34604.568]  ratio 1.256
+pol6_peak              97.28: [693.824]
+                       98.56: [842.984]  ratio 1.215
+pol7_flux              97.28: [27226.68]
+                       98.56: [34580.663]  ratio 1.270
+pol7_peak              97.28: [685.829]
+                       98.56: [841.34]  ratio 1.227
+sun_CORRECTED_DATA     97.28: [24030.428, 24375.742, 24380.015, 24174.459, 24319.179, 24182.353]
+                       98.56: [24853.96, 24632.693, 24741.261, 24825.191, 25161.014, 19409.062]  ratio 1.022
+sun_DATA               97.28: [514.685, 521.106, 527.348, 530.867, 532.407, 536.904]
+                       98.56: [561.428, 562.622, 566.96, 577.223, 581.85, 582.215]  ratio 1.081
+tgt_CORRECTED_DATA     97.28: [25315.795, 25034.489, 25032.69, 25108.088, 24864.547, 24979.32]
+                       98.56: [31423.801, 31535.93, 31520.883, 31719.156, 31338.786, 32063.916]  ratio 1.259
+tgt_DATA               97.28: [23895.029, 24314.917, 24421.941, 24213.051, 24250.348, 24107.255]
+                       98.56: [24740.57, 24573.373, 24766.297, 24855.275, 25163.215, 18532.354]  ratio 1.022
