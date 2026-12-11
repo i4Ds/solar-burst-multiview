@@ -1,0 +1,110 @@
+#!/bin/bash
+# P-AIRCARS image series of one coarse channel from a given MS (e.g. the 2 s
+# re-conversion), with its own workdir/outdir so calibration and self-cal are
+# redone for that data. Runs detached on the login node:
+#   setsid nohup bash ~/overnight/bin/burst_series.sh > ~/overnight/<TAG>.log 2>&1 < /dev/null &
+# Environment (defaults: the 2 s ch116 series of the 04:28 burst):
+#   SRC_MS    MS to image (copied into the P-AIRCARS data dir)
+#   METAFITS  metafits of that obs
+#   TAG       name for data/work/out dirs and outputs
+#   TRANGE    P-AIRCARS --timerange;  TRES  --image_timeres (s)
+#   SUN, CAL  solar and calibrator obsids (default 1348547272, 3C444 1348574416)
+#   CALDIR    calibrator MS directory (default /scratch/$USER/paircars/data/<CAL>_all)
+#   DATEDIR   observing date as P-AIRCARS names the output folder (default 20220930)
+#   EXTRA     further run-mwa-paircars options (e.g. --keep_calibrated_ms)
+#   MEMFRAC, WALL  P-AIRCARS --mem_frac and --walltime (0.25 s data: 0.10 and 12:00:00;
+#             flagging workers died at 0.05)
+#   LABEL     name of this image series; the image folder is renamed imagedir_..._<LABEL>
+#             (an existing unlabelled image folder is renamed ..._prev_<date> first)
+# Status: ~/overnight/<TAG>_<LABEL>.md; PNG: /scratch/$USER/overnight/analysis/<TAG>_<LABEL>.png
+set -uo pipefail
+# Full-Stokes P-AIRCARS from the upstream checkout (~/paircars/P-AIRCARS-upstream,
+# env paircars_up_env), with polarisation calibration. Copy of
+# overnight/bin/burst_series.sh; differences: PAIRCARS_ENV, POL, POLCAL, and the
+# image directory pattern (pol is part of its name).
+export PAIRCARS_ENV=${PAIRCARS_ENV:-paircars_up_env}
+POL=${POL:-IQUV}
+POLCAL=${POLCAL:-1}
+SUN=${SUN:-1348547272}; CAL=${CAL:-1348574416}
+SRC_MS=${SRC_MS:-/scratch/$USER/mwa/flare20220930_025s/1348547272_ch116.ms}
+METAFITS=${METAFITS:-/scratch/$USER/mwa/flare20220930_025s/1348547272.metafits}
+TAG=${TAG:-1348547272_2s_ch116}
+TRANGE=${TRANGE:-2022/09/30/04:28:20~2022/09/30/04:29:10}
+TRES=${TRES:-2}
+LABEL=${LABEL:-burst}
+MEMFRAC=${MEMFRAC:-0.05}; WALL=${WALL:-06:00:00}
+MAIL=andre.csillaghy@fhnw.ch
+BIN=$HOME/overnight/bin
+P=/scratch/$USER/paircars
+S=/scratch/$USER/overnight
+CALDIR=${CALDIR:-$P/data/${CAL}_all}
+ST=$HOME/overnight/${TAG}_$LABEL.md
+log() { echo "- $(date '+%Y-%m-%d %H:%M') $*" | tee -a "$ST"; }
+notify() { sbatch -M calc-cpu -p cpu-daily --time=00:01:00 -n1 -c1 --mem=50M -J "${TAG}_$LABEL: ${*:0:90}" \
+  -o /dev/null --mail-type=END --mail-user=$MAIL --wrap true >/dev/null 2>&1 || true; log "$*"; }
+waitjob() { while squeue -M calc-cpu -h -j "$1" 2>/dev/null | grep -q .; do sleep 60; done; }
+
+mkdir -p "$S/logs" "$S/analysis"
+# One run per TAG at a time (two starts of the same TAG share work/out dirs).
+exec 9>"$S/logs/$TAG.lock"; flock -n 9 || { echo "another burst_series.sh run for $TAG is active"; exit 1; }
+SUB=$S/logs/$TAG-$LABEL-$(date +%Y%m%d%H%M%S)-submit.out
+echo "# ${TAG}_$LABEL, started $(date '+%Y-%m-%d %H:%M') (src $SRC_MS, $TRANGE, ${TRES} s)" > "$ST"
+D=$P/data/$TAG
+if [[ ! -d $D/$(basename "$SRC_MS") ]]; then
+  j=$(sbatch -M calc-cpu -p cpu-daily --time=00:30:00 -n1 -c1 --mem=2G -J copy-$TAG -o "$S/logs/%x_%j.log" \
+      --wrap "mkdir -p $D && cp -a $SRC_MS $METAFITS $D/ && echo COPY_OK" | awk '{print $4}')
+  waitjob "$j"
+fi
+[[ -d $D/$(basename "$SRC_MS") ]] || { notify "copy failed"; exit 1; }
+log "data ready in $D"
+
+T=$P/out/$TAG/${DATEDIR:-20220930}/${SUN}_target
+for d in "$T"/imagedir_*_pol_${POL}_w_briggs_0.0; do
+  [[ -d $d ]] && mv "$d" "${d}_prev_$(date +%Y%m%d%H%M)" && log "moved existing $d aside"
+done
+source ~/paircars/env.sh >/dev/null 2>&1
+# Watchdog (24 Oct): a Dask worker sometimes segfaults (signal 11) in "Spliting target" and P-AIRCARS
+# then hangs until the wall time (1449551392 ch 146/167/173, all on calc-c-005). When the main log
+# is silent for SILENT_MIN minutes the jobs are cancelled and P-AIRCARS is started once more.
+SILENT_MIN=${SILENT_MIN:-120}
+for try in 1 2; do
+  run-mwa-paircars $D --target_metafits $D/$(basename "$METAFITS") \
+    --cal_datadir $CALDIR --cal_metafits $CALDIR/${CAL}.metafits \
+    --workdir $P/work/$TAG --outdir $P/out/$TAG \
+    $([[ ${RESETFLAG:-1} == 1 ]] && echo --do_forcereset_weightflag) --timerange "$TRANGE" --image_timeres "$TRES" --pol "$POL" $([[ $POLCAL == 1 ]] || echo --no_polcal) \
+    --cpu_frac 0.05 --mem_frac $MEMFRAC --cluster --partition cpu-daily --max_worker 1 --walltime $WALL ${EXTRA:-} \
+    > "$SUB" 2>&1
+  pid=$(grep -oE "Job ID: [0-9]+" "$SUB" | head -1 | awk '{print $3}')
+  [[ -n $pid ]] || { notify "P-AIRCARS submission failed"; exit 1; }
+  log "P-AIRCARS job $pid submitted (try $try)"
+  mlog=$P/work/$TAG/main_paircars_$pid.log
+  hung=
+  until grep -q "P-AIRCARS execution is finished" "$mlog" 2>/dev/null; do
+    squeue -M calc-cpu -h -n "paircars_$pid" | grep -q . || { sleep 120; grep -q "execution is finished" "$mlog" 2>/dev/null || break; }
+    if [[ -f $mlog && -n $(find "$mlog" -mmin +"$SILENT_MIN") ]]; then
+      hung=1; log "P-AIRCARS log silent for $SILENT_MIN min (hung worker?): cancelling job $pid"
+      scancel -M calc-cpu -n "paircars_$pid"; sleep 60; break
+    fi
+    sleep 120
+  done
+  [[ -z $hung ]] && break
+done
+res=$(grep -oE "execution is finished: [A-Za-z]+" "$mlog" | tail -1)
+log "P-AIRCARS: ${res:-ended without a result line}"
+img=$(ls -d "$T"/imagedir_*_pol_${POL}_w_briggs_0.0 2>/dev/null | head -1)
+# an earlier ${img}_$LABEL (e.g. an empty failed attempt) goes aside first: mv would put the new
+# image dir inside it (23 Oct, 1449551392 ch 132)
+[[ -n $img && -d ${img}_$LABEL ]] && mv "${img}_$LABEL" "${img}_${LABEL}_prev_$(date +%Y%m%d%H%M)"
+[[ -n $img ]] && mv "$img" "${img}_$LABEL" && img="${img}_$LABEL"
+hpc=$img/final_hpcs; [[ -d $hpc ]] || hpc=$img/pbcor_hpcs   # upstream: final_hpcs; older fork: pbcor_hpcs
+n=$(ls "$hpc"/*.fits 2>/dev/null | wc -l)
+log "$n images in $hpc"
+if [[ $n -gt 0 && $POL == I ]]; then   # IQUV: upstream already writes final_gifs/final_pngs
+  j=$(sbatch -M calc-cpu -p cpu-daily --time=00:30:00 -n1 -c2 --mem=8G -J plot-${TAG}_$LABEL -o "$S/logs/%x_%j.log" \
+      --wrap "source \$HOME/mwa/mwa-env.sh; R(){ singularity exec --bind /scratch \$MWA_DEMO_SIF \"\$@\"; }; \
+      R python3 $BIN/make_cube.py $hpc $S/analysis/${TAG}_$LABEL.npz && \
+      R python3 $BIN/montage.py $S/analysis/${TAG}_$LABEL.npz $S/analysis/${TAG}_$LABEL.png" | awk '{print $4}')
+  waitjob "$j"
+fi
+if [[ -f $S/analysis/${TAG}_$LABEL.png ]]; then notify "done: $n images, PNG in $S/analysis/${TAG}_$LABEL.png"
+else notify "finished with problems (${res:-no result}); see ~/overnight/${TAG}_$LABEL.md"; fi

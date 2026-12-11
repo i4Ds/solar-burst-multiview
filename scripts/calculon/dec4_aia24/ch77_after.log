@@ -1,0 +1,7 @@
+CenA bandpass     ch76: per-chan median [0.7020000219345093, 0.7020000219345093, 0.7009999752044678, 0.699999988079071, 0.7039999961853027, 0.7099999785423279]  flagged 0%
+CenA bandpass     ch77: per-chan median [0.7120000123977661, 0.7170000076293945, 0.718999981880188, 0.722000002861023, 0.7329999804496765, 0.7860000133514404]  flagged 0%
+selfcal bandpass  ch76: per-chan median [0.996999979019165, 1.0, 1.0, 1.0, 1.0, 1.0]  flagged 0%
+selfcal bandpass  ch77: per-chan median [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]  flagged 0%
+CenA MS flags per channel %: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 100.0, 100.0, 0.0, 0.0, 0.0, 100.0, 100.0, 0.0]
+    self.fp = io.open(file, filemode)
+FileNotFoundError: [Errno 2] No such file or directory: '/scratch/andre_csillaghy/paircars/iquv_npz/rfiflag/dec4_97.28.npz'

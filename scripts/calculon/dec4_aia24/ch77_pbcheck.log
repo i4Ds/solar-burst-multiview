@@ -1,0 +1,13 @@
+Primary beam file: /scratch/andre_csillaghy/paircars/meta/paircarspipe_data/mwa_full_embedded_element_pattern.h5
+Undo the correction image : time_20151204035226.5_freq_97.28_pol_IQUV_pbcor.fits for MWA primary beam response.
+
+Output image written to : /scratch/andre_csillaghy/paircars/ch77_pbcheck/app_97.28
+
+97.28 pbcor peak 754.9  apparent peak 724.0  beam gain at peak 0.9591 /scratch/andre_csillaghy/paircars/ch77_pbcheck/app_97.28
+Primary beam file: /scratch/andre_csillaghy/paircars/meta/paircarspipe_data/mwa_full_embedded_element_pattern.h5
+Undo the correction image : time_20151204035226.5_freq_98.56_pol_IQUV_pbcor.fits for MWA primary beam response.
+
+Output image written to : /scratch/andre_csillaghy/paircars/ch77_pbcheck/app_98.56
+
+98.56 pbcor peak 926.7  apparent peak 888.0  beam gain at peak 0.9583 /scratch/andre_csillaghy/paircars/ch77_pbcheck/app_98.56
+ratio 98.56/97.28: pbcor 1.228  apparent 1.227  beam 0.999
