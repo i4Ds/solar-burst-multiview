@@ -84,6 +84,13 @@ unless `--cpu_frac` and `--mem_frac` are set lower.
   have different sizes, even though the corrected FITS files were written.
   No patch.
 * Calculon's `sinfo` wrapper is a site script, not P-AIRCARS.
+* `get_timeranges` (`utils/ms_metadata.py`, fd52fd4) builds the snapshot list
+  once per time step: the loop over snapshots sits inside
+  `for j in range(len(all_times))`, and `j` is never used. For the 4 Dec 2015
+  Sun MS (580 steps, 5 snapshots) it returns 2900 ranges instead of 5. The
+  selection is the same, so results do not change, but it costs about 6000
+  time conversions: seconds on calculon, about 40 minutes in the Mac container
+  (x86 emulation). Fix: drop the outer loop. Backlog, no patch yet (12 Dec 2026).
 
 With these patches, a 4 s image of the type III burst at 143.4 MHz
 (2022-09-30 04:28:44) had peak/rms 312, against 70 with the calibrator
