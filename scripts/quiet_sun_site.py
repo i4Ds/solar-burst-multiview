@@ -430,6 +430,8 @@ MEDIA_FILES = {
     "dec4_aia24_U.png": "quiet2015/dec4_aia24/dec4_aia24_U.png",
     "dec4_aia24_V.png": "quiet2015/dec4_aia24/dec4_aia24_V.png",
     "dec4_aia24_spectrum.png": "quiet2015/dec4_aia24/dec4_aia24_spectrum.png",
+    "dec4_aia24_nopol_I.png": "quiet2015/dec4_aia24/dec4_aia24_nopol_I.png",
+    "dec4_aia24_nopol_spectrum.png": "quiet2015/dec4_aia24/dec4_aia24_nopol_spectrum.png",
     "dec1_casa_vs_paircars.png": "quiet2015/dec1_casa_vs_paircars.png",
     "dec1_cena_selfcheck.png": "quiet2015/dec1_cena_selfcheck.png",
     "dec1_paircars_aia.png": "quiet2015/dec1_paircars_aia.png",
@@ -809,9 +811,31 @@ def day_body(d: dict, media: dict[str, str]) -> str:
         # Result sections newest first; Calibrator and P-AIRCARS steps stay at the end as reference.
         return (
             head_block
-            + dated_section("P-AIRCARS Stokes I movies, 10 s", "2026-12-04 22:02", "2026-12-05 09:26")
+            + dated_section("P-AIRCARS without polarisation self-calibration, 24 coarse channels", "2026-12-12 08:15")
             + (
-                '<p class="note">All 24 coarse channels, Stokes I, 28 frames of 10 s from 03:50:06.5 to 03:54:46.5 UT, Briggs 0, primary-beam corrected, calibration as in the sections below (Cen A with polarisation calibration, then self-calibration on the Sun). Eight channels (107.52, 108.80, 160.00, 161.28, 216.31, 217.59, 239.35, 240.63 MHz) are Stokes I from the full-Stokes run below; the other 16 come from a Stokes I run finished on 5 December 2026, 01:57 (UTC+5:30). Rayleigh–Jeans brightness temperature with each frame\'s beam, 0–1.4 MK, contours at 50 % and 80 % of each frame\'s peak, circles at 1 and 2 solar radii. 131.84 MHz: the first two frames (03:50:06.5 and 03:50:16.5 UT) are much noisier, about one sixth of that channel\'s usual peak over off-disk noise; every other frame in all 24 channels is within the normal scatter.</p>\n'
+                '<p class="note">The same 10 s at the AIA time (03:52:26.5–03:52:36.5 UT) for all 24 coarse channels, rerun on 11–12 December 2026 with the Cen A calibration and the intensity self-calibration only, without the polarisation self-calibration. Stokes I, Briggs 0, primary-beam corrected. Pair 76-77 (97.28 / 98.56 MHz) uses the Cen A scan with its four FM-interference channels flagged. These are the values to use for this morning; the movies and the full-Stokes sections below still include the polarisation self-calibration.</p>\n'
+                '<ul class="note">'
+                '<li>Stokes I peak brightness temperature is 0.86–1.01 MK from 79 to 180 MHz and 0.98–1.04 MK at 239–241 MHz. 195.84–217.59 MHz stays bright, 1.34–1.39 MK, as with the polarisation self-calibration: the bright regions in the south-west and east are real at these frequencies.</li>'
+                '<li>98.56 MHz is no longer an outlier: 0.93 MK and 26.6 kJy within 2 R☉, against 0.98 MK and 26.4 kJy at 97.28 MHz.</li>'
+                '<li>The polarisation self-calibration had raised the flux within 2 R☉ by ×1.56 at 98.56 MHz, ×1.12 and ×1.07 at 160.00 and 161.28 MHz, ×1.02–1.10 at the other channels below 125 MHz, and changed it by less than 7 % (either way) at the other channels from 131 to 241 MHz.</li>'
+                '<li>Cause, found on 11 December 2026 on pair 76-77 with all intermediate steps kept: the polarisation self-calibration solves a full 2×2 complex Jones matrix per tile with QuartiCal, then normalises the solutions so that their least-squares average is the identity (P-AIRCARS calibration.py, quartical_matrix_normalize; Kansabanik et al. 2022 eq. 21). That does not keep the median gain at 1: after normalisation the median |g| was 0.955 at 97.28 MHz and 0.885 (XX) at 98.56 MHz, so applying the gains raised the visibilities by ×1.09 and ×1.22 (XX). The later rounds keep that level because each round predicts its model from the brightened image. Why the 98.56 MHz gains scatter more is not confirmed.</li>'
+                '</ul>\n'
+            )
+            + figure(
+                media, "dec4_aia24_nopol_I.png",
+                f"{d['heading']}, 24 coarse channels, P-AIRCARS Stokes I without polarisation self-calibration, 10 s at 03:52:26.5 UT, with AIA 193 Å",
+                "Stokes I without the polarisation self-calibration, one 10 s image per coarse channel. Rayleigh–Jeans brightness temperature with each channel's beam, 0–1.4 MK; contours at 50 % and 80 % of each channel's peak; circles at 1 and 2 solar radii. First panel: AIA 193 Å at 03:52:30 UT with every channel's 50 % contour, coloured by frequency.",
+                prefix=pfx,
+            )
+            + figure(
+                media, "dec4_aia24_nopol_spectrum.png",
+                f"{d['heading']}, 24 coarse channels, peak brightness temperature and flux with and without polarisation self-calibration",
+                "Left: Stokes I peak brightness temperature with (grey) and without (orange) the polarisation self-calibration. Right: flux within 2 R☉, with over without.",
+                prefix=pfx,
+            )
+            + dated_section("P-AIRCARS Stokes I movies, 10 s", "2026-12-04 22:02", "2026-12-12 08:15")
+            + (
+                '<p class="note">All 24 coarse channels, Stokes I, 28 frames of 10 s from 03:50:06.5 to 03:54:46.5 UT, Briggs 0, primary-beam corrected, calibration as in the sections below (Cen A with polarisation calibration, then self-calibration on the Sun, including the polarisation self-calibration; see the section above: these movies are 2–10 % too bright below 125 MHz, 7–12 % at 160–161 MHz, and ×1.56 at 98.56 MHz). Eight channels (107.52, 108.80, 160.00, 161.28, 216.31, 217.59, 239.35, 240.63 MHz) are Stokes I from the full-Stokes run below; the other 16 come from a Stokes I run finished on 5 December 2026, 01:57 (UTC+5:30). Rayleigh–Jeans brightness temperature with each frame\'s beam, 0–1.4 MK, contours at 50 % and 80 % of each frame\'s peak, circles at 1 and 2 solar radii. 131.84 MHz: the first two frames (03:50:06.5 and 03:50:16.5 UT) are much noisier, about one sixth of that channel\'s usual peak over off-disk noise; every other frame in all 24 channels is within the normal scatter.</p>\n'
             )
             + figure(
                 media, "dec4_I24.gif",
@@ -963,12 +987,12 @@ def day_body(d: dict, media: dict[str, str]) -> str:
                 "240.63 MHz.",
                 prefix=pfx,
             )
-            + dated_section("P-AIRCARS, 24 coarse channels at the AIA time", "2026-12-04 07:43", "2026-12-04 08:38")
+            + dated_section("P-AIRCARS, 24 coarse channels at the AIA time, with polarisation self-calibration", "2026-12-04 07:43", "2026-12-12 08:15")
             + (
                 '<p class="note">Upstream P-AIRCARS with polarisation calibration, as in the 10 s full-Stokes section below, for all 24 coarse channels (12 pairs, 79–241 MHz). One 10 s full-Stokes image per 1.28 MHz channel, 03:52:26.5–03:52:36.5 UT, around AIA 193 Å at 03:52:30. Calibration and self-calibration on the full 280 s scan; Briggs 0, primary-beam corrected. Dynamic range: P-AIRCARS calc_solar_image_stat on Stokes I. Leakage: brightest |Q|, |U|, |V| pixel over the Stokes I peak. Computed 4 December 2026.</p>\n'
                 '<ul class="note">'
                 '<li>Stokes I peak brightness temperature is 0.9–1.1 MK in most channels. Exceptions: 98.56 MHz (1.54 MK) and 195.84–217.59 MHz (1.31–1.41 MK).</li>'
-                '<li>98.56 MHz also has the lowest dynamic range (175) and the largest Q leakage (4.5 %), so that channel looks badly calibrated. The cause is not confirmed.</li>'
+                '<li>98.56 MHz also has the lowest dynamic range (175) and the largest Q leakage (4.5 %). Its brightness comes from the polarisation self-calibration (section above); without it 98.56 MHz is 0.93 MK.</li>'
                 '<li>Dynamic range is 475–739 from 107 to 197 MHz, 175–286 below 100 MHz and 291–461 from 216 to 241 MHz.</li>'
                 '<li>|U| / I rises from about 0.5 % below 180 MHz to 2.2–2.8 % from 196 MHz up. |Q| / I and |V| / I stay at 0.4–2 % except at 79 and 98 MHz.</li>'
                 '<li>Stokes V shows a small positive patch (about +1 to +2 % of the I peak) near (+300″, +400″) in most channels from 120 to 240 MHz. That is at the leakage level, so whether it is real circular polarisation is not confirmed.</li>'

@@ -12,7 +12,11 @@ Figures (figures/quiet2015/dec4_aia24/):
                         spectrum.
   dec4_aia24_spectrum.png  peak T_B, DR and peak |Q|,|U|,|V| / I against frequency.
 
-    python scripts/dec4_aia24.py
+    python scripts/dec4_aia24.py           # with polarisation self-cal (gallery until 12 Dec 2026)
+    python scripts/dec4_aia24.py --nopol   # Stokes I without polarisation self-cal (run of 11-12 Dec 2026):
+        dec4_aia24_nopol_I.png (same layout as dec4_aia24_I.png) and dec4_aia24_nopol_spectrum.png
+        (peak T_B and flux within 2 R☉, with and without polarisation self-cal). Input
+        data/quiet2015/dec4_aia24_nopol/dec4_<freq>.npz (scripts/calculon/dec4_aia24/nopol_post.sh).
 Input: data/quiet2015/dec4_aia24/dec4_<freq>.npz (scripts/calculon/paircars_iquv/iquv_crop.py),
        scripts/calculon/dec4_aia24/dr_aia24.tsv (dr_iquv.py).
 """
@@ -34,7 +38,10 @@ from quiet_paircars_aia import AIA_FOV, CUT_FRAC, FOV, RSUN, ensure_aia193  # no
 from solarburst.config import REPO_ROOT  # noqa: E402
 from solarburst.maps import aia_hpc_cutout, beam_solid_angle_sr  # noqa: E402
 
-SRC = REPO_ROOT / "data" / "quiet2015" / "dec4_aia24"
+NOPOL = "--nopol" in sys.argv
+SRC_POL = REPO_ROOT / "data" / "quiet2015" / "dec4_aia24"
+SRC = REPO_ROOT / "data" / "quiet2015" / ("dec4_aia24_nopol" if NOPOL else "dec4_aia24")
+STEM = "dec4_aia24_nopol" if NOPOL else "dec4_aia24"
 OUT = REPO_ROOT / "figures" / "quiet2015" / "dec4_aia24"
 DR_TSV = REPO_ROOT / "scripts" / "calculon" / "dec4_aia24" / "dr_aia24.tsv"
 AIA_TIME = "2015-12-04T03:52:27"
@@ -43,11 +50,14 @@ PCT = 3.0
 K_B, C = 1.380649e-23, 299792458.0
 TITLE = ("4 December 2015, 03:52:26.5–03:52:36.5 UT (10 s). P-AIRCARS full Stokes with polcal, "
          "one image per 1.28 MHz coarse channel, Briggs 0")
+if NOPOL:
+    TITLE = ("4 December 2015, 03:52:26.5–03:52:36.5 UT (10 s). P-AIRCARS Stokes I, Cen A + intensity "
+             "self-cal, no polarisation self-cal, one image per 1.28 MHz coarse channel, Briggs 0")
 
 
-def load() -> list[dict]:
+def load(src=None) -> list[dict]:
     recs = []
-    for f in sorted(SRC.glob("dec4_*.npz"), key=lambda p: float(p.stem.split("_")[1])):
+    for f in sorted((src or SRC).glob("dec4_*.npz"), key=lambda p: float(p.stem.split("_")[1])):
         z = np.load(f)
         d = z["data"][0].astype(np.float64)  # (4, y, x) Jy/beam
         bmaj, bmin, bpa = (float(x) for x in z["beams"][0])
@@ -114,7 +124,7 @@ def mosaic_I(recs) -> Path:
     fig.suptitle(TITLE + ".\nStokes I, Rayleigh–Jeans T_B with each band's beam, 0–1.4 MK; "
                  "contours at 50 % and 80 % of each band's peak; circles at 1 and 2 R☉. Axes in arcsec.",
                  fontsize=12)
-    out = OUT / "dec4_aia24_I.png"
+    out = OUT / f"{STEM}_I.png"
     fig.savefig(out, dpi=90)
     plt.close(fig)
     return out
@@ -181,9 +191,48 @@ def spectrum_fig(recs, dr) -> Path:
     return out
 
 
+def flux_kjy(r) -> float:
+    """Stokes I within 2 R☉ in kJy (Jy/beam summed over pixels / pixels per beam)."""
+    ny, nx = r["d"][0].shape
+    x0, x1, y0, y1 = r["ext"]
+    px = (x1 - x0) / nx
+    x = x0 + (np.arange(nx) + 0.5) * px
+    y = y0 + (np.arange(ny) + 0.5) * (y1 - y0) / ny
+    rr = np.hypot(*np.meshgrid(x, y))
+    bmaj, bmin, _ = r["beam"]
+    bpix = np.pi * bmaj * bmin / (4 * np.log(2)) / px**2
+    return float(np.nansum(r["d"][0][rr < 2 * RSUN]) / bpix / 1e3)
+
+
+def nopol_spectrum_fig(recs, pol) -> Path:
+    f = [r["f"] for r in recs]
+    fig, (a, b) = plt.subplots(1, 2, figsize=(13, 4.6), constrained_layout=True)
+    a.plot(f, [np.nanmax(r["tb"]) for r in pol], "s--", color="0.55", label="with polarisation self-cal")
+    a.plot(f, [np.nanmax(r["tb"]) for r in recs], "o-", color="tab:orange", label="without (Cen A + intensity self-cal)")
+    a.set_xlabel("frequency (MHz)"); a.set_ylabel("Stokes I peak T_B (MK)"); a.set_title("Peak brightness temperature")
+    a.grid(alpha=0.3); a.legend(fontsize=8)
+    b.plot(f, [flux_kjy(p) / flux_kjy(r) for p, r in zip(pol, recs)], "o-", color="black")
+    b.axhline(1, color="0.5", lw=0.7)
+    b.set_xlabel("frequency (MHz)"); b.set_ylabel("with / without"); b.set_title("Flux within 2 R☉: with / without polarisation self-cal")
+    b.grid(alpha=0.3)
+    fig.suptitle("4 December 2015, 03:52:26.5 UT, 10 s, 24 coarse channels (P-AIRCARS Stokes I)")
+    out = OUT / f"{STEM}_spectrum.png"
+    fig.savefig(out, dpi=110)
+    plt.close(fig)
+    return out
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     recs = load()
+    if NOPOL:
+        pol = load(SRC_POL)
+        assert len(recs) == 24 == len(pol) and all(abs(a["f"] - b["f"]) < 0.01 for a, b in zip(recs, pol))
+        for p in (mosaic_I(recs), nopol_spectrum_fig(recs, pol)):
+            print(f"wrote {p} ({p.stat().st_size / 1e6:.1f} MB)")
+        for r in recs:
+            print(f"{r['f']:7.2f} MHz  peak {np.nanmax(r['tb']):.3f} MK  flux {flux_kjy(r):6.2f} kJy  beam {r['beam'][0]:.0f}x{r['beam'][1]:.0f}")
+        return 0
     dr = np.genfromtxt(DR_TSV, names=True, delimiter="\t", skip_header=1)
     assert len(recs) == 24 == len(dr), (len(recs), len(dr))
     for p in (mosaic_I(recs), *(mosaic_pol(recs, dr, s, n) for s, n in ((1, "Q"), (2, "U"), (3, "V"))),
