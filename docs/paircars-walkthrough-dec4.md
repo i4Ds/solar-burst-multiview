@@ -620,6 +620,8 @@ Then the **cross-hand phase** Kcross (B1) is measured.
 If X and Y had the same signal path, an unpolarised source would give XY and YX equal to the model.
 A delay between the X and Y paths rotates their phase.
 Kcross is that phase, one value per fine channel, the same for all tiles.
+It is measured from the XY and YX correlations against the model, which assumes Cen A is unpolarised.
+No leakage is solved on Cen A.
 
 **What it is good for.**
 U and V both come from XY and YX (A5): U from their real part, V from their imaginary part.
@@ -628,8 +630,6 @@ Circular polarisation (V) is what carries the information on the coronal magneti
 Without this correction, linear polarisation would show up as false circular polarisation, and the other way round.
 Kcross does not touch XX and YY, so it does not change Stokes I.
 For the flux ratio of the two frequencies (A9) it plays no role.
-It is measured from the XY and YX correlations against the model, which assumes Cen A is unpolarised.
-No leakage is solved on Cen A.
 
 Code: `basic_cal.py`, `crossphasecal.py:168`.
 
