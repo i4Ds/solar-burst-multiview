@@ -23,7 +23,8 @@ import os
 import sys
 from pathlib import Path
 
-SITE = Path("/opt/miniforge3/envs/paircars/lib/python3.10/site-packages")
+# PAIRCARS_SITE: patch another env instead (the walkthrough notebook env paircars_nb).
+SITE = Path(os.environ.get("PAIRCARS_SITE", "/opt/miniforge3/envs/paircars/lib/python3.10/site-packages"))
 UDOCKER_UTILS = SITE / "paircars/utils/udocker_utils.py"
 PROC_UTILS = SITE / "paircars/utils/proc_manage_utils.py"
 MAC_RESOURCES_DEST = SITE / "paircars_mac_resources.py"
