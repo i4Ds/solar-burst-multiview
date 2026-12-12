@@ -251,37 +251,66 @@ def latest(pattern):
     return fs[-1] if fs else None
 
 
-def mac_direct_hyperdrive():
-    """Mac (Colima container) only: run hyperdrive straight from the binary in P-AIRCARS's udocker image,
-    with that image's own loader and libraries, instead of through udocker.
-    Through udocker on the Mac, hyperdrive cannot open the beam file ("HDF5 error: can't retrieve stat
-    info"), so the Cen A model import fails (docs/paircars-mac.md). P-AIRCARS itself is not changed:
-    only the function the notebook session calls is replaced. Does nothing outside the container."""
+
+def mac_direct_tools():
+    """Mac (Colima container) only. P-AIRCARS starts hyperdrive and QuartiCal through udocker, and on the
+    Mac neither works: hyperdrive cannot open the beam file ("HDF5 error: can't retrieve stat info"), and
+    Python in the QuartiCal image crashes at start (core dump), so the Cen A model and the polarisation
+    self-calibration fail (docs/paircars-mac.md). Here:
+    - hyperdrive runs straight from the binary in P-AIRCARS's udocker image, with that image's own loader
+      and libraries;
+    - QuartiCal runs from a conda env `quartical` in the container, same version (0.2.6) as the image
+      (walkthrough/mac/install_quartical.sh).
+    P-AIRCARS is not changed: only the run_hyperdrive / run_quartical functions this Python session calls
+    are replaced, in every loaded paircars module that holds them. Does nothing outside the container."""
     import subprocess
-    from paircars.utils import basic_utils, udocker_utils
-    from paircars.pipeline import import_model
+    import sys
     if not os.path.exists("/etc/paircars-mac-cap"):
         return False
+    from paircars.utils import basic_utils
+    import paircars.pipeline.import_model  # noqa: F401  (load the modules that bind the names)
+    import paircars.utils.selfcal_utils  # noqa: F401
+    env0 = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")}
+    repl = {}
+
     hits = glob.glob(f"{basic_utils.get_datadir()}/udocker/containers/*/ROOT/root/.cargo/bin/hyperdrive")
-    if not hits:
-        print("mac_direct_hyperdrive: no hyperdrive binary in the udocker images")
-        return False
-    root = hits[0].split("/root/.cargo/bin/")[0]
-    libs = ":".join(f"{root}{d}" for d in ("/lib/x86_64-linux-gnu", "/usr/lib/x86_64-linux-gnu",
-                                             "/usr/lib/x86_64-linux-gnu/hdf5/serial"))
+    if hits:
+        root = hits[0].split("/root/.cargo/bin/")[0]
+        libs = ":".join(f"{root}{d}" for d in ("/lib/x86_64-linux-gnu", "/usr/lib/x86_64-linux-gnu",
+                                                 "/usr/lib/x86_64-linux-gnu/hdf5/serial"))
 
-    def run_hyperdrive(hyperdrive_cmd, ncpu=1, verbose=False, **kw):
-        args = hyperdrive_cmd.split()
-        if args and args[0] == "hyperdrive":
-            args = args[1:]
-        env = dict(os.environ, RAYON_NUM_THREADS=str(ncpu))
-        r = subprocess.run([f"{root}/lib64/ld-linux-x86-64.so.2", "--library-path", libs, hits[0]] + args,
-                           env=env, capture_output=not verbose, text=True)
-        if r.returncode != 0 and not verbose:
-            print((r.stderr or r.stdout)[-2000:])
-        return r.returncode
+        def run_hyperdrive(hyperdrive_cmd, ncpu=1, verbose=False, **kw):
+            args = hyperdrive_cmd.split()
+            args = args[1:] if args and args[0] == "hyperdrive" else args
+            r = subprocess.run([f"{root}/lib64/ld-linux-x86-64.so.2", "--library-path", libs, hits[0]] + args,
+                               env=dict(env0, RAYON_NUM_THREADS=str(ncpu)), capture_output=not verbose, text=True)
+            if r.returncode != 0 and not verbose:
+                print((r.stderr or r.stdout)[-2000:])
+            return r.returncode
+        repl["run_hyperdrive"] = run_hyperdrive
+        print("Mac: hyperdrive runs directly from", hits[0])
+    else:
+        print("Mac: no hyperdrive binary found in the udocker images")
 
-    udocker_utils.run_hyperdrive = run_hyperdrive
-    import_model.run_hyperdrive = run_hyperdrive
-    print("Mac: hyperdrive runs directly from", hits[0])
-    return True
+    gq = os.path.expanduser("~/.conda/envs/quartical/bin/goquartical")
+    if not os.path.exists(gq):
+        gq = "/opt/miniforge3/envs/quartical/bin/goquartical"
+    if os.path.exists(gq):
+        def run_quartical(cmd, container_name="paircarsquartical", check_container=False, verbose=False, **kw):
+            args = cmd.split()
+            args = args[1:] if args and args[0] == "goquartical" else args
+            r = subprocess.run([gq] + args, env=env0, capture_output=not verbose, text=True)
+            if r.returncode != 0 and not verbose:
+                print((r.stderr or r.stdout)[-2000:])
+            return r.returncode
+        repl["run_quartical"] = run_quartical
+        print("Mac: QuartiCal runs from", gq)
+    else:
+        print("Mac: no quartical env; run walkthrough/mac/install_quartical.sh")
+
+    for name, mod in list(sys.modules.items()):
+        if name.startswith("paircars") and mod is not None:
+            for k, f in repl.items():
+                if hasattr(mod, k):
+                    setattr(mod, k, f)
+    return repl
