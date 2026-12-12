@@ -4,7 +4,10 @@ Goal: apply the weak-burst method of Sharma et al. 2022 (ApJ 937, 99, §4) to
 visibilities calibrated by P-AIRCARS, and compare the result with the paper's
 CASA route on the same scan, band and frames.
 
-Status: plan only. Nothing has run.
+Status (12 December 2026, from `sacct`): route B ran on 11 December, prep
+395643 and imaging array 395644 (4 tasks) COMPLETED; route C 395664 FAILED
+after 2 h 00 min (07:27–09:28 UTC), cause not checked. No output examined
+or committed yet.
 
 **Decision (André, 11 December 2026):** option b, comparing route B against
 route C. Both start from Rohit's calibrated measurement set
