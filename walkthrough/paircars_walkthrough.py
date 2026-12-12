@@ -62,6 +62,7 @@ from paircars.utils.selfcal_utils import make_qs_model, do_uvsub_flag, calc_leak
 from paircars.utils.imaging import calc_psf, calc_cellsize, calc_field_of_view, calc_maxuv
 from paircars.pipeline.import_model import import_hyperdrive_model
 from paircars.pipeline.flagging import single_ms_flag
+wt.mac_direct_hyperdrive()   # Mac container only; see wt.py. No effect on calculon.
 
 plt.rcParams.update({"figure.dpi": 90, "font.size": 9})
 

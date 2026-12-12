@@ -228,6 +228,13 @@ Each visibility also has a **flag**: true means "bad, do not use".
 **CASA** is a widely used radio-astronomy software package.
 P-AIRCARS calls many of its tasks: `split` copies part of an MS into a new one, `gaincal` and `bandpass` solve for calibration, `applycal` applies it, and `flagdata` flags.
 
+![A6](../figures/quiet2015/dec4_walkthrough/A6_timeline.png)
+
+*Figure A6. The two observations of 4 December 2015 on one time axis.
+Top: what P-AIRCARS uses: five snapshots of the Sun for self-calibration (B4.1), 32 s of Cen A for the flux scale (B3.1), and the 10 s of the final image (B8).
+Bottom: the raw signal through both observations, one point per time step (each 0.5 s for the Sun, about 4 s here for Cen A after averaging).
+The two levels cannot be compared directly: the Sun was recorded with 13 dB, a factor 20, more receiver attenuation than Cen A (A8).*
+
 ## A7. Calibration
 
 The signal of each tile passes through amplifiers, cables and filters, and through the ionosphere.
@@ -249,7 +256,8 @@ The overall scale of the gains decides the **flux scale**: whether 1 unit in the
 To set it, one observes a **calibrator**.
 A calibrator is a bright radio source whose brightness is known from catalogues.
 Here the calibrator is **Centaurus A (Cen A)**, a bright radio galaxy.
-It was observed for 2 minutes right after the Sun.
+The Sun was observed from 03:49:59 to 03:54:55 UT (296 s).
+Cen A was observed one minute later, from 03:55:59 to 03:57:51 UT (112 s); Figure A6 shows the two.
 Its gains carry the absolute flux scale over to the Sun.
 
 To predict what the calibrator should look like, a **sky model** is needed.
@@ -262,7 +270,21 @@ It runs in rounds:
 3. solve the gains against that model;
 4. apply them, and image again.
 
-Each round makes the image a little better, which makes the next model better.
+**Where the model comes from, when all we have is the observation.**
+The clean model is not an outside piece of information.
+It is what cleaning (A2) finds in our own image: the list of point-like components whose sum, blurred by the PSF, reproduces the image (Figure A2b, middle).
+So the first model comes from a first image, and that first image needs some calibration already.
+Here it is the Cen A calibration (B3, B4.2): good enough to show the Sun, not good enough for a clean image.
+Without any calibration one starts from a simple guess instead; P-AIRCARS uses a round Gaussian blob the size of the radio Sun to place the first image (B5.2).
+
+**Why this works at all, when the model was made from the same imperfect data.**
+There are 8128 baselines but only 128 tiles.
+A gain belongs to a tile, so one gain error spoils all 127 baselines of that tile in the same way.
+A sky that is the same for every baseline cannot reproduce such a pattern.
+When the gains are solved against the model, the part of the data that fits "one sky, 128 tile gains" is kept, and the part that only a tile error can explain goes into the gains.
+The image made with the new gains is cleaner, so its clean model is better, and the next solve is better again.
+Figure A7b shows this on our data: the residual loses its structure, and the dynamic range rises from 155 in round 0 to about 230 by round 6, then stays there.
+
 **Phase-only** self-calibration solves only the phases of the gains.
 **Amplitude-and-phase** self-calibration solves both.
 Self-calibration loses two things a calibrator provides: the absolute position of the source and its absolute flux scale.
@@ -274,11 +296,44 @@ It mixes X and Y, and so describes leakage as well as gains.
 **Polarisation self-calibration** solves these Jones matrices on the Sun.
 P-AIRCARS uses the program **QuartiCal** for it.
 
+**QuartiCal** is a general calibration program for radio interferometers, written in Python at Rhodes University and SARAO in South Africa (the successor of CubiCal), mainly for MeerKAT.
+It reads a measurement set, compares the data with a model column, and solves for one or more chains of Jones matrices per tile, per time interval and per frequency interval.
+Unlike CASA's gaincal, it can solve the full 2 × 2 matrix, including the off-diagonal terms that mix X and Y.
+That is why P-AIRCARS uses it for polarisation, and CASA for the simpler intensity gains.
+
+Nothing in QuartiCal itself is specific to the MWA.
+P-AIRCARS adapts it from the outside:
+- it runs QuartiCal inside a **udocker** container (a way to run a software container without administrator rights), so the program and its libraries do not have to be installed on the computer;
+- it asks for one Jones term, called D, of type "complex": a full complex 2 × 2 matrix per tile;
+- the model is the Sun's own clean model, predicted into MODEL_DATA by wsclean, after the apparent leakage has been removed from Q, U and V (B7.1);
+- it keeps the baselines of 30.8–3000 m, converted from CASA's notation to QuartiCal's;
+- it chooses the reference tile, the solution intervals (240 s, one fine channel), and, in later rounds, one matrix shared by all tiles;
+- after the solve it flags outlying matrices and normalises the table (B7.1, B7.2), which QuartiCal does not do.
+
+Figure A7c shows such a table from our data.
+
 The **primary beam** is the sensitivity of a single tile across the sky.
 It is highest in the pointing direction and falls off away from it.
 It differs between X and Y, so it also affects polarisation.
 The **FEE model** (fully embedded element model) is the standard computed model of the MWA tile beam; **hyperbeam** is the program that evaluates it.
 **Primary-beam correction** divides the image by this beam.
+
+![A7b](../figures/quiet2015/dec4_walkthrough/A7b_selfcal_rounds.png)
+
+*Figure A7b. Intensity self-calibration of the Sun at 97.28 MHz, round by round (B5).
+Rows: the image, its clean model, and the residual.
+The clean model of one round is the sky model of the next.
+Round 0 is calibrated with the Cen A tables only; its residual still has a strong negative band below the Sun, which is gone by round 5.
+Right: the dynamic range, the peak of the image divided by the noise far from the Sun.
+It rises from 155 to about 230 by round 6 and then stops improving.*
+
+![A7c](../figures/quiet2015/dec4_walkthrough/A7c_quartical_jones.png)
+
+*Figure A7c. A QuartiCal table from our data: the full Jones matrix of each tile and fine channel, polarisation self-calibration round 1, 98.56 MHz (B7).
+The four panels are the amplitudes of the four elements.
+The diagonal (XX, YY) is the gain of each feed, around 0.9.
+The off-diagonal (XY, YX) is the leakage between the feeds, typically 2–3 %, but up to 15 % and more for some tiles (note the 10 times smaller colour scale).
+Grey: flagged.*
 
 ![A7](../figures/quiet2015/dec4_walkthrough/A7_gains.png)
 

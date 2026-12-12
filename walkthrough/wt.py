@@ -249,3 +249,39 @@ def wsclean_arg(cmd, flag):
 def latest(pattern):
     fs = sorted(glob.glob(pattern), key=os.path.getmtime)
     return fs[-1] if fs else None
+
+
+def mac_direct_hyperdrive():
+    """Mac (Colima container) only: run hyperdrive straight from the binary in P-AIRCARS's udocker image,
+    with that image's own loader and libraries, instead of through udocker.
+    Through udocker on the Mac, hyperdrive cannot open the beam file ("HDF5 error: can't retrieve stat
+    info"), so the Cen A model import fails (docs/paircars-mac.md). P-AIRCARS itself is not changed:
+    only the function the notebook session calls is replaced. Does nothing outside the container."""
+    import subprocess
+    from paircars.utils import basic_utils, udocker_utils
+    from paircars.pipeline import import_model
+    if not os.path.exists("/etc/paircars-mac-cap"):
+        return False
+    hits = glob.glob(f"{basic_utils.get_datadir()}/udocker/containers/*/ROOT/root/.cargo/bin/hyperdrive")
+    if not hits:
+        print("mac_direct_hyperdrive: no hyperdrive binary in the udocker images")
+        return False
+    root = hits[0].split("/root/.cargo/bin/")[0]
+    libs = ":".join(f"{root}{d}" for d in ("/lib/x86_64-linux-gnu", "/usr/lib/x86_64-linux-gnu",
+                                             "/usr/lib/x86_64-linux-gnu/hdf5/serial"))
+
+    def run_hyperdrive(hyperdrive_cmd, ncpu=1, verbose=False, **kw):
+        args = hyperdrive_cmd.split()
+        if args and args[0] == "hyperdrive":
+            args = args[1:]
+        env = dict(os.environ, RAYON_NUM_THREADS=str(ncpu))
+        r = subprocess.run([f"{root}/lib64/ld-linux-x86-64.so.2", "--library-path", libs, hits[0]] + args,
+                           env=env, capture_output=not verbose, text=True)
+        if r.returncode != 0 and not verbose:
+            print((r.stderr or r.stdout)[-2000:])
+        return r.returncode
+
+    udocker_utils.run_hyperdrive = run_hyperdrive
+    import_model.run_hyperdrive = run_hyperdrive
+    print("Mac: hyperdrive runs directly from", hits[0])
+    return True
