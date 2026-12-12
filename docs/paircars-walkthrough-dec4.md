@@ -33,6 +33,13 @@ Each dipole has two arms at right angles: one east-west, called **X**, and one n
 The two arms are the **feeds**.
 They pick up two perpendicular components of the incoming radio wave.
 
+![A1](../figures/quiet2015/dec4_walkthrough/A1_array.png)
+
+*Figure A1. Where the 128 tiles stood on 4 December 2015, from the Sun measurement set.
+Most tiles sit in a dense core of about 100 m; the rest spread out to about 1.5 km, which sets the longest baselines (A2).
+Red crosses: the 11 tiles the observatory marked as broken (B2).
+P-AIRCARS does not keep them out of the self-calibration (B2, "reset"); it flags them only for the final image (B8.3).*
+
 ## A2. Interferometry: visibilities and baselines
 
 A single tile sees a large patch of sky (about 20° across at 100 MHz) and cannot make a sharp image.
@@ -73,6 +80,27 @@ What is left after the model is removed is the **residual**.
 The **dynamic range** of an image is its peak divided by σ.
 A higher dynamic range means a cleaner image.
 
+![A2](../figures/quiet2015/dec4_walkthrough/A2_baselines.png)
+
+*Figure A2a. The baselines of one 0.5 s snapshot (03:50:13 UT, 97.28 MHz), before any calibration.
+Left: the uv plane; each dot is one baseline, seen from both ends.
+Middle: how many baselines have which length, with the cuts used later: 10 λ (B5.1), 36.3–972.8 λ for the Cen A model (B3.2), 100 λ (B5.2).
+Right: the Sun's raw amplitude against baseline length.
+Baselines shorter than about 30 λ see the whole disc and have a high amplitude.
+By about 100 λ the disc is resolved out, and only its finer structure and noise remain.
+This is why the notebook uses short baselines to follow the Sun's total flux (B2).
+Red: baselines that involve a broken tile.*
+
+![A2b](../figures/quiet2015/dec4_walkthrough/A2b_clean.png)
+
+*Figure A2b. Cleaning, on the final 10 s image at 98.56 MHz (B8.4).
+Left: the image.
+Middle: the clean model, the components cleaning found, in Jy per pixel.
+Right: the residual, what is left.
+The image is the clean model, blurred with a smooth version of the PSF's central peak, plus the residual.
+The dashed circle is the optical Sun.
+The radio Sun is larger, because at 98 MHz we see the corona above the visible surface.*
+
 **wsclean** is the imaging program P-AIRCARS uses.
 
 ## A3. Frequencies: coarse channels and fine channels
@@ -95,6 +123,40 @@ They were recorded at 40 kHz and averaged to 160 kHz.
 The first and the last fine channel of each coarse channel are weak and unreliable.
 The filter that cuts the coarse channel out of the full band loses sensitivity at its edges (**filter roll-off**).
 P-AIRCARS drops them, which leaves 6 fine channels per coarse channel.
+
+**Why coarse channels at all.**
+This is a technical reason.
+The receiver digitises the whole band at once and then cuts it into coarse channels with a digital filter bank.
+Each coarse channel is a stream of manageable size that separate hardware can process in parallel.
+It is also what makes it possible to pick 24 channels spread over 80–300 MHz instead of one block of 30.72 MHz.
+
+**Why fine channels.**
+The correlator divides each coarse channel further, for four reasons:
+- **Smearing.** A baseline's length in wavelengths changes with frequency: across 1.28 MHz at 98 MHz it changes by 1.3 %. Averaging over the whole coarse channel would blur sources away from the image centre. Narrow channels keep this small.
+- **Interference.** Man-made signals are usually narrow. With fine channels only the affected 160 kHz is flagged, not the whole 1.28 MHz (see the figure in A9).
+- **The bandpass.** The instrument's response changes across a coarse channel; it is measured and corrected per fine channel.
+- **Science.** Solar radio bursts drift in frequency within a second; fine channels resolve that.
+
+**Why the edge channels are recorded at all.**
+The filter bank divides each coarse channel into equal fine channels without knowing which are good.
+So the edge channels come out automatically, and recording them costs almost nothing.
+Their weakness is known and smooth: the filter's response falls off towards the coarse channel's edges.
+In principle it can be corrected, and some software does that and keeps them.
+Near the edges, though, signal from the neighbouring coarse channel can also leak in.
+P-AIRCARS takes the safe choice and drops them.
+
+![A3](../figures/quiet2015/dec4_walkthrough/A3_channels.png)
+
+*Figure A3. Top: the 24 coarse channels of the 2015 solar observations, as 12 pairs; red is the pair of this walkthrough.
+Bottom: the Sun's raw spectrum across coarse channels 76 and 77, one bar per 160 kHz fine channel.
+Grey: the edge channels P-AIRCARS drops (B3.1).*
+
+The figure does not show what the explanation above leads you to expect.
+In these data the edge channels, and the one at the centre of each coarse channel, are about 35 % *higher* than the others, not lower.
+Not confirmed why.
+A likely reason is that the software that converted the raw MWA data into the measurement set already divided by the filter's response.
+That corrects the signal, but it also raises the noise most where the filter is weakest.
+On the long baselines that dominate this median, the amplitude is mostly noise (Figure A2a, right), so those channels come out higher.
 
 ## A4. Units: flux density and brightness temperature
 
@@ -121,12 +183,27 @@ Four numbers describe it, the **Stokes parameters**:
 - **Q** and **U**: linear polarisation;
 - **V**: circular polarisation.
 
-They are computed from the four correlations; for example, I is XX + YY.
+They are computed from the four correlations:
+- I = ½ (XX + YY);
+- Q = ½ (XX − YY);
+- U = ½ (XY + YX);
+- V = ½ i (YX − XY).
+
+Sign conventions vary.
+So total intensity uses only XX and YY, the parallel-hand correlations.
+U and V use only XY and YX, the cross-hand correlations.
 The quiet Sun is almost unpolarised: Q, U and V are near zero.
 Circular polarisation (V) of solar radio emission carries information on the coronal magnetic field, and measuring it is what P-AIRCARS was built for.
 
 **Polarisation leakage** is an instrumental error.
 Small differences between the X and Y feeds make part of Stokes I appear as false Q, U or V.
+
+![A5](../figures/quiet2015/dec4_walkthrough/A5_stokes.png)
+
+*Figure A5. The four Stokes images of the final 10 s at 98.56 MHz, after all calibration (B8).
+Q, U and V are shown on a colour scale of ±5 % of the peak of I.
+What is left in them is a few per cent of I; the largest is a negative Q of about 2–3 % over the disc.
+How much of that is real and how much is remaining leakage is what the polarisation self-calibration (B7) is meant to sort out.*
 
 ## A6. Data files: observations, measurement sets and columns
 
@@ -202,6 +279,16 @@ It is highest in the pointing direction and falls off away from it.
 It differs between X and Y, so it also affects polarisation.
 The **FEE model** (fully embedded element model) is the standard computed model of the MWA tile beam; **hyperbeam** is the program that evaluates it.
 **Primary-beam correction** divides the image by this beam.
+
+![A7](../figures/quiet2015/dec4_walkthrough/A7_gains.png)
+
+*Figure A7. What calibration tables hold, shown as amplitudes.
+Left and middle: the Cen A bandpass (B3.5): one gain per tile (rows) and fine channel (columns), for the X feed.
+In coarse channel 76 the gains are smooth across frequency and differ from tile to tile; that difference is what calibration removes.
+In coarse channel 77 the channels with FM interference stand out (A9): 98.16 MHz has no solution, and 98.8 and 98.96 MHz have erratic or missing ones (98.0 MHz is an edge channel and already dropped).
+P-AIRCARS fills such gaps by interpolation (B3.6).
+Right: the intensity self-calibration gains of round 9 (B5), one per tile at each of the 5 snapshots, divided by their median.
+Most tiles change by less than 10 % within the 4 minutes.*
 
 ## A8. Interference and the receiver attenuation
 
@@ -533,6 +620,14 @@ Then the **cross-hand phase** Kcross (B1) is measured.
 If X and Y had the same signal path, an unpolarised source would give XY and YX equal to the model.
 A delay between the X and Y paths rotates their phase.
 Kcross is that phase, one value per fine channel, the same for all tiles.
+
+**What it is good for.**
+U and V both come from XY and YX (A5): U from their real part, V from their imaginary part.
+An uncorrected phase between X and Y turns part of U into V and part of V into U.
+Circular polarisation (V) is what carries the information on the coronal magnetic field.
+Without this correction, linear polarisation would show up as false circular polarisation, and the other way round.
+Kcross does not touch XX and YY, so it does not change Stokes I.
+For the flux ratio of the two frequencies (A9) it plays no role.
 It is measured from the XY and YX correlations against the model, which assumes Cen A is unpolarised.
 No leakage is solved on Cen A.
 
