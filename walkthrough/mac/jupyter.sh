@@ -26,7 +26,7 @@ rsync -a "$HERE/../wt.py" "$DATA/walkthrough/nb/"
 TOKEN="$(cat "$TOKFILE")"
 stop
 "${CTX[@]}" exec -d -u paircars \
-  -e HOME=/home/paircars -e PAIRCARS_P=/data/walkthrough/paircars -e WALKTHROUGH_DIR=/data/walkthrough/nb \
+  -e HOME=/home/paircars -e PYTHONNOUSERSITE=1 -e PAIRCARS_P=/data/walkthrough/paircars -e WALKTHROUGH_DIR=/data/walkthrough/nb \
   paircars bash -lc "source /opt/miniforge3/etc/profile.d/conda.sh && conda activate paircars_nb && \
     cd /data/walkthrough/nb && exec jupyter-lab --no-browser --ip=0.0.0.0 --port=$PORT \
     --IdentityProvider.token=$TOKEN --ServerApp.root_dir=/data/walkthrough/nb > /data/walkthrough/nb/jupyter.log 2>&1"
