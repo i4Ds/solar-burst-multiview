@@ -32,7 +32,7 @@ stop
     --IdentityProvider.token=$TOKEN --ServerApp.root_dir=/data/walkthrough/nb > /data/walkthrough/nb/jupyter.log 2>&1"
 IP="$("${CTX[@]}" inspect paircars --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')"
 # the container has no published ports: tunnel through the Colima VM to the container's address
-ssh -F "$SSHCFG" -f -N -o ExitOnForwardFailure=yes -L "127.0.0.1:$PORT:$IP:$PORT" colima-paircars
+ssh -F "$SSHCFG" -f -N -o ExitOnForwardFailure=yes -L "127.0.0.1:$PORT:$IP:$PORT" lima-colima-paircars
 for _ in $(seq 30); do curl -s -o /dev/null "http://127.0.0.1:$PORT/api?token=$TOKEN" && break; sleep 1; done
 curl -sf -o /dev/null "http://127.0.0.1:$PORT/api?token=$TOKEN" || { echo "server did not start, see $DATA/walkthrough/nb/jupyter.log"; exit 1; }
 echo
