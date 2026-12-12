@@ -489,22 +489,23 @@ If the kernel is restarted, run the cells from the top again; most steps then ru
 
 ## How Part B is organised
 
-Each section names the paper section it follows and the notebook part that runs it.
+Each section names the paper section it follows.
+The notebook uses the same numbers: notebook section B3.4 runs the step described in B3.4 here.
 It also says where the code we ran (P-AIRCARS 3.0.7) does something other than what the paper describes.
 "Code:" lines give the P-AIRCARS file and line number, in the calculon checkout (`paircars/`, commit fd52fd4ce).
 "Not confirmed" marks what the code suggests but nobody has tested yet.
 
-| Section | Paper | Notebook |
+| Section | Paper | In the notebook |
 | --- | --- | --- |
-| B1. What has to be calibrated | §3 | — |
-| B2. Bad data and flags | §4.1.1, §5 | Part 1 |
-| B3. Flux scale from Cen A | §4.1.5 | Part 2 |
-| B4. The data used for self-calibration | §4.1.2, §4.1.3 | Part 3 |
-| B5. Intensity self-calibration | §3 step 1, §4.1.4, §6.1 | Part 4 |
-| B6. Bandpass self-calibration | §3 step 2 | Part 4 |
-| B7. Polarisation self-calibration | §3 step 3 | Part 5 |
-| B8. The final image | §4.2, §6.2 | Part 6 |
-| B9. The two frequencies through the pipeline | — | Part 7 |
+| B1. What has to be calibrated | §3 | no cell |
+| B2. Bad data and flags | §4.1.1, §5 | B2.1–B2.5 |
+| B3. Flux scale from Cen A | §4.1.5 | B3.1–B3.6 |
+| B4. The data used for self-calibration | §4.1.2, §4.1.3 | B4.1–B4.2 |
+| B5. Intensity self-calibration | §3 step 1, §4.1.4, §6.1 | B5.1–B5.3 |
+| B6. Bandpass self-calibration | §3 step 2 | inside B5.3 |
+| B7. Polarisation self-calibration | §3 step 3 | B7.1–B7.4 |
+| B8. The final image | §4.2, §6.2 | B8.1–B8.6 |
+| B9. The two frequencies through the pipeline | — | B9 |
 
 ## B1. What has to be calibrated (paper §3)
 
@@ -537,7 +538,7 @@ In this run, a calibrator observation exists, so a Cen A calibration comes first
 
 ## B2. Bad data and flags (paper §4.1.1, §5)
 
-*Notebook: Part 1.*
+*Notebook: B2.1 the metafits files, B2.2 the measurement sets, B2.3 raw spectra on short baselines, B2.4 averaging, B2.5 reset of flags and weights.*
 
 **What the paper does.**
 The paper finds bad data with a quantity rₐ: the mean amplitude on the longest 10 % of baselines divided by that on baselines shorter than 20 m.
@@ -561,7 +562,7 @@ This one number sets the absolute flux scale of every solar image.
 The metafits lists 11 tiles the observatory marked as broken: Tile034, 075, 102, 107, 121, 142, 144, 153, 157, 163 and 166.
 
 **The raw spectra.**
-The notebook plots the raw amplitude on baselines of 10–100 m.
+The notebook plots the raw amplitude on baselines of 10–100 m (notebook B2.3).
 The quiet Sun is about 30′ across, so these short baselines see it almost whole, and their amplitude follows its total flux.
 Before calibration the amplitude is in arbitrary correlator units, not Jy.
 
@@ -595,7 +596,7 @@ Code: `master_flow.py:954`, `casatasks.py:39`.
 
 ## B3. Flux scale from Cen A (paper §4.1.5)
 
-*Notebook: Part 2.*
+*Notebook: B3.1–B3.6, the same steps as below.*
 
 The paper takes the flux scale from a calibrator observed "with the same spectral and attenuation configuration" as the Sun.
 Here the attenuation differs (1 dB against 14 dB).
@@ -704,7 +705,7 @@ Code: `calibration.py:154` (`interpolate_bpass`) and `:1089` (`scale_bandpass`).
 
 ## B4. The data used for self-calibration (paper §4.1.2, §4.1.3)
 
-*Notebook: Part 3.*
+*Notebook: B4.1–B4.2.*
 
 **What the paper does.**
 It picks a **reference time and frequency**: the moment and channel whose dirty image has the highest dynamic range.
@@ -745,7 +746,7 @@ Code: `do_apply_basiccal.py:171`, `do_selfcal.py:226`.
 
 ## B5. Intensity self-calibration (paper §3 step 1, §4.1.4, §6.1)
 
-*Notebook: Part 4.*
+*Notebook: B5.1–B5.3. The schedule (B5.4) is printed in B5.1.*
 
 "Intensity" means this step uses only Stokes I, the total intensity, and treats X and Y separately with one gain each.
 It finds G (B1): how each tile's gain drifts during the observation.
@@ -834,7 +835,7 @@ Code: `do_selfcal.py` 418–776.
 
 ## B6. Bandpass self-calibration (paper §3 step 2)
 
-*Notebook: Part 4, the amplitude-and-phase rounds.*
+*Notebook: inside B5.3, in the amplitude-and-phase rounds.*
 
 The bandpass from Cen A can be refined on the Sun.
 The paper assumes that the Sun's total flux is the same across the 1.28 MHz of one coarse channel, and solves the bandpass B (B1) on that basis.
@@ -847,7 +848,7 @@ The total flux of the channel therefore stays the same; only the variation acros
 
 ## B7. Polarisation self-calibration (paper §3 step 3)
 
-*Notebook: Part 5.*
+*Notebook: B7.1 steps 1–4 of one round, B7.2 steps 5–8, B7.3 an experiment, B7.4 rounds 1–7.*
 
 The aim of this step is correct Stokes Q, U and V.
 Kcross is already corrected (from Cen A, B3.5).
@@ -924,20 +925,23 @@ Each round builds its model from the image of the already brightened data, so th
 
 Not confirmed: why the 98.56 MHz gains scatter so much more than the 97.28 MHz ones.
 
-### B7.3 What the notebook does here
+### B7.3 What the notebook does here: round 0, and an experiment
 
-The notebook redoes polarisation round 0 in full.
+The notebook redoes polarisation round 0 in full (notebook B7.1 and B7.2).
 It keeps the QuartiCal table after the solve, after the flagging and after the normalisation, and shows the distribution of |g| for each.
 It then applies the table and measures the change in flux on short baselines.
 
 As an experiment that is not part of P-AIRCARS, it also applies the same table after dividing each feed's gains by their median amplitude, as the intensity self-calibration does.
 If the normalisation is the cause of the brightening, the flux should then stay where it was.
 
-Rounds 1–7 are shown from the pipeline's kept products: the Stokes I flux and the measured leakage per round.
+### B7.4 Rounds 1–7
+
+The notebook does not redo rounds 1–7.
+It shows them from the pipeline's kept products: the Stokes I flux and the measured leakage per round.
 
 ## B8. The final image (paper §4.2, §6.2)
 
-*Notebook: Part 6.*
+*Notebook: B8.1–B8.6, the same steps as below.*
 
 All tables found so far are applied to the whole observation, averaged to 2 s.
 Then one image of 10 s is made per coarse channel.
@@ -1025,7 +1029,7 @@ Code: `make_data_products.py`, `mwa_ploting_utils.py:708`, `:814`.
 
 ## B9. The two frequencies through the pipeline
 
-*Notebook: Part 7.*
+*Notebook: B9.*
 
 The ratio of the Sun's total flux at 98.56 MHz to that at 97.28 MHz (A9) stays at 0.99–1.01 through every step except the polarisation self-calibration.
 The values below are from the pipeline runs on calculon.

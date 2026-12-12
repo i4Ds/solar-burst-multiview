@@ -12,7 +12,11 @@
 #
 # The two channels are carried side by side because they show the problem found on 11 Dec: they agree
 # after the Cen A calibration and the intensity self-calibration, and the polarisation self-calibration
-# then raises 98.56 MHz by ×1.39 and 97.28 MHz by ×1.10 (Part 5).
+# then raises 98.56 MHz by ×1.39 and 97.28 MHz by ×1.10 (B7).
+#
+# **Numbering.** The sections carry the numbers of the written walkthrough
+# (`docs/paircars-walkthrough-dec4.md`, Part B): B3.4 here is B3.4 there. B1 and B6 have no cell of their own
+# (B6 runs inside B5.3).
 #
 # **Where to run it.** On this Mac: `walkthrough/mac/jupyter.sh` (P-AIRCARS in the Colima container,
 # env `paircars_nb`, the calculon P-AIRCARS commit `fd52fd4ce`, data copied to
@@ -83,20 +87,20 @@ os.makedirs(WT, exist_ok=True)
 os.chdir(WT)   # udocker containers (wsclean, hyperdrive, QuartiCal) and the beam caches use the working directory
 NCPU = int(os.environ.get("SLURM_CPUS_PER_TASK", 4))
 CHANS = (76, 77)
-SPW = {76: "0:1~6", 77: "0:9~14"}   # see 2.1
+SPW = {76: "0:1~6", 77: "0:9~14"}   # see B3.1
 CALNAME = "calibrator_1133236576_ch_{c}_t_20151204035639_20151204035711"
 SCNAME = "selfcal_1133236216_ch_{c}_t_20151204035005_20151204035405"
 TGNAME = "target_1133236216_ch_{c}_t_20151204035005_20151204035447"
-flux = {c: {} for c in CHANS}       # Part 7: flux after every step
+flux = {c: {} for c in CHANS}       # B9: flux after every step
 print("data dir:", DATADIR, "\npipeline work dir:", PIPE_W, "\nnotebook work dir:", WT)
 
 # %% [markdown]
-# ## Part 1. The raw data
+# ## B2. The raw data
 #
-# ### 1.1 The metafits files
+# ### B2.1 The metafits files
 # Two numbers in the metafits set the absolute flux scale later:
 # * `ATTEN_DB`, the receiver attenuation. The Sun is observed with more attenuation than Cen A so the
-#   receivers do not saturate. P-AIRCARS undoes the difference with a single factor (2.6).
+#   receivers do not saturate. P-AIRCARS undoes the difference with a single factor (B3.6).
 # * The flagged tiles (`TILEDATA`, `Flag == 1`).
 
 # %%
@@ -109,7 +113,7 @@ for name, mf in (("Sun", SUN_META), ("Cen A", CAL_META)):
 ATT_SUN, ATT_CAL = fits.getheader(SUN_META)["ATTEN_DB"], fits.getheader(CAL_META)["ATTEN_DB"]
 
 # %% [markdown]
-# ### 1.2 The measurement sets
+# ### B2.2 The measurement sets
 # Both MS hold the pair of coarse channels 76-77: 16 channels of 160 kHz, 0.5 s. In the Cen A copy, four
 # channels are flagged at every time (98.0, 98.16, 98.8, 98.96 MHz). They carry FM-band interference that
 # is present in the Cen A scan only (found 10 Dec).
@@ -119,7 +123,7 @@ s_sun = wt.print_ms(SUN_MS, "Sun")
 s_cal = wt.print_ms(CAL_SRC, "Cen A")
 
 # %% [markdown]
-# ### 1.3 Raw spectra on short baselines
+# ### B2.3 Raw spectra on short baselines
 # The quiet Sun is about 30′ across. Baselines of 10–100 m barely resolve it, so their visibility
 # amplitude follows the total flux. Raw units: no calibration yet.
 
@@ -132,7 +136,7 @@ for a, ms, name in ((ax[0], SUN_MS, "Sun"), (ax[1], CAL_SRC, "Cen A")):
 plt.tight_layout()
 
 # %% [markdown]
-# ### 1.4 Averaging chosen by the master flow (`master_flow.py` 875–950)
+# ### B2.4 Averaging chosen by the master flow (`master_flow.py` 875–950)
 # P-AIRCARS chooses the averaging so that bandwidth and time smearing stay small across twice the solar
 # diameter. It caps it at 160 kHz and 2 s. Here that means no channel averaging, 2 s in time (target only),
 # and `quack_timestamps = int(4 s / 0.5 s) = 8`.
@@ -151,10 +155,10 @@ def one_chunk(chunks, what):
     return ",".join(chunks[0])
 
 # %% [markdown]
-# ### 1.5 Reset flags and weights (`master_flow.py:954`, `casatasks.py:39 reset_weights_and_flags`)
+# ### B2.5 Reset flags and weights (`master_flow.py:954`, `casatasks.py:39 reset_weights_and_flags`)
 # Before anything else, P-AIRCARS **unflags the whole input MS** and resets its weights, unless the MS carries a
 # `.reset` marker. For the Sun this clears every flag in the raw data, including the 11 tiles the observatory
-# flagged: they take part in the self-calibration and are only flagged again in the target data (6.3).
+# flagged: they take part in the self-calibration and are only flagged again in the target data (B8.3).
 # The Cen A copy carries `.reset`, so its flags (the interference channels) are kept.
 #
 # The pipeline does this in place on its input. Here it is done on a copy of the Sun MS (4.3 GB, made once).
@@ -174,9 +178,9 @@ wt.print_ms(SUN_IN, "Sun, after the reset")
 SUN_MS = SUN_IN                        # every later step reads the reset copy, as the pipeline does
 
 # %% [markdown]
-# ## Part 2. Calibrator: Cen A (basic calibration)
+# ## B3. Calibrator: Cen A (basic calibration)
 #
-# ### 2.1 Split one MS per coarse channel (`do_target_split.py`, `casatasks.py:196`)
+# ### B3.1 Split one MS per coarse channel (`do_target_split.py`, `casatasks.py:196`)
 # * **Channels:** each coarse channel has 8 channels of 160 kHz. The first and last are dropped (filter
 #   roll-off), which leaves 6: `0:1~6` for channel 76 and `0:9~14` for channel 77 (counted by index).
 # * **Time:** `get_timeranges` drops `quack+1 = 9` integrations (4.5 s) at each end, then takes the rest as
@@ -201,7 +205,7 @@ for c in CHANS:
     wt.print_ms(f"{PIPE_W}/{CALNAME.format(c=c)}.ms", f"pipeline ch{c} (after all its flagging)")
 
 # %% [markdown]
-# ### 2.2 Flag the calibrator (`flows.py` 337–380, `pipeline/flagging.py`)
+# ### B3.2 Flag the calibrator (`flows.py` 337–380, `pipeline/flagging.py`)
 # In this order:
 # 1. **Bad tiles** from the metafits (`utils/flagging.py:123 flag_badants`). The code sets FLAG only where
 #    the bad tile is `ANTENNA1`. Rows where it is `ANTENNA2` stay unflagged (the plot shows it).
@@ -246,7 +250,7 @@ ax[2].set_xscale("log"); ax[2].set_title("flagged vs uv distance"); ax[2].set_xl
 plt.tight_layout()
 
 # %% [markdown]
-# ### 2.3 The Cen A sky model (`import_model.py:51 import_hyperdrive_model`)
+# ### B3.3 The Cen A sky model (`import_model.py:51 import_hyperdrive_model`)
 # P-AIRCARS does not use a flux-density standard. It simulates the visibilities of the whole sky
 # (`GGSM.txt`, the GLEAM-X sky model, the brightest 1000 sources near the pointing) through the MWA FEE
 # beam with **hyperdrive** (`vis-simulate`, 160 kHz, 10 s). It then copies the result into `MODEL_DATA` row by
@@ -275,7 +279,7 @@ ax[2].set_title("median |I| 112-3000 m"); ax[2].set_xlabel("MHz"); ax[2].legend(
 plt.tight_layout()
 
 # %% [markdown]
-# ### 2.4 Bandpass, round 1 (`basic_cal.py` 112–163, 296–482)
+# ### B3.4 Bandpass, round 1 (`basic_cal.py` 112–163, 296–482)
 # The bandpass is solved directly: there is no gain solve first. One complex gain per tile, channel and
 # polarisation over the whole 32 s, against the model. Parameters: `uvrange = 36.3~972.8λ`, `solint = inf`,
 # `refant` = the first tile with data, `solnorm = False`, `minsnr = 3`.
@@ -284,7 +288,7 @@ plt.tight_layout()
 #
 # Round 1 is only used to find bad data. Note `single_ms_flag(restore_flag=True)` (`pipeline/flagging.py:121`):
 # it first **unflags the whole MS**, then flags only what rflag finds. The bad-tile, tfcrop and uv-range flags
-# of 2.2 are lost, and so are my interference flags. The plot shows the flags per channel before and after.
+# of B3.2 are lost, and so are my interference flags. The plot shows the flags per channel before and after.
 
 # %%
 REFANT = str(int(np.argmax(wt.flag_per_antenna(CAL[76])[0] < 1)))
@@ -314,7 +318,7 @@ for a in ax:
 plt.tight_layout()
 
 # %% [markdown]
-# ### 2.5 Bandpass, round 2, and the cross-hand phase (`basic_cal.py`, `crossphasecal.py:168`)
+# ### B3.5 Bandpass, round 2, and the cross-hand phase (`basic_cal.py`, `crossphasecal.py:168`)
 # Round 2 solves the bandpass again **from the raw DATA** (round 1 only changed the flags). It then
 # measures one cross-hand phase per channel, common to all tiles. That is the phase between the X and Y
 # feeds, taken from XY and YX against the model, which assumes Cen A is unpolarised. It is written as a
@@ -351,7 +355,7 @@ for a in ax:
 plt.tight_layout()
 
 # %% [markdown]
-# ### 2.6 Interpolation across both coarse channels, and the attenuation (`calibration.py:154, :1089`)
+# ### B3.6 Interpolation across both coarse channels, and the attenuation (`calibration.py:154, :1089`)
 # * `interpolate_bpass` joins the two tables (12 channels), fills every flagged entry by linear interpolation
 #   (real and imaginary parts separately), and **clears all flags**. Fully flagged tiles become gain 1.
 # * `scale_bandpass` multiplies the gains by `10**(-(ATTEN_sun − ATTEN_cal)/20)` = 10^(−13/20) = 0.224.
@@ -384,9 +388,9 @@ for a in ax:
 plt.tight_layout()
 
 # %% [markdown]
-# ## Part 3. The Sun: data for self-calibration
+# ## B4. The Sun: data for self-calibration
 #
-# ### 3.1 Five snapshots, one per minute (`do_target_split.py`, `ms_metadata.py:66`)
+# ### B4.1 Five snapshots, one per minute (`do_target_split.py`, `ms_metadata.py:66`)
 # Self-calibration does not use the 10 s you ask to image (`--timerange`). It samples the whole scan:
 # after the quack trim it takes **one 0.5 s integration every 60 s** (the gain solution interval), up to
 # 240 s. That gives 5 snapshots, 03:50:05.75 … 03:54:05.75. Then `chgcentre` moves the phase centre to the
@@ -412,7 +416,7 @@ for c in CHANS:
     wt.print_ms(out, f"mine ch{c}")
 
 # %% [markdown]
-# ### 3.2 Apply the Cen A tables (`do_apply_basiccal.py:171`)
+# ### B4.2 Apply the Cen A tables (`do_apply_basiccal.py:171`)
 # `applycal(gaintable=[bandpass ×0.224, cross-hand phase], interp linear, applymode=calflag, calwt=False)`.
 # The raw counts become Jy on the Cen A (GLEAM-X) scale. On short baselines the Sun is about 24 kJy at both
 # frequencies.
@@ -441,9 +445,9 @@ plt.tight_layout()
 print({c: round(flux[c]["Sun after Cen A cal (short baselines)"]) for c in CHANS})
 
 # %% [markdown]
-# ## Part 4. Intensity self-calibration (`do_selfcal.py:73`, `selfcal_utils.py:1239 selfcal_round`)
+# ## B5. Intensity self-calibration (`do_selfcal.py:73`, `selfcal_utils.py:1239 selfcal_round`)
 #
-# ### 4.1 Imaging parameters
+# ### B5.1 Imaging parameters
 # The corrected data are split into a new MS, so its DATA = calibrated. The image is 224 × 224 pixels:
 # 3 pixels per PSF (88.3″ / 87.1″), a field of 2 × 9600″. The multiscale scales are 0, 3, 9 and 13/14
 # pixels, capped at the solar radius. Gains are solved on 10 λ … 3000 m/λ (972.8 λ / 985.6 λ).
@@ -465,7 +469,7 @@ for r in SCHED[77]:
     print(r, "-continue" if "-continue" in CMDS_INT[77][r["round"]] else "")
 
 # %% [markdown]
-# ### 4.2 Starting model: a Gaussian disc (`selfcal_utils.py:199, 251`)
+# ### B5.2 Starting model: a Gaussian disc (`selfcal_utils.py:199, 251`)
 # The first step uses a model instead of an image: a Gaussian at the phase centre with FWHM = the
 # radio Sun's diameter and the quiet-Sun flux from a polynomial in frequency (≈ 28 kJy here).
 # A phase-only `gaincal` (`uvrange < 100 λ`, `solint = inf`) lines the data up on it. This only centres the
@@ -497,7 +501,7 @@ for i, c in enumerate(CHANS):
 plt.tight_layout()
 
 # %% [markdown]
-# ### 4.3 One self-calibration round, written out
+# ### B5.3 One self-calibration round, written out
 # Each round (schedule above, as the pipeline logged it):
 # 1. `delmod`, unless the round continues the previous clean (`-continue`).
 # 2. **wsclean**: images CORRECTED_DATA with the mask, `-auto-threshold` 5 → 4 → 3σ, and writes MODEL_DATA.
@@ -596,7 +600,7 @@ plt.tight_layout()
 print("98.56 / 97.28 after intensity self-cal:", flux[77]["after intensity self-cal (image, 4 min)"] / flux[76]["after intensity self-cal (image, 4 min)"])
 
 # %% [markdown]
-# ## Part 5. Polarisation self-calibration: round 0 in full (`do_selfcal.py:788`, `selfcal_utils.py`)
+# ## B7. Polarisation self-calibration: round 0 in full (`do_selfcal.py:788`, `selfcal_utils.py`)
 #
 # The intensity-calibrated data are split again (DATA = intensity-self-calibrated). Each round:
 # 1. wsclean images I, Q, U, V (`-auto-threshold 3`).
@@ -614,6 +618,9 @@ print("98.56 / 97.28 after intensity self-cal:", flux[77]["after intensity self-
 #    least-squares *average* Jones to 1. It does not keep the median gain at 1: if the gains scatter (in
 #    phase or amplitude), the normalised |g| come out below 1.
 # 8. QuartiCal applies J⁻¹ V J⁻ᴴ → CORRECTED. A median gain below 1 makes the Sun brighter.
+
+# %% [markdown]
+# ### B7.1 One round: image, beam, leakage, predict (steps 1–4)
 
 # %%
 POL, CMDS_POL, QC_POL = {}, {}, {}
@@ -679,7 +686,7 @@ for i, c in enumerate(CHANS):
 plt.tight_layout()
 
 # %% [markdown]
-# ### 5.2 The QuartiCal solve, the table flagging, the normalisation and the apply
+# ### B7.2 The QuartiCal solve, the table flagging, the normalisation and the apply
 # The raw solution is kept after each stage so you can see what each one does to the gains.
 
 # %%
@@ -727,9 +734,9 @@ ax[3].legend()
 plt.tight_layout()
 
 # %% [markdown]
-# ### 5.3 An experiment (not P-AIRCARS): normalise without changing the median amplitude
+# ### B7.3 An experiment (not P-AIRCARS): normalise without changing the median amplitude
 # Same normalisation, then each feed's gains are divided by their median |g|, as the intensity
-# self-cal does (4.3 step 5). If the flux increase comes from the normalisation, the apply should now
+# self-cal does (B5.3 step 5). If the flux increase comes from the normalisation, the apply should now
 # leave the flux as it is.
 
 # %%
@@ -762,7 +769,7 @@ for c in CHANS:
     assert run_quartical(QC_POL[c][1].replace(PIPE_W, WT), "paircarsquartical") == 0
 
 # %% [markdown]
-# ### 5.4 The remaining polarisation rounds (from the pipeline's kept products)
+# ### B7.4 The remaining polarisation rounds (from the pipeline's kept products)
 # Rounds 1–2 repeat this per tile. When the dynamic range settles, the pipeline copies CORRECTED into
 # DATA (`transfer_cor_to_data`). Rounds 3–7 then solve one Jones matrix for the whole array
 # (`D.solve_per=array`). The model is predicted each round from the image of the brightened data, so the
@@ -789,9 +796,9 @@ for c in CHANS:
     flux[c]["after polarisation self-cal round 0 (short baselines, XX)"] = J[c]["corr_xx_yy"][0]
 
 # %% [markdown]
-# ## Part 6. The 10 s target data
+# ## B8. The 10 s target data
 #
-# ### 6.1 Split, 2 s (`do_target_split.py`)
+# ### B8.1 Split, 2 s (`do_target_split.py`)
 # The target is split over the whole scan again (not only the 10 s you image): 2 s, 6 channels, phase centre
 # moved to the Sun. With `max_time_chunk = 240` and 282 s of data, int(282 // 240) = 1 chunk, so one MS (03:50:05–03:54:47).
 
@@ -811,7 +818,7 @@ for c in CHANS:
     wt.print_ms(out, f"ch{c}")
 
 # %% [markdown]
-# ### 6.2 Apply the Cen A tables, then the self-calibration tables (`do_apply_basiccal.py`, `do_apply_selfcal.py`)
+# ### B8.2 Apply the Cen A tables, then the self-calibration tables (`do_apply_basiccal.py`, `do_apply_selfcal.py`)
 # 1. Cen A bandpass ×0.224 + cross-hand phase (calflag). The corrected data are split into a new MS, so
 #    DATA = Cen-A-calibrated.
 # 2. The intensity self-cal gain (60 s, linear in time between snapshots) and bandpass, calonly. The
@@ -819,7 +826,7 @@ for c in CHANS:
 # 3. QuartiCal applies the final D (Jones) table in place on CORRECTED_DATA.
 #
 # Here step 2 uses this notebook's own round-9 tables. Step 3 uses the pipeline's final D table, because
-# Part 5 only redid round 0. A copy of the data is kept before step 3, to image it without the
+# B7 only redid round 0. A copy of the data is kept before step 3, to image it without the
 # polarisation correction.
 
 # %%
@@ -847,7 +854,7 @@ for c in CHANS:
         print(f"ch{c} {name:18s}: |I| short baselines {np.nanmedian(wt.stokes_i_short(ms, col)[1:5]):.0f}")
 
 # %% [markdown]
-# ### 6.3 Flag the corrected data (`flows.py:1779`, `pipeline/flagging.py`, `uvflagger.py:239`)
+# ### B8.3 Flag the corrected data (`flows.py:1779`, `pipeline/flagging.py`, `uvflagger.py:239`)
 # Bad tiles (again only as ANTENNA1), 4 s quack at both ends, clip zeros, then the uv-bin flagger on
 # CORRECTED_DATA. That flagger works per time, channel and correlation, in log-spaced uv bins (metres), with
 # thresholds of 20, 15 and 10 × MAD.
@@ -865,7 +872,7 @@ for c in CHANS:
     print(f"ch{c}: flagged {100 * wt.ms_summary(TG2[c])['flag_chan'].mean():.1f} %")
 
 # %% [markdown]
-# ### 6.4 The 10 s image (`do_imaging.py`)
+# ### B8.4 The 10 s image (`do_imaging.py`)
 # The wsclean command is the pipeline's: 294 × 294 pixels of 65.3″ (4 per PSF), Briggs 0, `-minuv-l 10`,
 # `-maxuv-l` = the longest baseline, a Tukey taper, `-interval 70 75` (5 × 2 s = 03:52:25.5–35.5),
 # all 6 channels in one plane, `-pol IQUV` without `-join-polarizations`, no mask, `-auto-threshold 1`.
@@ -890,7 +897,7 @@ for c in CHANS:
     flux[c]["final 10 s image, without the D correction"] = wt.image_stats(FINAL[c]["no D"])["flux"]
 
 # %% [markdown]
-# ### 6.5 Primary-beam correction (`single_image_mwapbcor.py:35 get_pbcor_image`)
+# ### B8.5 Primary-beam correction (`single_image_mwapbcor.py:35 get_pbcor_image`)
 # The FEE beam (hyperbeam) for the sweet-spot pointing `GRIDNUM`, unit dipole gains, at the metafits start
 # time. It is interpolated over the sky (`--interpolated`) and applied as a full Jones matrix per pixel:
 # B = J⁻¹ (instrumental Stokes) J⁻ᴴ. Leakage is not corrected in the image, because POLSELF = TRUE.
@@ -911,10 +918,10 @@ for c in CHANS:
     print(f"ch{c}: peak {a['peak']:.0f} -> {b['peak']:.0f} Jy/beam (beam gain at peak ≈ {a['peak'] / b['peak']:.3f})")
     flux[c]["beam-corrected"] = b["flux"]
     os.makedirs(f"{WT}/hpc", exist_ok=True)
-    HPC[c] = save_in_hpc(out, outdir=f"{WT}/hpc")   # 6.6: helioprojective, solar north up
+    HPC[c] = save_in_hpc(out, outdir=f"{WT}/hpc")   # B8.6: helioprojective, solar north up
 
 # %% [markdown]
-# ### 6.6 Helioprojective map (`make_data_products.py`, `mwa_ploting_utils.py:708, 814`)
+# ### B8.6 Helioprojective map (`make_data_products.py`, `mwa_ploting_utils.py:708, 814`)
 # The RA/Dec image header is turned into a helioprojective one (the reference pixel goes to Tx, Ty as seen
 # from the MWA). The map is rotated by the solar P angle so north is up, and saved as `*_HPC.fits` in Jy/beam.
 
@@ -929,7 +936,7 @@ for i, c in enumerate(CHANS):
 plt.tight_layout()
 
 # %% [markdown]
-# ## Part 7. Summary: the flux of both channels after every step
+# ## B9. Summary: the flux of both channels after every step
 
 # %%
 rows = list(flux[76])
