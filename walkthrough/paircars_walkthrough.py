@@ -185,22 +185,41 @@ plt.tight_layout()
 #   Averaging over time averages along the arc, so sources away from the image centre are stretched into
 #   arcs around the centre and lose peak brightness. The effect is zero at the centre and grows with the
 #   distance from it, with baseline length and with averaging time.
-# * *Bandwidth smearing.* One channel spans a range of wavelengths, so the uv point is spread along a radial
-#   line; sources away from the centre are stretched radially.
+# * *Bandwidth smearing.* One **fine** channel (here 160 kHz, not the 1.28 MHz coarse channel) spans a range of
+#   wavelengths, so the uv point is spread along a radial line; sources away from the centre are stretched
+#   radially. Averaging fine channels together makes this worse.
 #
-# P-AIRCARS (`utils/calibration.py` 670–762) computes the longest averaging that keeps the amplitude loss
-# below ~10 % out to twice the solar diameter, plus a second time limit: features on the Sun drift by about
+# **Which loss.** Smearing spreads a source's flux over a larger patch, so its *peak brightness* in the image
+# drops (the total flux stays). P-AIRCARS (`utils/calibration.py` 670–762) computes the longest averaging that
+# keeps this peak loss below ~10 % (factor `R = 0.9` in the code) for a source at the edge of a region twice the
+# solar diameter, plus a second time limit: features on the Sun drift by about
 # 2.5″ per minute, and the drift is kept below half a resolution element. It then caps the result at 160 kHz
 # and 2 s. The cell below prints the three limits. From the formulas, Earth rotation should allow about 2 min
 # and solar motion much longer, so the 2 s cap is expected to decide (the printed values are the check).
 #
-# **Quack.** Data at the very start and end of a scan are often bad while the telescope and correlator
-# settle. CASA calls flagging them *quack* (`flagdata(mode='quack')`; the name is just CASA jargon).
+# **Quack.** The first data of an observation can be bad. The metafits says how long for these data:
+# `QUACKTIM = 0.5` ("seconds of bad data after observation starts"), i.e. only the first 0.5 s integration.
+# The likely reason (not confirmed here) is that each tile's analogue beamformer switches to the new pointing
+# when the observation starts, so the first integration mixes data from before and after the switch.
+# P-AIRCARS is more cautious: it flags 4 s at the start *and* the end, a generic precaution (the observatory
+# marks nothing bad at the end). That removes ~9 s of 296 s, about 3 %. CASA calls this flagging *quack* (`flagdata(mode='quack')`; the name is just CASA jargon).
 # P-AIRCARS flags 4 s at each end (`quackmode='beg'` and `'endb'`, `pipeline/flagging.py` 156–191).
 # With 0.5 s integrations that is `quack_timestamps = int(4 s / 0.5 s) = 8` time steps. `get_timeranges`
 # also leaves them out when it picks the data to split: it drops quack + 1 = 9 time steps at each end (B3.1).
 #
 # Final averaging: no channel averaging (the data are already at 160 kHz), 2 s in time (target only, B8).
+#
+# **Why average at all.** Full resolution is possible; averaging only saves data volume and computing time.
+# * Volume: these 2 coarse channels × 296 s at 160 kHz and 0.5 s are 4.2 GB. All 24 coarse channels would be
+#   about 50 GB per 5-min observation; at the recorded 40 kHz, about 200 GB.
+# * Time: imaging (gridding) cost grows with the number of visibilities, and self-calibration images the
+#   data many times.
+# * Averaging finer than the image costs nothing: each final image here covers 10 s (B8), so averaging 0.5 s
+#   to 2 s before imaging gives the same 10 s image from 4× fewer visibilities, as long as the smearing is
+#   small (it is).
+# * The data already arrive averaged: the correlator recorded 40 kHz, and the archive averaged it to 160 kHz.
+# * Full resolution matters when the Sun changes faster than the averaging, e.g. bursts that last less
+#   than a second. Then one images at 0.5 s and accepts the cost (P-AIRCARS option `--image_timeres`).
 
 # %%
 from paircars.utils.calibration import calc_time_smearing_timewidth, max_time_solar_smearing
