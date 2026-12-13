@@ -522,7 +522,7 @@ It also says where the code we ran (P-AIRCARS 3.0.7) does something other than w
 | --- | --- | --- |
 | B1. What has to be calibrated | §3 | no cell |
 | B2. Bad data and flags | §4.1.1, §5 | B2.1–B2.5 |
-| B3. Flux scale from Cen A | §4.1.5 | B3.1–B3.6 |
+| B3. Flux scale from Cen A | §4.1.5 | B3.1–B3.7 |
 | B4. The data used for self-calibration | §4.1.2, §4.1.3 | B4.1–B4.2 |
 | B5. Intensity self-calibration | §3 step 1, §4.1.4, §6.1 | B5.1–B5.3 |
 | B6. Bandpass self-calibration | §3 step 2 | inside B5.3 |
@@ -963,6 +963,34 @@ Code: `calibration.py:154` (`interpolate_bpass`) and `:1089` (`scale_bandpass`).
 (c) Gain after / gain before, every entry of both tables: 0.22387 everywhere, which is 10^(−13/20).
 (d) Median gain over tiles: 0.70 before, 0.157 after.
 (e) Arithmetic only: dividing by two gains of 0.224 multiplies the Sun's visibilities by 19.95, the 13 dB of extra attenuation.*
+
+### B3.7 Check: an image of Cen A (not a pipeline step)
+
+*Notebook: B3.7.*
+
+P-AIRCARS never makes an image of the calibrator.
+We made one to see whether the Cen A calibration makes sense.
+wsclean imaged the calibrated data (CORRECTED_DATA of the two cut-out MSs, 32 s, after B3.5) three ways:
+- with all baselines;
+- only with the baselines the model is valid for, 36–973 λ (112–3000 m, B3.2);
+- the GLEAM-X model itself (MODEL_DATA), on the same baselines.
+
+Settings: Stokes I, Briggs 0 weighting, 1600 × 1600 pixels of 1′ (27° across), cleaned to 3σ, no primary-beam correction.
+
+What the images show:
+- On the model's baselines, the data match the model: the flux within 5° of Cen A is 8 % above the model at 97.28 MHz (687 against 635 Jy) and 3 % above at 98.56 MHz (667 against 651 Jy). The peaks are 325 and 330 Jy/beam against 334.
+- With all baselines, the large outer lobes of Cen A appear, an S-shape about 8° long, and the flux within 5° rises to about 3040 and 3090 Jy.
+  The short baselines see this extended emission; the model leaves it out, which is why the calibration uses only 112–3000 m.
+- The residual after cleaning is noise-like: 0.52 Jy/beam at 97.28 MHz and 1.14 Jy/beam at 98.56 MHz, where the interference channels are.
+
+![B3.7](../figures/quiet2015/dec4_walkthrough/B3_7_cena_image.svg)
+
+*Figure B3.7. Cen A on 4 December 2015, 03:56:39–03:57:11 UT, imaged with wsclean from the pipeline's calibrator data (a check made for this document).
+Rows: 97.28 and 98.56 MHz.
+Columns: the whole 27° field with all baselines; a ±5° zoom with all baselines; the same with 36–973 λ only; the GLEAM-X model on 36–973 λ; the residual of the 36–973 λ image (±8σ).
+The first four columns share one colour scale (Jy/beam, not corrected for the primary beam).
+The ellipse at lower left is the restoring beam, about 5.4′ × 7.8′.
+Made by `scripts/dec4_walkthrough_figs_cena.py`.*
 
 ## B4. The data used for self-calibration (paper §4.1.2, §4.1.3)
 

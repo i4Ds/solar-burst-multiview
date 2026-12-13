@@ -239,3 +239,61 @@ def fig_smearing_sim(ms, table, freq_mhz=98.0, r_arcmin=41.0):
                  "Bottom: averaging over time stretches it along a circle around the centre.", fontsize=11)
     fig.tight_layout()
     return fig
+
+
+def fig_cena(prefix, mhz={76: 97.28, 77: 98.56}):
+    """B3.7: Cen A imaged with wsclean (a check, P-AIRCARS does not image the calibrator). prefix[c] is the
+    wsclean -name stem; expects <stem>_CORRECTED (all baselines), <stem>_CORRUV (36-973 lambda) and
+    <stem>_MODEL (MODEL_DATA, 36-973 lambda) images. Returns the figure and per-channel numbers."""
+    from astropy.io import fits
+    from astropy.wcs import WCS
+    from matplotlib.colors import AsinhNorm
+    from matplotlib.patches import Ellipse, Rectangle
+
+    def load(c, what, kind="image"):
+        h = fits.open(f"{prefix[c]}_{what}-{kind}.fits")[0]
+        return h.data[0, 0], h.header
+
+    def cena_flux(img, hdr, r_deg=2.0):
+        """Sum within r_deg of the centre (Jy/beam -> Jy, divided by the beam area in pixels)."""
+        n = img.shape[0]; y, x = np.mgrid[:n, :n] - n // 2
+        pix = abs(hdr["CDELT1"])
+        beam = np.pi * hdr["BMAJ"] * hdr["BMIN"] / (4 * np.log(2)) / pix ** 2
+        return img[np.hypot(x, y) * pix < r_deg].sum() / beam
+
+    fig = plt.figure(figsize=(22, 9))
+    rows = []
+    for r, c in enumerate((76, 77)):
+        dat, h = load(c, "CORRECTED"); duv, _ = load(c, "CORRUV"); mod, _ = load(c, "MODEL")
+        res, _ = load(c, "CORRUV", "residual")
+        wcs = WCS(h).celestial
+        n = dat.shape[0]
+        rms = 1.4826 * np.median(np.abs(res - np.median(res)))
+        rows.append((c, dat.max(), duv.max(), mod.max(), cena_flux(dat, h, 5), cena_flux(duv, h, 5), cena_flux(mod, h, 5), rms))
+        zoom = 300                                    # +-5 deg
+        sl = slice(n // 2 - zoom, n // 2 + zoom)
+        norm = AsinhNorm(linear_width=3 * rms, vmin=-3 * rms, vmax=dat[sl, sl].max())
+        a = fig.add_subplot(2, 5, 5 * r + 1, projection=wcs)
+        a.imshow(dat, origin="lower", cmap="inferno", norm=norm, rasterized=True)
+        a.add_patch(Rectangle((n // 2 - zoom, n // 2 - zoom), 2 * zoom, 2 * zoom, fill=False, ec="c"))
+        a.set_title(f"{mhz[c]} MHz: whole field, 27° × 27°\n(all baselines)", fontsize=10)
+        a.coords[0].set_axislabel("RA"); a.coords[1].set_axislabel("Dec")
+        panels = ((dat, "calibrated data, all baselines"), (duv, "calibrated data, 36–973 λ only"),
+                  (mod, "GLEAM-X model, 36–973 λ"), (res, "residual of the 36–973 λ image"))
+        for k, (img, ttl) in enumerate(panels):
+            a = fig.add_subplot(2, 5, 5 * r + 2 + k, projection=wcs[sl, sl])
+            last = k == 3
+            im = a.imshow(img[sl, sl], origin="lower", cmap="RdBu_r" if last else "inferno", rasterized=True,
+                          norm=None if last else norm, vmin=-8 * rms if last else None, vmax=8 * rms if last else None)
+            a.set_title(f"{mhz[c]} MHz: {ttl}\n(zoom ±5°)", fontsize=10)
+            a.coords[0].set_axislabel("RA"); a.coords[1].set_axislabel(" ")
+            a.add_patch(Ellipse((40, 40), h["BMIN"] / abs(h["CDELT1"]), h["BMAJ"] / abs(h["CDELT1"]),
+                                angle=-h["BPA"], fc="none", ec="c" if not last else "k"))
+            if k in (0, 3):
+                plt.colorbar(im, ax=a, fraction=0.046, pad=0.02).set_label("Jy/beam" if k == 0 else "Jy/beam (±8σ)")
+    fig.suptitle("B3.7  Cen A, 4 Dec 2015 03:56:39–03:57:11 UT (32 s), imaged with wsclean from the pipeline's calibrator data "
+                 "(Stokes I, Briggs 0, not corrected for the primary beam; same colour scale in the first four columns).\n"
+                 "A check made for this document; P-AIRCARS itself does not image the calibrator. The model only covers "
+                 "36–973 λ (112–3000 m): the short baselines also see the extended lobes, which the model leaves out.", fontsize=11)
+    fig.tight_layout()
+    return fig, rows

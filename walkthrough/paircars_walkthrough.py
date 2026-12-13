@@ -506,6 +506,32 @@ for a in ax:
 plt.tight_layout()
 
 # %% [markdown]
+# ### B3.7 Check: an image of Cen A (not a pipeline step)
+# P-AIRCARS never images the calibrator. Here we do, to see that the Cen A calibration (B3.5) makes sense:
+# wsclean on the calibrated data (CORRECTED_DATA) with all baselines, then only on the baselines the model is
+# valid for (36–973 λ, B3.2), and the GLEAM-X model (MODEL_DATA) on the same baselines. Stokes I, Briggs 0,
+# 1600 × 1600 pixels of 1′ (27°), no primary-beam correction.
+#
+# What to look for: on 36–973 λ the data should match the model (the doc's run: within 8 % at 97.28 MHz and
+# 3 % at 98.56 MHz, peaks 325–330 against 334 Jy/beam). With all baselines the large outer lobes appear
+# (about 3000 Jy within 5°, against ~680 Jy): the short baselines see them, the model leaves them out.
+
+# %%
+CENA = {}
+for c in CHANS:
+    CENA[c] = f"{WT}/cena_image_{c}"
+    base = (f"wsclean -size 1600 1600 -scale 1amin -weight briggs 0 -pol I -niter 30000 -mgain 0.8 "
+            f"-auto-threshold 3 -auto-mask 6 -multiscale -no-update-model-required -j {NCPU}")
+    cut = "-minuv-l 36.3 -maxuv-l 972.8"
+    for col, tag, extra in (("CORRECTED_DATA", "CORRECTED", ""), ("CORRECTED_DATA", "CORRUV", cut), ("MODEL_DATA", "MODEL", cut)):
+        if not os.path.exists(f"{CENA[c]}_{tag}-image.fits"):
+            assert run_wsclean(f"{base} {extra} -name {CENA[c]}_{tag} -data-column {col} {CAL[c]}", "paircarswsclean") == 0
+fig, rows = wt_figs.fig_cena(CENA)
+for c, pd, pu, pm, fd, fu, fm, rms in rows:
+    print(f"ch{c}: peak all {pd:.0f}, 36-973 lambda {pu:.0f}, model {pm:.0f} Jy/beam; within 5 deg: all {fd:.0f}, "
+          f"36-973 lambda {fu:.0f}, model {fm:.0f} Jy (data/model {fu / fm:.3f}); residual rms {rms:.2f} Jy/beam")
+
+# %% [markdown]
 # ## B4. The Sun: data for self-calibration
 #
 # ### B4.1 Five snapshots, one per minute (`do_target_split.py`, `ms_metadata.py:66`)
