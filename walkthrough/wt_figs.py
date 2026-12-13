@@ -52,8 +52,8 @@ def fig_smearing(ms, table, freq_mhz=98.0, psf_arcsec=310.0):
     fig, ax = plt.subplots(1, 4, figsize=(19, 4.6))
     a = ax[0]
     cross = a1 != a2
-    a.plot(uvw0[cross, 0] / lam, uvw0[cross, 1] / lam, ",", color="0.6")
-    a.plot(-uvw0[cross, 0] / lam, -uvw0[cross, 1] / lam, ",", color="0.6")
+    a.plot(uvw0[cross, 0] / lam, uvw0[cross, 1] / lam, ",", color="0.6", rasterized=True)
+    a.plot(-uvw0[cross, 0] / lam, -uvw0[cross, 1] / lam, ",", color="0.6", rasterized=True)
     a.plot(track[:, 0], track[:, 1], "-", color="tab:red", lw=3)
     a.add_patch(plt.Rectangle((track[:, 0].min() - 15, track[:, 1].min() - 15),
                               np.ptp(track[:, 0]) + 30, np.ptp(track[:, 1]) + 30, fill=False, ec="tab:red"))
@@ -61,7 +61,7 @@ def fig_smearing(ms, table, freq_mhz=98.0, psf_arcsec=310.0):
     a.set_title("(a) uv plane: every baseline, one 0.5 s step\nred: longest baseline over the scan")
 
     a = ax[1]
-    a.plot(track[:, 0], track[:, 1], ".", color="0.5", ms=3, label="one point per 0.5 s")
+    a.plot(track[:, 0], track[:, 1], ".", color="0.5", ms=3, label="one point per 0.5 s", rasterized=True)
     a.plot(track[:4, 0], track[:4, 1], "o-", color="tab:blue", ms=5, label="2 s: averaged into one point")
     a.plot(track[:20, 0], track[:20, 1], "-", color="tab:orange", lw=3, alpha=0.6, label="10 s: one image")
     d2 = np.hypot(*(track[4, :2] - track[0, :2]))
@@ -162,5 +162,80 @@ def fig_reset(ms_raw, ms_reset, table):
     a.set_xlabel("seconds since the first time step"); a.set_ylabel("fraction flagged")
     a.set_title("per 0.5 s step: the bad first and last steps are unflagged too\n(quack flags them again later, B2.4)")
     a.legend(fontsize=8, loc="center right")
+    fig.tight_layout()
+    return fig
+
+
+def _uv_at(ms, table, dt_s):
+    """uvw (m) of every cross baseline at the first time step of the MS shifted by dt_s seconds,
+    from the tile positions and the phase centre (matches the MS UVW to < 1 m)."""
+    from astropy.time import Time
+    pos = table(ms + "/ANTENNA", ack=False).getcol("POSITION")
+    ra, dec = table(ms + "/FIELD", ack=False).getcol("PHASE_DIR")[0, 0]
+    t = table(ms, ack=False)
+    a1 = t.getcol("ANTENNA1", 0, NBL); a2 = t.getcol("ANTENNA2", 0, NBL); t0 = t.getcol("TIME", 0, 1)[0]
+    t.close()
+    m = a1 != a2
+    X, Y, Z = (pos[a1[m]] - pos[a2[m]]).T
+    out = []
+    for dt in np.atleast_1d(dt_s):
+        H = Time((t0 + dt) / 86400, format="mjd", scale="utc").sidereal_time("apparent", "greenwich").rad - ra
+        u = np.sin(H) * X + np.cos(H) * Y
+        v = -np.sin(dec) * np.cos(H) * X + np.sin(dec) * np.sin(H) * Y + np.cos(dec) * Z
+        out.append((u, v))
+    return np.array(out)          # (samples, 2, baselines)
+
+
+def _dirty(us, vs, umid, vmid, l0, m0, half_arcmin=12, n=81):
+    """Dirty image of a 1 Jy point source at (l0, m0) (radians) on a window around it.
+    us, vs: (samples, baselines) in wavelengths, averaged into one visibility per baseline;
+    umid, vmid: where the averaged visibility is put (the middle sample). Peak 1 when nothing smears."""
+    vis = np.exp(-2j * np.pi * (us * l0 + vs * m0)).mean(0)
+    ax = np.radians(np.linspace(-half_arcmin, half_arcmin, n) / 60)
+    L, M = np.meshgrid(l0 + ax, m0 + ax)
+    img = np.zeros(L.size)
+    for i in range(0, len(vis), 1500):
+        s = slice(i, i + 1500)
+        img += np.real(np.exp(2j * np.pi * (np.outer(L.ravel(), umid[s]) + np.outer(M.ravel(), vmid[s]))) @ vis[s])
+    return (img / len(vis)).reshape(n, n)
+
+
+def fig_smearing_sim(ms, table, freq_mhz=98.0, r_arcmin=41.0):
+    """B2.4: what smearing does to a point source, simulated with this observation's baselines.
+    Top: averaging over channel width (radial streak). Bottom: averaging over time (arc around the centre).
+    A 1 Jy point source at the centre and one r_arcmin away (the edge of the region P-AIRCARS protects)."""
+    lam0 = C / (freq_mhz * 1e6)
+    pa = np.radians(45)
+    l0, m0 = np.radians(r_arcmin / 60) * np.sin(pa), np.radians(r_arcmin / 60) * np.cos(pa)
+    base = _uv_at(ms, table, [0.0])[0] / lam0
+    rows = [("channel width", [0.16, 3.0, 30.0], "MHz"), ("averaging time", [2.0, 98.0, 14400.0], "s")]
+    fig, ax = plt.subplots(2, 4, figsize=(17, 8.6))
+    ref = _dirty(base[0][None], base[1][None], base[0], base[1], 0.0, 0.0)
+    for r, (what, vals, unit) in enumerate(rows):
+        a = ax[r, 0]
+        ext = [-12, 12, -12, 12]
+        a.imshow(ref, origin="lower", extent=ext, cmap="inferno", vmin=-0.2, vmax=1)
+        a.set_title("source at the centre:\nnever smeared", fontsize=10)
+        a.set_xlabel("arcmin"); a.set_ylabel(f"{what}\n\narcmin")
+        for c, val in enumerate(vals):
+            if unit == "MHz":
+                f = freq_mhz + np.linspace(-val / 2, val / 2, 15)
+                us = np.array([base[0] * ff / freq_mhz for ff in f]); vs = np.array([base[1] * ff / freq_mhz for ff in f])
+            else:
+                uv = _uv_at(ms, table, np.linspace(-val / 2, val / 2, 41 if val > 1000 else 5)) / lam0
+                us, vs = uv[:, 0], uv[:, 1]
+            img = _dirty(us, vs, us[len(us) // 2], vs[len(vs) // 2], l0, m0)
+            a = ax[r, c + 1]
+            a.imshow(img, origin="lower", extent=ext, cmap="inferno", vmin=-0.2, vmax=1)
+            a.annotate("", xy=(-9 * np.sin(pa), -9 * np.cos(pa)), xytext=(-5 * np.sin(pa), -5 * np.cos(pa)),
+                       arrowprops=dict(arrowstyle="->", color="w"))
+            a.text(-11, -11, "towards the centre", color="w", fontsize=8)
+            lbl = f"{val / 3600:g} h" if unit == "s" and val >= 3600 else f"{val:g} {unit}"
+            a.set_title(f"{what} {lbl}: peak kept {img.max():.2f}", fontsize=10)
+            a.set_xlabel("arcmin")
+    fig.suptitle(f"A point source {r_arcmin:.0f}′ from the image centre, imaged with this observation's baselines "
+                 f"({freq_mhz:.0f} MHz). Columns: what is used, the P-AIRCARS limit, and an exaggerated value.\n"
+                 "Top: averaging over frequency stretches it along the line to the centre. "
+                 "Bottom: averaging over time stretches it along a circle around the centre.", fontsize=11)
     fig.tight_layout()
     return fig

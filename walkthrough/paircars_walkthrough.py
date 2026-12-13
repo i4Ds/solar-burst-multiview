@@ -42,6 +42,9 @@ import glob, os, shutil, subprocess, sys, time
 import numpy as np
 import matplotlib.pyplot as plt
 from astropy.io import fits
+from matplotlib_inline.backend_inline import set_matplotlib_formats
+set_matplotlib_formats("svg")                 # vector plots: text stays sharp when zoomed
+plt.rcParams["svg.fonttype"] = "none"
 
 # Tables are read with casatools only. python-casacore in the same process as casatools kills the
 # kernel without a message at the first table read (tested on calculon, 12 Dec 2026).
@@ -180,15 +183,22 @@ plt.tight_layout()
 # per channel, on the cores of one machine or on Slurm nodes. This notebook does not use Prefect: it calls the
 # same functions directly, one after another.
 #
-# **Smearing.** Each baseline measures one point of the Fourier transform of the sky (one point in the
-# *uv plane*). Its position depends on how the baseline looks from the source.
-# * *Time smearing.* As the Earth turns, that view rotates and the uv point moves along a short arc.
-#   Averaging over time averages along the arc, so sources away from the image centre are stretched into
-#   arcs around the centre and lose peak brightness. The effect is zero at the centre and grows with the
-#   distance from it, with baseline length and with averaging time.
-# * *Bandwidth smearing.* One **fine** channel (here 160 kHz, not the 1.28 MHz coarse channel) spans a range of
-#   wavelengths, so the uv point is spread along a radial line; sources away from the centre are stretched
-#   radially. Averaging fine channels together makes this worse.
+# **Smearing.**
+# *What a baseline measures.* A baseline B metres long, at wavelength λ, responds to a pattern of stripes
+# (fringes) on the sky, like a grating, λ/B radians apart. The visibility says how much of the sky's brightness
+# lines up with those stripes. The **uv point** (u, v) is the baseline as seen from the source, in wavelengths;
+# its length is B/λ. For the longest baseline B/λ = 2869 m / 3.06 m ≈ 937 wavelengths: stripes 3.7′ apart.
+# At the image centre (*phase centre*) every pattern has a stripe; a source 41′ out sits on stripe 11.
+# * *Bandwidth smearing.* One fine channel (here 160 kHz; a coarse channel is 1.28 MHz) contains a range of
+#   wavelengths, so a range of stripe spacings: like rulers with slightly different ticks laid from the same
+#   zero, they agree near zero and disagree far away. Averaging over the channel therefore partly cancels a
+#   distant source, stretching it along the line to the centre (only the spacing changes, not the direction).
+#   Here 160 kHz is 0.16 % of 98 MHz: stripe 11 moves by 0.018 stripe, negligible (a coarse channel: 0.14).
+# * *Time smearing.* As the Earth turns, the stripe pattern rotates about the centre. Averaging adds rotated
+#   copies, which disagree further out, now along a circle around the centre. In the 291 s scan the longest
+#   baseline's uv point moves 9 wavelengths, about 1 % of its length (figure below, b); a 2 s step: 0.06.
+#
+# The second figure below simulates both on a point source with this observation's baselines.
 #
 # **Which loss.** Smearing spreads a source's flux over a larger patch, so its *peak brightness* in the image
 # drops (the total flux stays). P-AIRCARS (`utils/calibration.py` 670–762) computes the longest averaging that
@@ -240,6 +250,7 @@ print("max time without solar-motion smearing:  ", max_time_solar_smearing(SUN_M
 QUACK = int(4.0 / 0.5)
 print("quack timestamps:", QUACK)
 wt_figs.fig_smearing(SUN_MS, wt.table);
+wt_figs.fig_smearing_sim(SUN_MS, wt.table);
 wt_figs.fig_quack(SUN_MS, wt.table);
 
 

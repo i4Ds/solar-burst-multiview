@@ -33,7 +33,7 @@ Each dipole has two arms at right angles: one east-west, called **X**, and one n
 The two arms are the **feeds**.
 They pick up two perpendicular components of the incoming radio wave.
 
-![A1](../figures/quiet2015/dec4_walkthrough/A1_array.png)
+![A1](../figures/quiet2015/dec4_walkthrough/A1_array.svg)
 
 *Figure A1. Where the 128 tiles stood on 4 December 2015, from the Sun measurement set.
 Most tiles sit in a dense core of about 100 m; the rest spread out to about 1.5 km, which sets the longest baselines (A2).
@@ -80,7 +80,7 @@ What is left after the model is removed is the **residual**.
 The **dynamic range** of an image is its peak divided by σ.
 A higher dynamic range means a cleaner image.
 
-![A2](../figures/quiet2015/dec4_walkthrough/A2_baselines.png)
+![A2](../figures/quiet2015/dec4_walkthrough/A2_baselines.svg)
 
 *Figure A2a. The baselines of one 0.5 s snapshot (03:50:13 UT, 97.28 MHz), before any calibration.
 Left: the uv plane; each dot is one baseline, seen from both ends.
@@ -91,7 +91,7 @@ By about 100 λ the disc is resolved out, and only its finer structure and noise
 This is why the notebook uses short baselines to follow the Sun's total flux (B2).
 Red: baselines that involve a broken tile.*
 
-![A2b](../figures/quiet2015/dec4_walkthrough/A2b_clean.png)
+![A2b](../figures/quiet2015/dec4_walkthrough/A2b_clean.svg)
 
 *Figure A2b. Cleaning, on the final 10 s image at 98.56 MHz (B8.4).
 Left: the image.
@@ -145,7 +145,7 @@ In principle it can be corrected, and some software does that and keeps them.
 Near the edges, though, signal from the neighbouring coarse channel can also leak in.
 P-AIRCARS takes the safe choice and drops them.
 
-![A3](../figures/quiet2015/dec4_walkthrough/A3_channels.png)
+![A3](../figures/quiet2015/dec4_walkthrough/A3_channels.svg)
 
 *Figure A3. Top: the 24 coarse channels of the 2015 solar observations, as 12 pairs; red is the pair of this walkthrough.
 Bottom: the Sun's raw spectrum across coarse channels 76 and 77, one bar per 160 kHz fine channel.
@@ -198,7 +198,7 @@ Circular polarisation (V) of solar radio emission carries information on the cor
 **Polarisation leakage** is an instrumental error.
 Small differences between the X and Y feeds make part of Stokes I appear as false Q, U or V.
 
-![A5](../figures/quiet2015/dec4_walkthrough/A5_stokes.png)
+![A5](../figures/quiet2015/dec4_walkthrough/A5_stokes.svg)
 
 *Figure A5. The four Stokes images of the final 10 s at 98.56 MHz, after all calibration (B8).
 Q, U and V are shown on a colour scale of ±5 % of the peak of I.
@@ -210,7 +210,7 @@ How much of that is real and how much is remaining leakage is what the polarisat
 An **observation** is one continuous recording of one source, identified by its **obsid**.
 Radio astronomers also call it a **scan**.
 The obsid is the start time in GPS seconds.
-For example, 1133236216 is 4 December 2015, 03:50:00 UT.
+For example, 1133236216 is 4 December 2015, 03:49:59 UT (GPS time runs 17 s ahead of UT in 2015).
 The **metafits** file of an observation lists its setup: pointing, frequencies, receiver settings and the tiles known to be broken.
 
 A **measurement set (MS)** is the standard file format for visibilities.
@@ -228,7 +228,7 @@ Each visibility also has a **flag**: true means "bad, do not use".
 **CASA** is a widely used radio-astronomy software package.
 P-AIRCARS calls many of its tasks: `split` copies part of an MS into a new one, `gaincal` and `bandpass` solve for calibration, `applycal` applies it, and `flagdata` flags.
 
-![A6](../figures/quiet2015/dec4_walkthrough/A6_timeline.png)
+![A6](../figures/quiet2015/dec4_walkthrough/A6_timeline.svg)
 
 *Figure A6. The two observations of 4 December 2015 on one time axis.
 Top: what P-AIRCARS uses: five snapshots of the Sun for self-calibration (B4.1), 32 s of Cen A for the flux scale (B3.1), and the 10 s of the final image (B8).
@@ -318,7 +318,7 @@ It differs between X and Y, so it also affects polarisation.
 The **FEE model** (fully embedded element model) is the standard computed model of the MWA tile beam; **hyperbeam** is the program that evaluates it.
 **Primary-beam correction** divides the image by this beam.
 
-![A7b](../figures/quiet2015/dec4_walkthrough/A7b_selfcal_rounds.png)
+![A7b](../figures/quiet2015/dec4_walkthrough/A7b_selfcal_rounds.svg)
 
 *Figure A7b. Intensity self-calibration of the Sun at 97.28 MHz, round by round (B5).
 Rows: the image, its clean model, and the residual.
@@ -327,7 +327,7 @@ Round 0 is calibrated with the Cen A tables only; its residual still has a stron
 Right: the dynamic range, the peak of the image divided by the noise far from the Sun.
 It rises from 155 to about 230 by round 6 and then stops improving.*
 
-![A7c](../figures/quiet2015/dec4_walkthrough/A7c_quartical_jones.png)
+![A7c](../figures/quiet2015/dec4_walkthrough/A7c_quartical_jones.svg)
 
 *Figure A7c. A QuartiCal table from our data: the full Jones matrix of each tile and fine channel, polarisation self-calibration round 1, 98.56 MHz (B7).
 The four panels are the amplitudes of the four elements.
@@ -335,7 +335,7 @@ The diagonal (XX, YY) is the gain of each feed, around 0.9.
 The off-diagonal (XY, YX) is the leakage between the feeds, typically 2–3 %, but up to 15 % and more for some tiles (note the 10 times smaller colour scale).
 Grey: flagged.*
 
-![A7](../figures/quiet2015/dec4_walkthrough/A7_gains.png)
+![A7](../figures/quiet2015/dec4_walkthrough/A7_gains.svg)
 
 *Figure A7. What calibration tables hold, shown as amplitudes.
 Left and middle: the Cen A bandpass (B3.5): one gain per tile (rows) and fine channel (columns), for the X feed.
@@ -361,7 +361,7 @@ The calibration must then be corrected by the difference.
 | --- | --- | --- |
 | Source | quiet Sun | Centaurus A |
 | Obsid | 1133236216 | 1133236576 |
-| Time (UT, 4 Dec 2015) | 03:50:00–03:54:52 | 03:55:59–03:57:51 |
+| Time (UT, 4 Dec 2015) | 03:49:59–03:54:55 | 03:55:59–03:57:51 |
 | Receiver attenuation | 14 dB | 1 dB |
 | Time step | 0.5 s | 4 s |
 | Fine channels | 160 kHz | 160 kHz |
@@ -388,7 +388,7 @@ The figure below shows it.
 We flagged these four channels in the Cen A data before running the pipeline.
 The Sun observation, made just before, does not show it.
 
-![Raw dynamic spectra of the Sun and Cen A, coarse channels 76-77](../figures/quiet2015/dec4_walkthrough/dec4_dynspec_76-77.png)
+![Raw dynamic spectra of the Sun and Cen A, coarse channels 76-77](../figures/quiet2015/dec4_walkthrough/dec4_dynspec_76-77.svg)
 
 *Raw dynamic spectra of 4 December 2015, coarse channels 76 and 77.
 A dynamic spectrum (or spectrogram) shows brightness against time (horizontal) and frequency (vertical).
@@ -603,9 +603,31 @@ The notebook does not use Prefect: it calls the same functions directly, one aft
 
 **The averaging.**
 Averaging visibilities over time or frequency makes the data smaller but blurs sources far from the image centre (**smearing**).
-Each baseline measures one point of the Fourier transform of the sky, one point in the *uv plane*. Its position depends on how the baseline looks from the source.
-- *Time smearing.* As the Earth turns, that view rotates and the uv point moves along a short arc. Averaging over time averages along the arc, so sources away from the image centre are stretched into arcs around the centre and lose peak brightness. The effect is zero at the centre and grows with the distance from it, with baseline length and with averaging time.
-- *Bandwidth smearing.* One **fine** channel (here 160 kHz, not the 1.28 MHz coarse channel) spans a range of wavelengths, so the uv point is spread along a radial line, and sources away from the centre are stretched radially. Averaging fine channels together makes this worse.
+
+*What a baseline measures.*
+A baseline B metres long, at wavelength λ, responds to a pattern of stripes (fringes) on the sky, like a grating.
+The stripes are λ/B radians apart.
+The visibility says how much of the sky's brightness lines up with those stripes.
+The **uv point** (u, v) is the baseline as seen from the source, measured in wavelengths; its length is B/λ.
+For the longest baseline, B/λ = 2869 m / 3.06 m ≈ 937 wavelengths, so its stripes are 1/937 rad = 3.7′ apart.
+At the image centre (the *phase centre*) every stripe pattern has a stripe, whatever its spacing or direction.
+Further out, a source sits on stripe number (distance / spacing): at 41′ from the centre, that is stripe 11 for the longest baseline.
+
+*Bandwidth smearing.*
+One fine channel (here 160 kHz; a coarse channel is 1.28 MHz) contains a range of frequencies, so a range of wavelengths, so a range of stripe spacings.
+Picture rulers with slightly different tick spacings, all laid down from the same zero: near zero their ticks agree, far away they do not.
+Averaging over the channel adds stripe patterns that agree at the centre and disagree further out, so the signal of a distant source partly cancels.
+Only the spacing changes, not the direction, so the source is stretched along the line to the centre (radially).
+Size here: across 160 kHz the spacing changes by 0.16 % (0.16 / 98 MHz); stripe 11 then moves by 0.018 of a stripe, which is negligible.
+Across a whole coarse channel (1.3 %) it would move 0.14 of a stripe.
+
+*Time smearing.*
+As the Earth turns, the baseline as seen from the source turns too, and its stripe pattern rotates about the centre.
+Averaging over time adds rotated copies: again they agree at the centre and disagree further out, now along a circle around the centre.
+Figure B2.4a (b) shows how far the uv point moves.
+During the whole 291 s scan, the longest baseline's uv point moves by 9 wavelengths, about 1 % of its length (937), so its stripes turn and stretch by about 1 %; one 2 s step moves it by 0.06 wavelengths.
+
+Figure B2.4c shows both effects on a simulated point source, with this observation's baselines.
 
 *Which loss.* Smearing spreads a source's flux over a larger patch, so its **peak brightness** in the image drops; the total flux stays.
 P-AIRCARS computes the longest averaging that keeps this peak loss below about 10 % (factor `R = 0.9` in the code) for a source at the edge of a region twice the solar diameter (`utils/calibration.py` 670–742).
@@ -613,7 +635,7 @@ A second time limit comes from the Sun itself: its features drift by about 2.5�
 The result is capped at 160 kHz and 2 s.
 Here Earth rotation allows about 98 s, the channel width about 3 MHz, and solar motion about an hour, so the caps (2 s, 160 kHz) decide (Figure B2.4a; notebook B2.4 prints the values).
 
-![B2.4a](../figures/quiet2015/dec4_walkthrough/B2_4_smearing.png)
+![B2.4a](../figures/quiet2015/dec4_walkthrough/B2_4_smearing.svg)
 
 *Figure B2.4a. Smearing for these data.
 (a) The uv plane: every baseline in one 0.5 s step (grey); red, the longest baseline (2.9 km) over the whole scan.
@@ -621,6 +643,15 @@ Here Earth rotation allows about 98 s, the channel width about 3 MHz, and solar 
 (c, d) Peak brightness kept by a source at the edge of the region P-AIRCARS protects (82′, twice the solar diameter at 98 MHz), against averaging time and channel width, on the longest baseline.
 The curves are scaled to P-AIRCARS's own formulas, so the 10 % line crosses them at its limits (98 s, 3.0 MHz).
 Blue lines: what was recorded, what is used, and the image length.*
+
+![B2.4c](../figures/quiet2015/dec4_walkthrough/B2_4_smearing_sim.svg)
+
+*Figure B2.4c. Simulated smearing of a 1 Jy point source 41′ from the image centre, made with this observation's baselines at 98 MHz (a simulation, not the observed data).
+Left: a source at the centre, never smeared.
+Top row: averaging over a channel of 0.16 MHz (used), 3 MHz (P-AIRCARS limit) and 30 MHz (exaggerated): the source stretches along the line to the centre.
+Bottom row: averaging over 2 s (used), 98 s (P-AIRCARS limit) and 4 h (exaggerated): it stretches along a circle around the centre.
+The peaks at the P-AIRCARS limits stay at 0.99–1.00, not 0.90, because P-AIRCARS computes its limits for the longest baseline only, while this image weights all baselines equally and most of them are short.
+So the limits are cautious for these data.*
 Here that means:
 - no averaging in frequency, because the data are already at 160 kHz;
 - 2 s in time, for the final imaging only (B8).
@@ -645,7 +676,7 @@ P-AIRCARS flags 4 s at each end of each scan (`quackmode='beg'` and `'endb'`, `p
 With 0.5 s integrations that is `quack_timestamps = int(4 s / 0.5 s) = 8` time steps.
 When it picks the data to split, `get_timeranges` also leaves out quack + 1 = 9 time steps at each end (B3.1).
 
-![B2.4b](../figures/quiet2015/dec4_walkthrough/B2_4_quack.png)
+![B2.4b](../figures/quiet2015/dec4_walkthrough/B2_4_quack.svg)
 
 *Figure B2.4b. Raw amplitude on the 10–100 m baselines at the start and end of the Sun scan, one point per 0.5 s step.
 Red squares: steps the archive flagged. Orange: the 4 s P-AIRCARS flags (quack); light orange: the extra 0.5 s that `get_timeranges` leaves out.*
@@ -668,7 +699,7 @@ The self-calibrated Sun then had the same total flux (within 1 %).
 Its PSF was larger, though (337″ against 310″), and its peak 16 % higher.
 Fewer tiles mean fewer long baselines, hence lower resolution, and a larger PSF puts more flux into one beam.
 
-![B2.5](../figures/quiet2015/dec4_walkthrough/B2_5_reset.png)
+![B2.5](../figures/quiet2015/dec4_walkthrough/B2_5_reset.svg)
 
 *Figure B2.5. Flags of the Sun MS before and after the reset.
 Left, per tile: the 10 broken tiles were fully flagged (red), every other tile 8 %, which are its baselines to those 10. After the reset nothing is flagged.

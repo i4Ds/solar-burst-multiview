@@ -7,6 +7,8 @@ import os
 
 import matplotlib
 matplotlib.use("Agg")
+import matplotlib.pyplot as _plt
+_plt.rcParams["svg.fonttype"] = "none"   # real text in the SVG: sharp when zoomed
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
@@ -24,7 +26,7 @@ FIG = REPO_ROOT / "figures/quiet2015/dec4_walkthrough"
 
 
 def save(fig, name):
-    fig.savefig(FIG / name, dpi=100)
+    fig.savefig(FIG / name, dpi=150)
     plt.close(fig)
     print(FIG / name)
 
@@ -64,7 +66,7 @@ b.set_yscale("log"); b.set_ylabel("raw amplitude, median over\nbaselines and cha
 b.set_title("Raw signal (correlator units) through both observations: one point per time step.\nThe two levels cannot be compared directly: the Sun was recorded with 13 dB (×20) more receiver attenuation than Cen A (A8)")
 b.legend(); b.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M")); b.xaxis.set_major_locator(mdates.MinuteLocator())
 b.set_xlabel("UT, 4 December 2015")
-save(fig, "A6_timeline.png")
+save(fig, "A6_timeline.svg")
 
 # A7b: intensity self-calibration round by round -------------------------------------------------
 pre = glob.glob(f"{W}/*ch_76*selfcal_int/intselfcal_*_selfcal_0_I_image.fits")[0].replace("_0_I_image.fits", "")
@@ -110,7 +112,7 @@ a.set_xlabel("self-calibration round"); a.set_ylabel("dynamic range = peak / noi
 a.set_title("The image improves round by round"); a.grid(alpha=0.3)
 fig.suptitle("A7b. Intensity self-calibration of the Sun, coarse channel 76 (B5). Each round: image → clean model → solve the gains against "
              "that model → apply → image again.\nRound 0 is calibrated with the Cen A tables only. Dashed: optical Sun.")
-save(fig, "A7b_selfcal_rounds.png")
+save(fig, "A7b_selfcal_rounds.svg")
 print("rounds", [(int(r), round(dr)) for r, _, _, dr in stats])
 
 # A7c: the QuartiCal Jones matrices --------------------------------------------------------------
@@ -135,4 +137,4 @@ ax[0].set_ylabel("tile index")
 fig.suptitle("A7c. What QuartiCal solves: one 2 × 2 complex Jones matrix per tile and fine channel (polarisation self-calibration, round 1, "
              "coarse channel 77, B7).\nShown: the amplitude of each of the four elements. Diagonal: the feed gains. Off-diagonal: the leakage "
              "between the feeds (note the 10× smaller colour scale). Grey: flagged.")
-save(fig, "A7c_quartical_jones.png")
+save(fig, "A7c_quartical_jones.svg")

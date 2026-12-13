@@ -2,12 +2,14 @@
 """Illustrations for Part A of docs/paircars-walkthrough-dec4.md, all from the 4 Dec 2015 data
 (coarse channels 76-77) and the kept P-AIRCARS run, as copied to the Mac.
 Reads P-AIRCARS-data/walkthrough/paircars (override with PAIRCARS_P) and
-data/quiet2015/dec4_walkthrough/dynspec_76-77.npz. Writes figures/quiet2015/dec4_walkthrough/A*.png."""
+data/quiet2015/dec4_walkthrough/dynspec_76-77.npz. Writes figures/quiet2015/dec4_walkthrough/A*.svg."""
 import glob
 import os
 
 import matplotlib
 matplotlib.use("Agg")
+import matplotlib.pyplot as _plt
+_plt.rcParams["svg.fonttype"] = "none"   # real text in the SVG: sharp when zoomed
 import matplotlib.pyplot as plt
 import numpy as np
 from astropy.io import fits
@@ -26,7 +28,7 @@ C = 299792458.0
 
 
 def save(fig, name):
-    fig.savefig(FIG / name, dpi=100)
+    fig.savefig(FIG / name, dpi=150)
     plt.close(fig)
     print(FIG / name)
 
@@ -64,7 +66,7 @@ for n, x, y in zip(names, east, north):
         ax[1].annotate(n.replace("Tile", ""), (x, y), fontsize=7, color="tab:red", xytext=(3, 3), textcoords="offset points")
 ax[0].legend(loc="lower left")
 fig.suptitle("A1. The MWA in 2015: 128 tiles. Red: the 11 tiles the observatory marked as broken on 4 Dec 2015 (B2, B3.2)")
-save(fig, "A1_array.png")
+save(fig, "A1_array.svg")
 
 # A2: baselines, uv plane, amplitude vs baseline -------------------------------------------------
 s = one_snapshot(SUN)
@@ -76,7 +78,7 @@ okrow = ~s["flag"][:, 1:7, 0].any(1)
 badrow = np.isin(np.array(names)[s["a1"]], list(BAD)) | np.isin(np.array(names)[s["a2"]], list(BAD))
 fig, ax = plt.subplots(1, 3, figsize=(18, 5.6), constrained_layout=True)
 u, v = s["uvw"][:, 0] / lam, s["uvw"][:, 1] / lam
-ax[0].plot(np.r_[u, -u], np.r_[v, -v], ",", color="k")
+ax[0].plot(np.r_[u, -u], np.r_[v, -v], ",", color="k", rasterized=True)
 ax[0].set_aspect("equal"); ax[0].set_xlim(-600, 600); ax[0].set_ylim(-600, 600)
 ax[0].set_xlabel("u (wavelengths, λ)"); ax[0].set_ylabel("v (λ)")
 ax[0].set_title("uv plane of one 0.5 s snapshot at 97.28 MHz\n(each dot is one baseline; ±600 λ shown)")
@@ -88,14 +90,14 @@ for (x, lab, c), yf in zip(((10, "10 λ: shortest used\nin self-cal (B5.1)", "ta
                                                bbox=dict(fc="w", ec="none", alpha=0.8))
 ax[1].set_title("8128 baselines: how long they are")
 sel = okrow & ~badrow
-ax[2].loglog(uvm[sel] / lam, amp[sel], ".", ms=2, alpha=0.4, color="tab:orange", label="good tiles")
-ax[2].loglog(uvm[badrow] / lam, amp[badrow], ".", ms=2, alpha=0.4, color="tab:red", label="baselines with a broken tile")
+ax[2].loglog(uvm[sel] / lam, amp[sel], ".", ms=2, alpha=0.4, color="tab:orange", label="good tiles", rasterized=True)
+ax[2].loglog(uvm[badrow] / lam, amp[badrow], ".", ms=2, alpha=0.4, color="tab:red", label="baselines with a broken tile", rasterized=True)
 ax[2].set_xlabel("baseline length (λ)"); ax[2].set_ylabel("raw amplitude |XX| (correlator units)")
 ax[2].set_title("Raw visibility amplitude of the Sun vs baseline length\nthe disc is seen whole below ~30 λ and resolved out by ~100 λ")
 ax[2].legend(markerscale=6)
 from astropy.time import Time
 fig.suptitle(f"A2. Baselines on 4 Dec 2015, one snapshot at {Time(s['time'] / 86400, format='mjd').datetime:%H:%M:%S} UT, coarse channel 76 (raw data, before calibration)")
-save(fig, "A2_baselines.png")
+save(fig, "A2_baselines.svg")
 
 # A3: coarse channels and fine channels -----------------------------------------------------------
 pairs = [(62, 63), (69, 70), (76, 77), (84, 85), (93, 94), (103, 104), (113, 114), (125, 126), (139, 140), (153, 154), (169, 170), (187, 188)]
@@ -119,7 +121,7 @@ for i in range(len(f)):
 ax[1].set_ylim(0, spec.max() * 1.3); ax[1].set_xlabel("frequency (MHz)"); ax[1].set_ylabel("raw amplitude, median (correlator units)")
 ax[1].set_title("Inside one pair: the Sun's raw spectrum per fine channel (median over all baselines and time). Grey: edge channels P-AIRCARS drops (B3.1)\nNote: in these data the edge and centre channels are *higher*, not lower (see A3 text)")
 fig.suptitle("A3. Coarse channels and fine channels")
-save(fig, "A3_channels.png")
+save(fig, "A3_channels.svg")
 
 # A2b: image = clean model (convolved) + residual; A5: Stokes I Q U V ------------------------
 imdir = glob.glob(f"{OUT}/1133236216_target/imagedir_*")[0]
@@ -144,7 +146,7 @@ for a, d, t, cm in ((ax[0], img, "image (what you see)", "inferno"), (ax[1], mod
 ax[0].text(-40, 36, f"peak {np.nanmax(img):.0f} Jy/beam", color="w")
 ax[2].text(-40, 36, f"residual range ±{np.nanmax(abs(res[sl, sl])):.1f} Jy/beam", color="k")
 fig.suptitle("A2. Cleaning: the final 10 s Stokes I image at 98.56 MHz (03:52:26.5 UT, B8.4) = clean model blurred by the clean beam + residual.  Dashed: optical Sun (radius 16′)")
-save(fig, "A2b_clean.png")
+save(fig, "A2b_clean.svg")
 
 fig, ax = plt.subplots(1, 4, figsize=(20, 5), constrained_layout=True)
 pb = fits.getdata(glob.glob(f"{imdir}/pbcor_images/*98.56*.fits")[0])[:, 0]
@@ -161,7 +163,7 @@ for k, (a, name) in enumerate(zip(ax, "IQUV")):
     a.add_patch(plt.Circle((0, 0), 16, fill=False, color="c", lw=1, ls="--"))
     a.set_xlabel("arcmin")
 fig.suptitle("A5. The four Stokes images of the same 10 s at 98.56 MHz, after all calibration (B8). The quiet Sun is almost unpolarised: Q, U, V are a few % of I")
-save(fig, "A5_stokes.png")
+save(fig, "A5_stokes.svg")
 
 # A7: calibration tables: Cen A bandpass per tile and fine channel; self-cal gains per snapshot --
 def cparam(path):
@@ -190,4 +192,4 @@ ax[2].xaxis.set_major_locator(mdates.MinuteLocator()); ax[2].xaxis.set_major_for
 ax[2].set_ylabel("|gain| XX, divided by the median (B5.3 step 5)")
 ax[2].set_title("Intensity self-calibration, round 9, coarse channel 76:\none gain per tile at each of the 5 snapshots (one line per tile)")
 fig.suptitle("A7. What a calibration table holds: one complex gain per tile, feed, and fine channel (bandpass) or time (gain). Shown: the amplitude")
-save(fig, "A7_gains.png")
+save(fig, "A7_gains.svg")
