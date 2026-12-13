@@ -50,6 +50,7 @@ from casatasks import (mstransform, split, initweights, flagdata, flagmanager, b
 
 sys.path.insert(0, os.environ.get("WALKTHROUGH_DIR", os.path.expanduser("~/mwa/walkthrough")))
 import wt
+import wt_figs                      # the B2.4 and B2.5 illustrations
 from wt import CH, COL
 
 from paircars.utils import basic_utils
@@ -194,15 +195,25 @@ plt.tight_layout()
 # keeps this peak loss below ~10 % (factor `R = 0.9` in the code) for a source at the edge of a region twice the
 # solar diameter, plus a second time limit: features on the Sun drift by about
 # 2.5″ per minute, and the drift is kept below half a resolution element. It then caps the result at 160 kHz
-# and 2 s. The cell below prints the three limits. From the formulas, Earth rotation should allow about 2 min
-# and solar motion much longer, so the 2 s cap is expected to decide (the printed values are the check).
+# and 2 s. The cell below prints the three limits. Here Earth rotation allows ~98 s, the channel width
+# ~3 MHz, and solar motion about an hour, so the caps (2 s, 160 kHz) decide.
 #
-# **Quack.** The first data of an observation can be bad. The metafits says how long for these data:
-# `QUACKTIM = 0.5` ("seconds of bad data after observation starts"), i.e. only the first 0.5 s integration.
-# The likely reason (not confirmed here) is that each tile's analogue beamformer switches to the new pointing
-# when the observation starts, so the first integration mixes data from before and after the switch.
-# P-AIRCARS is more cautious: it flags 4 s at the start *and* the end, a generic precaution (the observatory
-# marks nothing bad at the end). That removes ~9 s of 296 s, about 3 %. CASA calls this flagging *quack* (`flagdata(mode='quack')`; the name is just CASA jargon).
+# The first figure below shows it: (a, b) how far the longest baseline moves in the uv plane during the scan,
+# and that a 2 s step is a tiny part of that; (c, d) how much peak brightness a source at the edge of the
+# region keeps for a given averaging time or channel width, with the P-AIRCARS limits and the values used.
+#
+# **Quack.** The first and last data of an observation can be bad. For this Sun scan:
+# * The metafits says `QUACKTIM = 0.5` ("seconds of bad data after observation starts").
+# * In the archived MS the first 0.5 s step is fully flagged, and its short-baseline amplitude is 2.7× that of
+#   the steps after it. The last two steps (1 s) are fully flagged too, with an amplitude 1.3× higher.
+#   (Second figure below.)
+# * Why these steps are bad is not confirmed here. A likely reason at the start is that each tile's analogue
+#   beamformer switches to the new pointing as the observation begins, so the first step mixes data from
+#   before and after the switch.
+#
+# P-AIRCARS is more cautious than the archive: it flags 4 s at the start and at the end, ~9 s of 291 s (3 %).
+# This matters because the reset (B2.5) removes the archive's flags, including those on the bad steps.
+# CASA calls this flagging *quack* (`flagdata(mode='quack')`; the name is just CASA jargon).
 # P-AIRCARS flags 4 s at each end (`quackmode='beg'` and `'endb'`, `pipeline/flagging.py` 156–191).
 # With 0.5 s integrations that is `quack_timestamps = int(4 s / 0.5 s) = 8` time steps. `get_timeranges`
 # also leaves them out when it picks the data to split: it drops quack + 1 = 9 time steps at each end (B3.1).
@@ -228,6 +239,8 @@ print("max time without Earth-rotation smearing:", calc_time_smearing_timewidth(
 print("max time without solar-motion smearing:  ", max_time_solar_smearing(SUN_MS), "s  -> used 2 s (cap)")
 QUACK = int(4.0 / 0.5)
 print("quack timestamps:", QUACK)
+wt_figs.fig_smearing(SUN_MS, wt.table);
+wt_figs.fig_quack(SUN_MS, wt.table);
 
 
 def one_chunk(chunks, what):
@@ -240,7 +253,7 @@ def one_chunk(chunks, what):
 # %% [markdown]
 # ### B2.5 Reset flags and weights (`master_flow.py:954`, `casatasks.py:39 reset_weights_and_flags`)
 # Before anything else, P-AIRCARS **unflags the whole input MS** and resets its weights, unless the MS carries a
-# `.reset` marker. For the Sun this clears every flag in the raw data, including the 11 tiles the observatory
+# `.reset` marker. For the Sun this clears every flag in the raw data, including the 10 tiles the observatory
 # flagged: they take part in the self-calibration and are only flagged again in the target data (B8.3).
 # The Cen A copy carries `.reset`, so its flags (the interference channels) are kept.
 #
@@ -258,7 +271,16 @@ if not os.path.exists(f"{SUN_IN}/.reset"):
 print("Cen A has .reset:", os.path.exists(f"{CAL_SRC}/.reset"), "-> its flags are kept")
 wt.print_ms(SUN_MS, "Sun, raw")
 wt.print_ms(SUN_IN, "Sun, after the reset")
+SUN_RAW = SUN_MS
 SUN_MS = SUN_IN                        # every later step reads the reset copy, as the pipeline does
+
+# %% [markdown]
+# Flags before and after the reset. Left: per tile, the 10 broken tiles were fully flagged (red), and every
+# other tile 8 %, which are its baselines to those 10. Right: per 0.5 s step, 15.4 % before, with the bad first
+# and last steps fully flagged; nothing after. Those steps are flagged again by the quack (B2.4).
+
+# %%
+wt_figs.fig_reset(SUN_RAW, SUN_IN, wt.table);
 
 # %% [markdown]
 # ## B3. Calibrator: Cen A (basic calibration)

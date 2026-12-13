@@ -1,0 +1,166 @@
+"""Illustrations for walkthrough sections B2.4 (smearing, quack) and B2.5 (reset of flags).
+
+Used by the notebook (with wt.table, casatools) and by scripts/dec4_walkthrough_figs3.py (with
+casacore.tables.table) for the figures in docs/paircars-walkthrough-dec4.md. Each function takes the
+table class to use as `table`, so both read the data the same way.
+"""
+import matplotlib.pyplot as plt
+import numpy as np
+
+C = 299792458.0
+OMEGA_E = 7.2921159e-5      # rad/s, Earth rotation
+NBL = 8256                  # rows per time step: 128 tiles, 8128 cross + 128 auto
+
+
+def time_steps(ms, table, idx):
+    """Per time step in idx: (time s, flag fraction, mean |(XX+YY)/2| on 10-100 m baselines, flagged or not)."""
+    t = table(ms, ack=False)
+    out = []
+    for i in idx:
+        r0 = int(i) * NBL
+        tim = t.getcol("TIME", r0, NBL)[0]
+        fl = t.getcol("FLAG", r0, NBL)
+        d = t.getcol("DATA", r0, NBL)
+        uvw = t.getcol("UVW", r0, NBL)
+        b = np.hypot(uvw[:, 0], uvw[:, 1])
+        m = (b > 10) & (b < 100)
+        out.append((tim, fl.mean(), np.abs(0.5 * (d[m][:, :, 0] + d[m][:, :, 3])).mean()))
+    t.close()
+    return np.array(out)
+
+
+def fig_smearing(ms, table, freq_mhz=98.0, psf_arcsec=310.0):
+    """B2.4: (a) uv plane of one snapshot, (b) zoom on the longest baseline's track over the scan,
+    (c) peak brightness kept vs averaging time, (d) vs channel width.
+    Both curves use the region P-AIRCARS protects (fov = 2 solar diameters, calc_sun_dia) and are scaled so
+    that 10 % loss falls where P-AIRCARS's own formulas put it (calibration.py 699 and 740):
+    bandwidth  kept = 1/sqrt(1 + (dnu/nu * fov/psf)^2)                 (the P-AIRCARS formula itself)
+    time       kept = 1/sqrt(1 + (0.484 * 2 pi B/lambda * omega_E * dt * fov)^2)  (10 % at P-AIRCARS's dt)"""
+    lam = C / (freq_mhz * 1e6)
+    fov = 2 * 60 * (32 + 2.2 * (freq_mhz / 1e3) ** -0.6)         # arcsec, 2 x P-AIRCARS calc_sun_dia
+    fov_rad = np.radians(fov / 3600)
+    t = table(ms, ack=False)
+    n = t.nrows() // NBL
+    uvw0 = t.getcol("UVW", 0, NBL)
+    a1 = t.getcol("ANTENNA1", 0, NBL); a2 = t.getcol("ANTENNA2", 0, NBL)
+    b = np.hypot(uvw0[:, 0], uvw0[:, 1])
+    k = int(np.argmax(b))
+    track = np.array([t.getcol("UVW", i * NBL + k, 1)[0] for i in range(n)]) / lam
+    t.close()
+    bmax = b[k] / lam
+
+    fig, ax = plt.subplots(1, 4, figsize=(19, 4.6))
+    a = ax[0]
+    cross = a1 != a2
+    a.plot(uvw0[cross, 0] / lam, uvw0[cross, 1] / lam, ",", color="0.6")
+    a.plot(-uvw0[cross, 0] / lam, -uvw0[cross, 1] / lam, ",", color="0.6")
+    a.plot(track[:, 0], track[:, 1], "-", color="tab:red", lw=3)
+    a.add_patch(plt.Rectangle((track[:, 0].min() - 15, track[:, 1].min() - 15),
+                              np.ptp(track[:, 0]) + 30, np.ptp(track[:, 1]) + 30, fill=False, ec="tab:red"))
+    a.set_aspect("equal"); a.set_xlabel("u (wavelengths)"); a.set_ylabel("v (wavelengths)")
+    a.set_title("(a) uv plane: every baseline, one 0.5 s step\nred: longest baseline over the scan")
+
+    a = ax[1]
+    a.plot(track[:, 0], track[:, 1], ".", color="0.5", ms=3, label="one point per 0.5 s")
+    a.plot(track[:4, 0], track[:4, 1], "o-", color="tab:blue", ms=5, label="2 s: averaged into one point")
+    a.plot(track[:20, 0], track[:20, 1], "-", color="tab:orange", lw=3, alpha=0.6, label="10 s: one image")
+    d2 = np.hypot(*(track[4, :2] - track[0, :2]))
+    a.text(0.97, 0.05, f"2 s = {d2:.2f} wavelengths: far below the\n~1000 wavelengths that set the resolution",
+           transform=a.transAxes, ha="right", fontsize=8)
+    a.set_xlabel("u (wavelengths)"); a.set_ylabel("v (wavelengths)")
+    a.set_title(f"(b) zoom: the {b[k]:.0f} m baseline moves\n{np.hypot(*(track[-1, :2] - track[0, :2])):.0f} wavelengths in {n * 0.5:.0f} s")
+    a.legend(fontsize=8)
+
+    def kept(x):
+        return 1 / np.sqrt(1 + x ** 2)
+
+    a = ax[2]
+    dt = np.logspace(-0.5, 3.5, 300)
+    a.semilogx(dt, kept(0.484 * 2 * np.pi * bmax * OMEGA_E * dt * fov_rad), "k")
+    dt10 = 1 / (2 * np.pi * bmax * OMEGA_E * fov_rad)
+    a.axhline(0.9, color="tab:red", ls="--", lw=1); a.text(0.4, 0.91, "10 % loss", color="tab:red", fontsize=9)
+    for x, lbl in ((0.5, "recorded 0.5 s"), (2, "used 2 s"), (10, "one image, 10 s"), (dt10, f"P-AIRCARS limit {dt10:.0f} s")):
+        a.axvline(x, color="tab:blue", lw=1); a.text(x * 1.1, 0.55, lbl, rotation=90, color="tab:blue", fontsize=9)
+    a.set_ylim(0.5, 1.02); a.set_xlabel("averaging time (s)"); a.set_ylabel("peak brightness kept")
+    a.set_title(f"(c) time smearing at the edge of a {fov / 60:.0f}′ region\n(longest baseline, {freq_mhz:.0f} MHz)")
+
+    a = ax[3]
+    dnu = np.logspace(-2, 1.5, 300)       # MHz
+    a.semilogx(dnu * 1e3, kept(dnu / freq_mhz * fov / psf_arcsec), "k")
+    dnu10 = np.sqrt(1 / 0.81 - 1) * psf_arcsec / fov * freq_mhz
+    a.axhline(0.9, color="tab:red", ls="--", lw=1)
+    for x, lbl in ((40, "recorded 40 kHz"), (160, "fine channel 160 kHz"), (1280, "coarse channel 1.28 MHz"),
+                   (dnu10 * 1e3, f"P-AIRCARS limit {dnu10:.1f} MHz")):
+        a.axvline(x, color="tab:blue", lw=1); a.text(x * 1.1, 0.55, lbl, rotation=90, color="tab:blue", fontsize=9)
+    a.set_ylim(0.5, 1.02); a.set_xlabel("channel width (kHz)"); a.set_ylabel("peak brightness kept")
+    a.set_title(f"(d) bandwidth smearing, same region\n(PSF {psf_arcsec:.0f}″)")
+    fig.tight_layout()
+    return fig
+
+
+def fig_quack(ms, table, n_end=14):
+    """B2.4: short-baseline amplitude and flags at the start and end of the Sun scan, with the 4 s that
+    P-AIRCARS flags (quack) and the 4.5 s that get_timeranges leaves out."""
+    t = table(ms, ack=False); n = t.nrows() // NBL; t.close()
+    step = 0.5
+    idx = list(range(n_end)) + list(range(n - n_end, n))
+    s = time_steps(ms, table, idx)
+    t0 = s[0, 0] - step / 2
+    fig, ax = plt.subplots(1, 2, figsize=(13, 3.8), sharey=True)
+    for a, part, edge in ((ax[0], s[:n_end], "start"), (ax[1], s[n_end:], "end")):
+        x = part[:, 0] - t0
+        flagged = part[:, 1] > 0.99
+        a.plot(x, part[:, 2], "-", color="0.6")
+        a.plot(x[~flagged], part[~flagged, 2], "o", color="k", ms=5, label="kept by the archive")
+        a.plot(x[flagged], part[flagged, 2], "s", color="tab:red", ms=7, label="flagged by the archive (whole step)")
+        if edge == "start":
+            a.axvspan(0, 4, color="tab:orange", alpha=0.25, label="P-AIRCARS quack: 4 s flagged")
+            a.axvspan(4, 4.5, color="tab:orange", alpha=0.1, label="+0.5 s left out by get_timeranges")
+        else:
+            end = n * step
+            a.axvspan(end - 4, end, color="tab:orange", alpha=0.25)
+            a.axvspan(end - 4.5, end - 4, color="tab:orange", alpha=0.1)
+        a.set_xlabel("seconds since the first time step in the MS")
+        a.set_title(f"{edge} of the Sun scan (one point = one 0.5 s step)")
+    ax[0].set_ylabel("raw |(XX+YY)/2|, 10–100 m")
+    ax[0].legend(fontsize=8, loc="upper right")
+    fig.tight_layout()
+    return fig
+
+
+def fig_reset(ms_raw, ms_reset, table):
+    """B2.5: flag fraction per tile and per time step, before and after reset_weights_and_flags.
+    ms_reset may be None (doc figure): the reset sets every flag to False, so 'after' is zero."""
+    def per_tile_and_time(ms):
+        t = table(ms, ack=False)
+        a1 = t.getcol("ANTENNA1"); a2 = t.getcol("ANTENNA2")
+        fl = t.getcol("FLAG").mean(axis=(1, 2))
+        t.close()
+        nt = 128
+        tile = (np.bincount(a1, fl, nt) + np.bincount(a2, fl, nt)) / (np.bincount(a1, None, nt) + np.bincount(a2, None, nt))
+        return tile, fl.reshape(-1, NBL).mean(1)
+
+    tile0, time0 = per_tile_and_time(ms_raw)
+    if ms_reset is not None:
+        tile1, time1 = per_tile_and_time(ms_reset)
+    else:
+        tile1, time1 = np.zeros_like(tile0), np.zeros_like(time0)
+    fig, ax = plt.subplots(1, 2, figsize=(14, 3.8))
+    a = ax[0]
+    bad = tile0 > 0.5
+    a.bar(np.arange(128), tile0, color=np.where(bad, "tab:red", "0.6"), width=0.8,
+          label=f"before: {bad.sum()} tiles fully flagged (red); every other tile {np.median(tile0):.0%},\n"
+                "its baselines to those tiles")
+    a.plot(np.arange(128), tile1, "-", color="tab:blue", lw=2, label="after the reset: nothing flagged")
+    a.set_ylim(0, 1.4); a.legend(fontsize=8, loc="upper left")
+    a.set_xlabel("tile index in the MS"); a.set_ylabel("fraction flagged")
+    a.set_title("per tile: the broken tiles are back in the data")
+    a = ax[1]
+    x = np.arange(len(time0)) * 0.5
+    a.plot(x, time0, "-", color="0.4", label=f"before: {time0.mean():.1%} of all data")
+    a.plot(x, time1, "-", color="tab:blue", lw=2, label=f"after: {time1.mean():.1%}")
+    a.set_xlabel("seconds since the first time step"); a.set_ylabel("fraction flagged")
+    a.set_title("per 0.5 s step: the bad first and last steps are unflagged too\n(quack flags them again later, B2.4)")
+    a.legend(fontsize=8, loc="center right")
+    fig.tight_layout()
+    return fig

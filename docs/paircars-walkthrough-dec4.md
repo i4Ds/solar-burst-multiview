@@ -37,7 +37,7 @@ They pick up two perpendicular components of the incoming radio wave.
 
 *Figure A1. Where the 128 tiles stood on 4 December 2015, from the Sun measurement set.
 Most tiles sit in a dense core of about 100 m; the rest spread out to about 1.5 km, which sets the longest baselines (A2).
-Red crosses: the 11 tiles the observatory marked as broken (B2).
+Red crosses: 11 tiles the observatory marked as broken (B2): 10 in the Sun's metafits, plus Tile153, which only the Cen A metafits flags.
 P-AIRCARS does not keep them out of the self-calibration (B2, "reset"); it flags them only for the final image (B8.3).*
 
 ## A2. Interferometry: visibilities and baselines
@@ -559,7 +559,9 @@ The Cen A calibration must be scaled by this factor before it is applied to the 
 This one number sets the absolute flux scale of every solar image.
 
 **The broken tiles.**
-The metafits lists 11 tiles the observatory marked as broken: Tile034, 075, 102, 107, 121, 142, 144, 153, 157, 163 and 166.
+The Sun's metafits marks 10 tiles as broken: Tile034, 075, 102, 107, 121, 142, 144, 157, 163 and 166.
+The Cen A metafits, six minutes later, marks the same 10 plus Tile153.
+P-AIRCARS reads the bad tiles from each observation's own metafits, so Tile153 is flagged in Cen A but not in the Sun.
 
 **The raw spectra.**
 The notebook plots the raw amplitude on baselines of 10–100 m (notebook B2.3).
@@ -609,7 +611,16 @@ Each baseline measures one point of the Fourier transform of the sky, one point 
 P-AIRCARS computes the longest averaging that keeps this peak loss below about 10 % (factor `R = 0.9` in the code) for a source at the edge of a region twice the solar diameter (`utils/calibration.py` 670–742).
 A second time limit comes from the Sun itself: its features drift by about 2.5″ per minute, and the drift is kept below half a resolution element (`calibration.py` 745–762).
 The result is capped at 160 kHz and 2 s.
-From the formulas, Earth rotation allows about 2 minutes here and solar motion much longer, so the 2 s cap decides (notebook B2.4 prints the values).
+Here Earth rotation allows about 98 s, the channel width about 3 MHz, and solar motion about an hour, so the caps (2 s, 160 kHz) decide (Figure B2.4a; notebook B2.4 prints the values).
+
+![B2.4a](../figures/quiet2015/dec4_walkthrough/B2_4_smearing.png)
+
+*Figure B2.4a. Smearing for these data.
+(a) The uv plane: every baseline in one 0.5 s step (grey); red, the longest baseline (2.9 km) over the whole scan.
+(b) Zoom on that baseline: in 291 s it moves 9 wavelengths, and a 2 s step averages over only 0.06 wavelengths.
+(c, d) Peak brightness kept by a source at the edge of the region P-AIRCARS protects (82′, twice the solar diameter at 98 MHz), against averaging time and channel width, on the longest baseline.
+The curves are scaled to P-AIRCARS's own formulas, so the 10 % line crosses them at its limits (98 s, 3.0 MHz).
+Blue lines: what was recorded, what is used, and the image length.*
 Here that means:
 - no averaging in frequency, because the data are already at 160 kHz;
 - 2 s in time, for the final imaging only (B8).
@@ -622,22 +633,29 @@ Here that means:
 - Full resolution matters when the Sun changes faster than the averaging, for example bursts shorter than a second. Then one images at 0.5 s and accepts the cost (P-AIRCARS option `--image_timeres`).
 
 **Quack.**
-The first data of an observation can be bad.
-The metafits says how long for these data: `QUACKTIM = 0.5` ("seconds of bad data after observation starts"), only the first 0.5 s integration.
-The likely reason (not confirmed here) is that each tile's analogue beamformer switches to the new pointing when the observation starts, so the first integration mixes data from before and after the switch.
-P-AIRCARS is more cautious: it flags 4 s at the start *and* at the end, a generic precaution (the observatory marks nothing bad at the end).
-That removes about 9 s of 296 s, about 3 %.
+The first and last data of an observation can be bad. For this Sun scan:
+- The metafits says `QUACKTIM = 0.5` ("seconds of bad data after observation starts").
+- In the archived MS the first 0.5 s step is fully flagged, and its short-baseline amplitude is 2.7× that of the steps after it. The last two steps (1 s) are fully flagged too, with an amplitude 1.3× higher (Figure B2.4b).
+- Why these steps are bad is not confirmed here. A likely reason at the start is that each tile's analogue beamformer switches to the new pointing as the observation begins, so the first step mixes data from before and after the switch.
+
+P-AIRCARS is more cautious than the archive: it flags 4 s at the start and at the end, about 9 s of 291 s (3 %).
+This matters because the reset (below) removes the archive's flags, including those on the bad steps.
 CASA calls this flagging *quack* (`flagdata(mode='quack')`); the name is just CASA jargon.
 P-AIRCARS flags 4 s at each end of each scan (`quackmode='beg'` and `'endb'`, `pipeline/flagging.py` 156–191).
 With 0.5 s integrations that is `quack_timestamps = int(4 s / 0.5 s) = 8` time steps.
 When it picks the data to split, `get_timeranges` also leaves out quack + 1 = 9 time steps at each end (B3.1).
+
+![B2.4b](../figures/quiet2015/dec4_walkthrough/B2_4_quack.png)
+
+*Figure B2.4b. Raw amplitude on the 10–100 m baselines at the start and end of the Sun scan, one point per 0.5 s step.
+Red squares: steps the archive flagged. Orange: the 4 s P-AIRCARS flags (quack); light orange: the extra 0.5 s that `get_timeranges` leaves out.*
 
 Code: `master_flow.py` 875–950.
 
 **The reset of flags and weights.**
 Before any calibration, P-AIRCARS removes all flags in the Sun MS and sets all weights to 1.
 It skips this only if the MS carries a marker file `.reset`.
-For the Sun, this removes the observatory's flags too: 15.4 % of the data, mostly the 11 broken tiles.
+For the Sun, this removes the observatory's flags too: 15.4 % of the data: the 10 broken tiles (15.0 %) and the bad first and last time steps (0.5 %).
 Those tiles therefore take part in the whole self-calibration (B5–B7).
 They are flagged again only for the final image (B8.3), and then only partly.
 
@@ -645,10 +663,17 @@ The Cen A copy carries `.reset`, so its flags are kept, including the four inter
 The pipeline changes its input file in place.
 The pipeline run used a copy of the Sun MS for that reason, and the notebook does the same.
 
-What this changes: our first notebook run did not do the reset, so the 11 tiles stayed flagged.
+What this changes: our first notebook run did not do the reset, so the 10 tiles stayed flagged.
 The self-calibrated Sun then had the same total flux (within 1 %).
 Its PSF was larger, though (337″ against 310″), and its peak 16 % higher.
 Fewer tiles mean fewer long baselines, hence lower resolution, and a larger PSF puts more flux into one beam.
+
+![B2.5](../figures/quiet2015/dec4_walkthrough/B2_5_reset.png)
+
+*Figure B2.5. Flags of the Sun MS before and after the reset.
+Left, per tile: the 10 broken tiles were fully flagged (red), every other tile 8 %, which are its baselines to those 10. After the reset nothing is flagged.
+Right, per 0.5 s step: 15.4 % before, with the bad first and last steps fully flagged; nothing after. The quack flags those steps again (B2.4).
+Made by `scripts/dec4_walkthrough_figs3.py` (same code as the notebook, `walkthrough/wt_figs.py`).*
 
 Code: `master_flow.py:954`, `casatasks.py:39`.
 
@@ -1116,7 +1141,7 @@ The images without it are on the 4 December page of the quiet-Sun gallery.
 
 ## Found in the code, not confirmed by a test
 
-- The reset at the start removes all flags of the Sun MS, including the 11 broken tiles (B2).
+- The reset at the start removes all flags of the Sun MS, including the 10 broken tiles (B2).
   The notebook shows what this does to the PSF and the peak; whether it is intended is not known.
 - Broken tiles are flagged only where they are ANTENNA1 (B3.2, B8.3).
 - The first-round flagging of Cen A first removes all flags, including the interference channels flagged by hand (B3.4).
