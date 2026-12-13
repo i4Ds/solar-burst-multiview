@@ -126,6 +126,36 @@ s_cal = wt.print_ms(CAL_SRC, "Cen A")
 # ### B2.3 Raw spectra on short baselines
 # The quiet Sun is about 30′ across. Baselines of 10–100 m barely resolve it, so their visibility
 # amplitude follows the total flux. Raw units: no calibration yet.
+#
+# **Which baselines resolve the Sun.** A baseline of length B responds to structure of angular size about
+# λ/B. Here λ ≈ 3.1 m (98 MHz). The fraction of the total flux a baseline still sees, for two textbook
+# models of a 30′ Sun (not measured from these data):
+#
+# | Baseline | Uniform disk | Gaussian, 30′ FWHM | What the baseline shows |
+# |---|---|---|---|
+# | 10 m | ~1.00 | ~1.00 | total flux only |
+# | 100 m | 0.90 | 0.75 | mostly total flux |
+# | ~155 m | 0.75 | 0.5 | disk half resolved (Gaussian) |
+# | ~250 m | 0.5 | ~0.2 | disk half resolved (uniform disk) |
+# | ~430 m | 0 (first null) | ~0.01 | size and shape of the disk |
+# | 0.5–3 km | small | ~0 | limb, compact sources, active regions |
+#
+# The real Sun lies between the two models, and near 100 MHz it is often larger than 30′, which moves every
+# number toward shorter baselines. Detail of size s needs B ≈ λ/s: 10′ needs ~1 km, 4′ needs ~2.6 km
+# (about the longest baselines of the 2015 array, ~3 km), 1′ would need ~10 km.
+#
+# **Why arrays have many short baselines at all** (e.g. the dense SKA-Low core, about half of 512 stations
+# within ~1 km). Not all astronomical objects are small:
+# * SKA-Low's main target, the 21-cm hydrogen signal from the Epoch of Reionisation, covers the whole sky with
+#   structure from arcminutes to degrees; at 50–200 MHz those scales sit on baselines of ~10–300 m.
+#   MWA has a dense core for the same reason.
+# * Faint extended emission (Galactic synchrotron, supernova remnants, cluster halos and relics, the lobes
+#   of Cen A, the Sun) needs surface-brightness sensitivity, which comes from a densely filled core.
+# * An interferometer only sees the scales its baselines sample. Without short baselines, large structure is
+#   not blurred but missing ("resolved out").
+# * The core also helps compact sources: every baseline adds sensitivity, the combined (beam-formed) core
+#   gives a wide beam for pulsar and transient searches, and its stations see nearly the same ionosphere,
+#   which helps calibration.
 
 # %%
 fig, ax = plt.subplots(1, 2, figsize=(11, 3.4))
@@ -137,12 +167,46 @@ plt.tight_layout()
 
 # %% [markdown]
 # ### B2.4 Averaging chosen by the master flow (`master_flow.py` 875–950)
-# P-AIRCARS chooses the averaging so that bandwidth and time smearing stay small across twice the solar
-# diameter. It caps it at 160 kHz and 2 s. Here that means no channel averaging, 2 s in time (target only),
-# and `quack_timestamps = int(4 s / 0.5 s) = 8`.
+# **Master flow.** P-AIRCARS's main program is the function `master_control` in
+# `paircars/pipeline/master_flow.py` (2,232 lines). It reads the input data and settings, decides
+# things such as the averaging and which calibrations to run, and then starts each step (flagging,
+# calibration, self-calibration, imaging) in turn. Lines 875–950 are the block that sets the averaging.
+#
+# **Prefect.** `master_control` is a *Prefect flow*. Prefect is a general Python workflow library (not
+# astronomy software): a function marked `@flow` is a pipeline, and functions marked `@task` are its steps.
+# Prefect logs each run and each step, retries failed steps, and shows progress in a web dashboard.
+# P-AIRCARS also uses Prefect with Dask (`DaskTaskRunner`) to run many steps in parallel, for example one
+# per channel, on the cores of one machine or on Slurm nodes. This notebook does not use Prefect: it calls the
+# same functions directly, one after another.
+#
+# **Smearing.** Each baseline measures one point of the Fourier transform of the sky (one point in the
+# *uv plane*). Its position depends on how the baseline looks from the source.
+# * *Time smearing.* As the Earth turns, that view rotates and the uv point moves along a short arc.
+#   Averaging over time averages along the arc, so sources away from the image centre are stretched into
+#   arcs around the centre and lose peak brightness. The effect is zero at the centre and grows with the
+#   distance from it, with baseline length and with averaging time.
+# * *Bandwidth smearing.* One channel spans a range of wavelengths, so the uv point is spread along a radial
+#   line; sources away from the centre are stretched radially.
+#
+# P-AIRCARS (`utils/calibration.py` 670–762) computes the longest averaging that keeps the amplitude loss
+# below ~10 % out to twice the solar diameter, plus a second time limit: features on the Sun drift by about
+# 2.5″ per minute, and the drift is kept below half a resolution element. It then caps the result at 160 kHz
+# and 2 s. The cell below prints the three limits. From the formulas, Earth rotation should allow about 2 min
+# and solar motion much longer, so the 2 s cap is expected to decide (the printed values are the check).
+#
+# **Quack.** Data at the very start and end of a scan are often bad while the telescope and correlator
+# settle. CASA calls flagging them *quack* (`flagdata(mode='quack')`; the name is just CASA jargon).
+# P-AIRCARS flags 4 s at each end (`quackmode='beg'` and `'endb'`, `pipeline/flagging.py` 156–191).
+# With 0.5 s integrations that is `quack_timestamps = int(4 s / 0.5 s) = 8` time steps. `get_timeranges`
+# also leaves them out when it picks the data to split: it drops quack + 1 = 9 time steps at each end (B3.1).
+#
+# Final averaging: no channel averaging (the data are already at 160 kHz), 2 s in time (target only, B8).
 
 # %%
+from paircars.utils.calibration import calc_time_smearing_timewidth, max_time_solar_smearing
 print("max frequency width without smearing:", calc_bw_smearing_freqwidth(SUN_MS), "MHz  -> used 0.16 MHz")
+print("max time without Earth-rotation smearing:", calc_time_smearing_timewidth(SUN_MS), "s")
+print("max time without solar-motion smearing:  ", max_time_solar_smearing(SUN_MS), "s  -> used 2 s (cap)")
 QUACK = int(4.0 / 0.5)
 print("quack timestamps:", QUACK)
 
