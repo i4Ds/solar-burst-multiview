@@ -118,7 +118,7 @@ ATT_SUN, ATT_CAL = fits.getheader(SUN_META)["ATTEN_DB"], fits.getheader(CAL_META
 
 # %% [markdown]
 # ### B2.2 The measurement sets
-# Both MS hold the pair of coarse channels 76-77: 16 channels of 160 kHz, 0.5 s. In the Cen A copy, four
+# Both MS hold the pair of coarse channels 76-77: 16 channels of 160 kHz; the Sun in 0.5 s steps, Cen A in 4 s. In the Cen A copy, four
 # channels are flagged at every time (98.0, 98.16, 98.8, 98.96 MHz). They carry FM-band interference that
 # is present in the Cen A scan only (found 10 Dec).
 
@@ -145,7 +145,8 @@ s_cal = wt.print_ms(CAL_SRC, "Cen A")
 # | 0.5–3 km | small | ~0 | limb, compact sources, active regions |
 #
 # The real Sun lies between the two models, and near 100 MHz it is often larger than 30′, which moves every
-# number toward shorter baselines. Detail of size s needs B ≈ λ/s: 10′ needs ~1 km, 4′ needs ~2.6 km
+# number toward shorter baselines. In these data the raw amplitude falls to 0.5 at about 180 m and reaches the
+# noise beyond ~300 m; a ~45′ uniform disk fits the shape best (raw data, not a size measurement; doc Figure B2.3). Detail of size s needs B ≈ λ/s: 10′ needs ~1 km, 4′ needs ~2.6 km
 # (about the longest baselines of the 2015 array, ~3 km), 1′ would need ~10 km.
 #
 # **Why arrays have many short baselines at all** (e.g. the dense SKA-Low core, about half of 512 stations
@@ -299,8 +300,9 @@ wt_figs.fig_reset(SUN_RAW, SUN_IN, wt.table);
 # ### B3.1 Split one MS per coarse channel (`do_target_split.py`, `casatasks.py:196`)
 # * **Channels:** each coarse channel has 8 channels of 160 kHz. The first and last are dropped (filter
 #   roll-off), which leaves 6: `0:1~6` for channel 76 and `0:9~14` for channel 77 (counted by index).
-# * **Time:** `get_timeranges` drops `quack+1 = 9` integrations (4.5 s) at each end, then takes the rest as
-#   one range. The calibrator is averaged to 10 s.
+# * **Time:** `get_timeranges` drops `quack+1 = 9` integrations at each end, then takes the rest as one range.
+#   The 9 comes from the Sun's 0.5 s steps, but Cen A has 4 s steps, so this drops 36 s at each end (72 of 108 s).
+#   The calibrator is averaged to 10 s, which with 4 s steps gives 3 steps of 12 s.
 # * `initweights(ones)` and `flagdata(clip, clipzeros)`.
 #
 # The Cen A MS is not reset: it carries a `.reset` marker, so the flags I set stay (`casatasks.py:39`).

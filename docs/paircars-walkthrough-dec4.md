@@ -170,6 +170,17 @@ It is given in kelvin; **MK** means a million kelvin.
 At these frequencies the radio Sun is the hot outer atmosphere, the corona, and the quiet Sun has T_B of about 1 MK.
 A **quiet Sun** means: no radio bursts, only the steady thermal emission of the corona.
 
+![A4](../figures/quiet2015/dec4_walkthrough/A4_units.svg)
+
+*Figure A4. One image of the quiet Sun in two units: the final P-AIRCARS image at 97.28 MHz, Stokes I, 10 s starting at 03:52:26.5 UT (header DATE-OBS).
+Left: in Jy/beam, the flux density within one beam (PSF, the ellipse at lower left, 322″ × 287″).
+The peak is 755 Jy/beam; summed over a circle of two solar radii and divided by the beam area, the Sun's total flux density is 28.1 kJy.
+Middle: the same image in brightness temperature, T_B = S λ² / (2 k Ω), with Ω the beam area (2.47 × 10⁻⁶ sr).
+At 97.28 MHz, 1 Jy/beam is 1394 K, so the peak is 1.05 MK.
+Right: a cut through the peak (dotted line): the same curve read on two axes.
+The dashed circle and the grey band are the optical disk; the radio Sun is larger.
+This is the image after the polarisation self-calibration, which raises 97.28 MHz by about 10 % (B7).*
+
 ## A5. Polarisation and Stokes parameters
 
 A radio wave oscillates in a plane perpendicular to its direction of travel.
@@ -283,7 +294,7 @@ A gain belongs to a tile, so one gain error spoils all 127 baselines of that til
 A sky that is the same for every baseline cannot reproduce such a pattern.
 When the gains are solved against the model, the part of the data that fits "one sky, 128 tile gains" is kept, and the part that only a tile error can explain goes into the gains.
 The image made with the new gains is cleaner, so its clean model is better, and the next solve is better again.
-Figure A7b shows this on our data: the residual loses its structure, and the dynamic range rises from 155 in round 0 to about 230 by round 6, then stays there.
+Figure A7b shows this on our data: the residual loses its structure, and the dynamic range rises from about 150 in round 0 to about 230 by round 6, then stays there (pipeline log: 150.7 and at most 228.0).
 
 **Phase-only** self-calibration solves only the phases of the gains.
 **Amplitude-and-phase** self-calibration solves both.
@@ -325,7 +336,7 @@ Rows: the image, its clean model, and the residual.
 The clean model of one round is the sky model of the next.
 Round 0 is calibrated with the Cen A tables only; its residual still has a strong negative band below the Sun, which is gone by round 5.
 Right: the dynamic range, the peak of the image divided by the noise far from the Sun.
-It rises from 155 to about 230 by round 6 and then stops improving.*
+It rises from about 150 to about 230 by round 6 and then stops improving (pipeline log: 150.7 and at most 228.0; the figure's own noise estimate differs slightly).*
 
 ![A7c](../figures/quiet2015/dec4_walkthrough/A7c_quartical_jones.svg)
 
@@ -354,6 +365,18 @@ The **receiver attenuation** reduces the signal by a set amount before it is dig
 It is given in **decibels (dB)**: 10 dB is a factor 10 in power, 13 dB a factor 20.
 The Sun is so bright that it would overload the receivers, so it is observed with more attenuation than a calibrator.
 The calibration must then be corrected by the difference.
+
+![A8](../figures/quiet2015/dec4_walkthrough/A8_rfi_attenuation.svg)
+
+*Figure A8. (a) Interference: raw spectra of the Sun and Cen A, median over all baselines, each divided by its clean channels; flags are ignored here.
+In Cen A, 98.16 MHz is 13 times the clean level on average and 21 times in the worst 4 s step; 98.96 MHz 7.6 (11) times; 98.0 MHz 5.1 (7.6) times.
+98.8 MHz is weaker: 1.2 times on average, 1.5 times at most.
+The red bands are the four channels we flagged in Cen A.
+The Sun, observed just before, shows no interference; its edge and centre channels are 20–33 % higher (A3).
+(b) The receiver attenuation from the two metafits: 14 dB for the Sun, 1 dB for Cen A.
+The 13 dB difference is a factor 20.0 in power, or 4.47 in voltage, which is what one tile's gain measures.
+(c) The pipeline's Cen A bandpass (`.bcal`) against the copy applied to the Sun (`.bcal.att14.0`): every gain of both coarse channels is multiplied by exactly 0.2239 = 10^(−13/20) (B3.6).
+A visibility carries two gains, so the Sun's visibilities are scaled by 0.2239² = 1/20.*
 
 ## A9. The data of this walkthrough
 
@@ -536,6 +559,18 @@ The paper groups these into three calibration steps:
 
 In this run, a calibrator observation exists, so a Cen A calibration comes first and sets the flux scale (paper §4.1.5).
 
+![B1](../figures/quiet2015/dec4_walkthrough/B1_measurement_eq.svg)
+
+*Figure B1. (a) Schematic, no data: the measurement equation.
+The true visibility V of tiles i and j passes through each tile's 2 × 2 Jones matrix J, then the correlator; the data hold V′ = Jᵢ V Jⱼ† + noise.
+(b) Cen A at 97.19 MHz, XX, the calibrator file of the pipeline run (3 steps of 12 s): amplitude against baseline length.
+Grey: raw DATA, in correlator units. Green: MODEL_DATA, the sky model of Cen A in Jy (B3.3). Blue: CORRECTED_DATA, the data with the Cen A calibration applied, in Jy.
+Below 112 m (grey band) the model is not valid and those baselines are not used; there the corrected data are 1.43 times the model, as expected if the model lacks large-scale emission (not confirmed).
+(c) The same points on baselines longer than 112 m, against the model.
+Raw data are 0.48 times the model (median); after calibration 1.03.
+The scatter about the model hardly changes (a factor 1.48 raw, 1.43 corrected): on single visibilities it is dominated by noise and model errors, not by the gains.
+Which tables were applied last to CORRECTED_DATA (round-2 bandpass and cross-hand phase, from `basic_cal.py` 373–432) is not confirmed.*
+
 ## B2. Bad data and flags (paper §4.1.1, §5)
 
 *Notebook: B2.1 the metafits files, B2.2 the measurement sets, B2.3 raw spectra on short baselines, B2.4 averaging, B2.5 reset of flags and weights.*
@@ -563,6 +598,28 @@ The Sun's metafits marks 10 tiles as broken: Tile034, 075, 102, 107, 121, 142, 1
 The Cen A metafits, six minutes later, marks the same 10 plus Tile153.
 P-AIRCARS reads the bad tiles from each observation's own metafits, so Tile153 is flagged in Cen A but not in the Sun.
 
+
+![B2.1](../figures/quiet2015/dec4_walkthrough/B2_1_metafits.svg)
+
+*Figure B2.1. What the two metafits files hold.
+(a) The table TILEDATA: positions of the 128 tiles, and the Flag column.
+Red: the 10 tiles flagged in both files (Tile034, 075, 102, 107, 121, 142, 144, 157, 163, 166). Orange: Tile153, flagged only in the Cen A file.
+(b) Zoom on the dense core (the box in a): 52 of the 128 tiles inside a 300 m × 300 m box.
+(c, d) The 16 dipole delays that steer each tile's beam: for the Sun, almost at the zenith (altitude 83°), a small tilt; for Cen A, at 46° altitude, a large one.
+(e) Header values: the Sun was observed with 14 dB attenuation, Cen A with 1 dB.
+The archive marks 0.5 s at the start of the Sun scan as bad (QUACKTIM) and 3 s for Cen A.
+FINECHAN is the correlator's 40 kHz; the MS holds 160 kHz.*
+
+![B2.2](../figures/quiet2015/dec4_walkthrough/B2_2_ms.svg)
+
+*Figure B2.2. What is inside the two measurement sets.
+(a) One DATA cell of the raw Sun MS: one row (tiles 0 and 10, 32 m apart, one 0.5 s step) holds 16 channels × 4 correlations.
+XX and YY carry the signal; XY and YX, the cross-hands, are much weaker.
+(b) The time steps: the Sun MS has 582 steps of 0.5 s (291 s), Cen A 27 steps of 4 s (108 s), starting 6 minutes later.
+(c) Each time step is 8256 rows: 8128 tile pairs and 128 autocorrelations. The Sun MS has 4,804,992 rows, the Cen A MS 222,912.
+(d) Flags per channel: the Sun MS is 15.4 % flagged in every channel (the 10 broken tiles and the bad first and last steps, B2.5).
+In our Cen A copy only the four interference channels are flagged (100 %); nothing else, so the broken tiles are not flagged there until P-AIRCARS reads the metafits (B3.2).*
+
 **The raw spectra.**
 The notebook plots the raw amplitude on baselines of 10–100 m (notebook B2.3).
 The quiet Sun is about 30′ across, so these short baselines see it almost whole, and their amplitude follows its total flux.
@@ -582,6 +639,7 @@ The fraction of the total flux a baseline still sees, for two textbook models of
 | 0.5–3 km | small | ~0 | limb, compact sources, active regions |
 
 The real Sun lies between the two models, and near 100 MHz it is often larger than 30′, which moves every number toward shorter baselines.
+In these data (Figure B2.3c) the raw amplitude stays near 1 up to about 100 m, falls to 0.5 at about 180 m, and reaches the noise beyond about 300 m; a uniform disk of about 45′ fits the shape better than either 30′ model (raw, uncalibrated data, so not a measurement of the Sun's size).
 Detail of size s needs B ≈ λ/s: 10′ needs about 1 km, 4′ about 2.6 km (close to the longest 2015 baselines, about 3 km), 1′ about 10 km.
 
 *Why arrays have many short baselines.*
@@ -591,6 +649,21 @@ The reason is that not all astronomical objects are small:
 - Faint extended emission (Galactic synchrotron, supernova remnants, cluster halos and relics, the lobes of Cen A, the Sun) needs surface-brightness sensitivity, which comes from a densely filled core.
 - An interferometer sees only the scales its baselines sample. Without short baselines, large structure is not blurred but missing ("resolved out").
 - The core helps compact sources too: every baseline adds sensitivity, the combined core gives a wide beam for pulsar and transient searches, and its stations see nearly the same ionosphere, which helps calibration.
+
+
+![B2.3](../figures/quiet2015/dec4_walkthrough/B2_3_raw_spectra.svg)
+
+*Figure B2.3. The raw data, before any calibration (correlator units).
+(a, b) Median |(XX+YY)/2| per fine channel on the 10–100 m baselines, which see the Sun almost whole. Grey: the edge channels P-AIRCARS drops.
+The Sun's spectrum rises by 19 % from 96.7 to 99.0 MHz; probably the uncalibrated bandpass rather than the Sun (not confirmed).
+On these short baselines the edge channels are not higher than the others, unlike the all-baseline median in A3.
+Cen A is flat within 5 %; its gaps are the four flagged interference channels.
+(c) The Sun's raw amplitude against baseline length, coarse channel 77, normalised to the 10–30 m baselines.
+Up to about 100 m it stays at 1: these baselines see the total flux.
+It falls to 0.5 at about 180 m and to 0.09 at 260 m; beyond about 300 m it is close to the noise level (dashed), and beyond about 800 m it is noise only.
+The textbook 30′ Gaussian falls at about the right place; the textbook 30′ uniform disk falls too late.
+Fitted to 10–300 m, a uniform disk of 45′ matches better than a Gaussian (32′ FWHM).
+These fits use raw data with uncalibrated tiles; they are not a measurement of the Sun's size (not confirmed).*
 
 **The master flow and Prefect.**
 P-AIRCARS's main program is the function `master_control` in `paircars/pipeline/master_flow.py` (2,232 lines).
@@ -720,15 +793,30 @@ The Cen A calibration produces two calibration tables for each coarse channel:
 - a **bandpass**: one complex gain per tile, fine channel and feed;
 - a **cross-hand phase**: one phase per fine channel, the same for all tiles.
 
+![B3](../figures/quiet2015/dec4_walkthrough/B3_0_overview.svg)
+
+*Figure B3. The steps of B3, from the Cen A observation to the two tables applied to the Sun (schematic).
+The numbers are from the files.
+The flagged fractions are the CASA flag summaries the pipeline wrote after each step, for channel 76 / channel 77.*
+
 ### B3.1 Cut out one coarse channel
 
 A new MS is made for each coarse channel (CASA `split`).
 - **Fine channels:** the 6 good ones (A3).
 - **Time:** 9 time steps are dropped at each end (quack plus one), leaving 03:56:39–03:57:11, 32 s.
-  These are averaged to 10 s.
+  The step count 9 comes from the Sun's 0.5 s steps (4 s / 0.5 s = 8, plus one), but Cen A was recorded in 4 s steps, so 36 s are dropped at each end: 72 of its 108 s.
+  The rest is averaged in time: P-AIRCARS asks for 10 s, which with 4 s steps gives 3 steps of 12 s.
 - All weights are set to 1, and visibilities that are exactly zero are flagged (a zero means no data was recorded).
 
 Code: `do_target_split.py`, `casatasks.py:196`.
+
+![B3.1](../figures/quiet2015/dec4_walkthrough/B3_1_split.svg)
+
+*Figure B3.1. (a) The raw Cen A MS: 16 fine channels by 27 time steps of 4 s (03:56:03–03:57:47), colour = median |XX| over all baselines (log scale, uncalibrated units).
+Hatched: the four channels flagged by hand for interference; three of them are the brightest in the data (median |XX| about 2050 at 98.16 and 98.95 MHz, 760 at 98.00 MHz, against about 200 elsewhere); 98.80 MHz is only slightly raised (310).
+The split keeps channels 1–6 and 9–14 (boxes) and drops 9 steps (36 s) at each end, so 9 steps remain, 03:56:39–03:57:11.
+Dashed lines: the averaging bins.
+(b, c) The two split MSs: 6 channels by 3 steps, each 12 s long (3 × 4 s), 24 768 rows each.*
 
 ### B3.2 Flag the calibrator
 
@@ -746,10 +834,25 @@ Two things here look wrong in the code:
 - Step 1 flags a broken tile only in rows where it is ANTENNA1 (A6).
   In rows where it is ANTENNA2, it stays unflagged.
   The notebook plots both fractions for each tile.
+- The uv-range flags of step 5 are set at the start of the basic calibration (`basic_cal.py:702`), not in the flagging step, and are removed again by the round-1 reset (B3.4). This does not change the gains: the solves select 36.3–972.8 λ themselves.
+
+Tile015 is not on the metafits bad list, but 91 % of its rows are exactly zero, so the zero flagging removes it completely (Figure B3.2).
 - Channel 77 uses the λ range computed for channel 76.
   At 98.56 MHz that is 1.3 % shorter in metres, too little to matter here.
 
 Code: `flows.py` 337–380, `pipeline/flagging.py`, `utils/flagging.py:123` (`flag_badants`), `basic_cal.py:702`.
+
+![B3.2](../figures/quiet2015/dec4_walkthrough/B3_2_flag_cal.svg)
+
+*Figure B3.2. (a) Flags per tile after the flagging step, channel 76, from the pipeline's CASA flag summary.
+The 11 tiles flagged in the metafits (red) are not 100 % flagged: Tile034 is 85.9 %, Tile166 11 %.
+Each is flagged only in the rows where it is ANTENNA1.
+The other tiles get 0.78 % (one baseline in 128) for every bad tile before them in the list, up to 9 %.
+Tile015 (orange) is 100 % flagged although it is not on the bad list: 91 % of its rows are exactly zero.
+(b) The same rule drawn on all baselines (drawn from the code, not read from the flags).
+(c) Baseline lengths in wavelengths at 97.28 MHz: 16.3 % of the rows (autocorrelations included) are shorter than 36.3 λ; none is longer than 972.8 λ (longest 917 λ).
+(d) The 6.48 % total of channel 76: 4.93 % rows with a bad tile as ANTENNA1, 1.42 % all-zero rows (all on Tile015), 0.13 % left for tfcrop and extend.
+Channel 77: 53.24 %, which is exactly 6.48 % plus half of the rest; half of its channels (98.16, 98.80, 98.96 MHz) arrive flagged from the input.*
 
 ### B3.3 The sky model of Cen A
 
@@ -762,6 +865,15 @@ Not confirmed: hyperdrive is not told the start time of the cut-out data.
 It may compute the model for the start of the observation (03:55:59) instead of 03:56:39.
 
 Code: `import_model.py:51`.
+
+![B3.3](../figures/quiet2015/dec4_walkthrough/B3_3_model.svg)
+
+*Figure B3.3. (a, b) |XX| against baseline length for one channel of each coarse channel: raw DATA (grey) and the hyperdrive model MODEL_DATA (colour), 3 × 12 s, unflagged rows.
+Beyond 36.3 λ the data follow the model, about 0.5 times lower (median DATA/MODEL 0.49 in channel 76, 0.54 in channel 77): the raw data are not yet in Jy.
+Below 36.3 λ the data rise above the model; that this is the Galactic emission is not confirmed here.
+(c) The model in the four correlations, median over 112–3000 m: XX about 370 Jy, YY about 430 Jy, XY and YX about 77 Jy.
+It is the sky as seen through the tile beam, so XX and YY differ and the cross-hands are not zero.
+Whether the model is computed for the right start time (03:56:39) is not confirmed.*
 
 ### B3.4 Bandpass, first round
 
@@ -781,6 +893,18 @@ This is the most likely reason why the 98.8 MHz channel ends up only 4 % flagged
 The notebook plots the flags per channel before and after.
 
 Code: `basic_cal.py` 112–163 and 296–482, `pipeline/flagging.py:121`.
+
+![B3.4](../figures/quiet2015/dec4_walkthrough/B3_4_bandpass1.svg)
+
+*Figure B3.4. (a) The round-1 bandpass amplitude, one line per tile, X feed; black: median over tiles, 0.66–0.68 (ch 76) and 0.69–0.70 (ch 77).
+The three channels that arrive flagged (98.16, 98.80, 98.96 MHz) have no solution: at the time of this solve, the input flags are still there.
+(b) Flagged fraction after each step, from the pipeline's flag summaries.
+After round 1 it drops, from 6.5 to 1.6 % in channel 76 and from 53.2 to 33.9 % in channel 77: everything is unflagged before rflag runs.
+After this, the 11 bad tiles are 1.6 % flagged, like all others.
+(c) Per channel: what was flagged in the input against what the pipeline ends with.
+98.80 MHz: 100 % flagged in the input, 4.0 % at the end; 98.16 and 98.96 MHz end up flagged again (100 % and 99.4 %).
+(d) Residual, median |CORRECTED − MODEL| / |MODEL| (XX, 112–3000 m, round-2 data): 0.28–0.31 in all good channels, 1.25 at 98.80 MHz and 1.87 at 98.96 MHz.
+So the interference at 98.80 MHz stays in the data.*
 
 ### B3.5 Bandpass, second round, and the cross-hand phase
 
@@ -803,10 +927,23 @@ For the flux ratio of the two frequencies (A9) it plays no role.
 
 Code: `basic_cal.py`, `crossphasecal.py:168`.
 
+![B3.5](../figures/quiet2015/dec4_walkthrough/B3_5_bandpass2_kcross.svg)
+
+*Figure B3.5. (a, b) The round-2 bandpass, one line per tile: amplitude (X solid, Y dashed) and phase of the X feed.
+It is flat across the good channels; at 98.80 and 98.96 MHz it scatters.
+Only Tile015 has no solution; the 11 metafits bad tiles are solved like the others.
+(c) Kcross: one phase per channel, the same for all tiles. −2.2° to −4.0° in the good channels.
+At 98.16 MHz (no data) the table holds 0°; at 98.80 MHz −21°; at 98.96 MHz +119°, from the 0.7 % of data left there.
+(d) The phase of XY and YX against the model, summed over all baselines of 36–973 λ.
+With the bandpass only (DATA divided by the round-2 gains here), it is the Kcross value; with Kcross too (the pipeline's CORRECTED_DATA) it is within 0.2° of zero in the good channels, −5° and −19° at 98.80 and 98.96 MHz.
+(e) Stokes I after calibration divided by the model, median per baseline: 1.02 in the good channels, 1.28 and 1.38 at 98.80 and 98.96 MHz.*
+
 ### B3.6 Join the two coarse channels and correct for the attenuation
 
-- The bandpass tables of channels 76 and 77 are joined into one table of 12 fine channels.
+- The bandpass tables of channels 76 and 77 are put together, in memory only, as one set of 12 fine channels; on disk they stay two tables of 6 channels.
   Every flagged entry is filled in by straight-line interpolation from its neighbours in frequency.
+  For the last channel, 98.96 MHz (121 of 128 tiles flagged), this is an extrapolation from the two channels below it, one of which (98.80 MHz) still carries interference.
+- The cross-hand phase table has no flags, so nothing in it is filled in: 98.16 MHz keeps 0° (no data), 98.80 MHz −21°, 98.96 MHz +119° (from 0.7 % of the data). These values go to the Sun; their effect on its U and V there is not confirmed.
   Then all flags are cleared.
   A tile with no good data at all gets the gain 1.
 - All gains are multiplied by 10^(−13/20) = 0.224.
@@ -816,6 +953,16 @@ Code: `basic_cal.py`, `crossphasecal.py:168`.
 The result (`calibrator_1133236576_ch_<c>.bcal.att14.0`), together with the cross-hand phase table, is what is applied to the Sun.
 
 Code: `calibration.py:154` (`interpolate_bpass`) and `:1089` (`scale_bandpass`).
+
+![B3.6](../figures/quiet2015/dec4_walkthrough/B3_6_join_att.svg)
+
+*Figure B3.6. (a) Some tiles across the 12 channels: filled dots solved in round 2, open circles filled in afterwards.
+98.16 MHz: filled on a straight line between 97.68 and 98.32 MHz, across the gap between the coarse channels.
+98.96 MHz, the last channel: filled by extending the line through 98.64 and 98.80 MHz, which gives values from 0.17 to 1.5 for these tiles.
+(b) Entries filled per channel: all 128 tiles at 98.16 MHz, 121 at 98.96 MHz, and Tile015 everywhere, which gets the gain 1.
+(c) Gain after / gain before, every entry of both tables: 0.22387 everywhere, which is 10^(−13/20).
+(d) Median gain over tiles: 0.70 before, 0.157 after.
+(e) Arithmetic only: dividing by two gains of 0.224 multiplies the Sun's visibilities by 19.95, the 13 dB of extra attenuation.*
 
 ## B4. The data used for self-calibration (paper §4.1.2, §4.1.3)
 
@@ -842,10 +989,22 @@ Each solution interval therefore contains exactly one snapshot.
 
 Then the **phase centre** is moved to the Sun.
 The phase centre is the sky direction the visibilities are referenced to, which becomes the centre of the image.
-The observation was referenced to the pointing direction.
+In the raw Sun MS, the phase centre is the metafits RAPHASE/DECPHASE (RA 249.284°, Dec −22.151°), not the pointing direction of the tiles (RA 247.20°, Dec −19.86°, 3° away).
+It is close to the Sun but 34′ west of the Sun's position from astropy (RA 249.896°, same Dec); why the RA differs is not confirmed.
 P-AIRCARS shifts it to the Sun's position at the middle of the data, computed with the astropy library.
 
 Code: `do_target_split.py`, `ms_metadata.py:66` (`get_timeranges`), `move_to_sun`.
+
+![B4.1](../figures/quiet2015/dec4_walkthrough/B4_1_snapshots.svg)
+
+*Figure B4.1. Left: the Sun's raw signal through the observation, one grey point per 0.5 s time step (582 steps, 03:50:01.25–03:54:51.75 UT).
+The quack trims the first and last 9 steps (red).
+After that, self-calibration takes one 0.5 s step every 60 s: the five circled snapshots, 03:50:05.75 to 03:54:05.75.
+Each 60 s gain solution interval (green) holds one snapshot; the interval edges are drawn schematically.
+Right: where the phase centre is, in degrees from the new centre (east to the left).
+In the raw MS the phase centre is at RA 249.284°, Dec −22.151° (the metafits RAPHASE/DECPHASE; the field is called "Sun").
+P-AIRCARS moves it to the Sun's position from astropy at the middle snapshot, RA 249.896°, Dec −22.151°: 34′ to the east, more than the Sun's radius (16.2′).
+The tiles pointed elsewhere, at RA 247.20°, Dec −19.86° (green triangle).*
 
 ### B4.2 Apply the Cen A tables
 
@@ -857,6 +1016,16 @@ It skips it when the data have already been calibrated with a calibrator.
 The Cen A tables are the only absolute flux reference in this run.
 
 Code: `do_apply_basiccal.py:171`, `do_selfcal.py:226`.
+
+![B4.2](../figures/quiet2015/dec4_walkthrough/B4_2_apply_cenA.svg)
+
+*Figure B4.2. The five Sun snapshots before and after the Cen A tables.
+Left: Stokes I on the short baselines (10–30 λ), raw, in correlator units: about 510–580 per fine channel.
+Middle: the same baselines after the Cen A bandpass with the attenuation factor and the cross-hand phase: about 24 kJy at both frequencies, a factor of 46 (97.28 MHz) and 43 (98.56 MHz).
+The last fine channel, 98.96 MHz, comes out at 18.9 kJy, 23 % below its neighbours.
+It has no Cen A solution of its own (flagged for interference, A9); the value filled in for it (B3.6) is 33 % above its neighbours (X feed, median over tiles).
+Right: every visibility of one snapshot at 97.28 MHz against baseline length.
+The calibrated median (black) has the same shape as the raw one scaled by 46 (dashed), but the spread between baselines of the same length is smaller (shaded, against the dotted raw spread): calibration has removed part of the tile-to-tile differences.*
 
 ## B5. Intensity self-calibration (paper §3 step 1, §4.1.4, §6.1)
 
@@ -883,6 +1052,18 @@ The Cen-A-calibrated data are copied into a new MS, so that DATA now holds them.
 The shortest baselines are left out because they see the Milky Way's large-scale glow.
 The paper's default cut is 3 λ (§6.1); this run uses 10 λ.
 
+![B5.1](../figures/quiet2015/dec4_walkthrough/B5_1_imaging.svg)
+
+*Figure B5.1. The imaging settings of the intensity self-calibration, at 97.28 MHz.
+Left: all baselines of one snapshot, after the Cen A tables.
+The gains are solved on 10–972.8 λ (white), which keeps 96.8 % of the 8128 baselines.
+Below 10 λ (left red band) the large-scale glow of the Milky Way would enter; wsclean also leaves these baselines out of the image (`-minuv-l 10`).
+Middle: the whole image, 224 × 224 pixels of 88.3″, 5.49° across; the Sun fills only the centre.
+Right: a 40 × 40 pixel zoom.
+The restoring beam (PSF) is 5.2′ × 4.7′, about three pixels.
+Cyan: the multiscale sizes from the wsclean command, 0 (a single pixel), 3, 9 and 13 pixels, drawn as circles of that many pixels across; how wsclean turns a scale into a blob width is not confirmed.
+At 98.56 MHz the pixel is 87.1″ and the largest scale 14 pixels.*
+
 ### B5.2 Starting model and position (paper §4.1.4)
 
 Self-calibration does not know where the source should be (A7).
@@ -899,6 +1080,18 @@ The mask is the region where cleaning is allowed: a circle of 50′ radius aroun
 Cleaning outside it is not allowed, so noise far from the Sun is not taken into the model.
 
 Code: `selfcal_utils.py:199`, `:251`, `image_utils.py:19`.
+
+![B5.2](../figures/quiet2015/dec4_walkthrough/B5_2_start_model.svg)
+
+*Figure B5.2. Left: the starting model against the data after the Cen A tables.
+The model is a round Gaussian at the phase centre: 28.0 kJy and 40.9′ wide at 97.28 MHz, 28.9 kJy and 40.8′ at 98.56 MHz (the code's formulas, `selfcal_utils.py:194`, `imaging.py:34`).
+The data reach about 25 kJy on the shortest baselines, 10 % below the model.
+Between 50 and 90 λ the data stay above the model, so the radio Sun has more small-scale structure than this Gaussian.
+The first, phase-only solve uses only baselines below 100 λ (dotted line).
+Middle and right: the round-0 image with the clean mask (green): a 50′ circle around the brightest pixel of a dirty image.
+The mask centre is 7.5′ (97.28 MHz) and 9.7′ (98.56 MHz) from the phase centre, the optical Sun's centre.
+The white diamond shows what the paper's method would measure here: the centre of the region above 20σ in the round-9 image, 1.7′ and 2.4′ from the optical centre.
+The code does not use it; this is only a check.*
 
 ### B5.3 One round
 
@@ -927,6 +1120,17 @@ With the order above, the notebook matches the code.
 
 Code: `do_selfcal.py:73`, `selfcal_utils.py:1239` (`selfcal_round`), `:1667`, `:1820`, `:154`, `:2095`.
 
+![B5.3](../figures/quiet2015/dec4_walkthrough/B5_3_one_round.svg)
+
+*Figure B5.3. Left: the eight steps of one round (schematic, no data).
+Middle top, step 4: every round solves its gain table again from DATA, yet the phases settle.
+Shown: how far each round's phases are from those of round 9, median and 90th percentile over tiles and snapshots.
+At 97.28 MHz the median is under 2° from the start; at 98.56 MHz it falls from 5.4° in round 0 to under 1° by round 6.
+Middle bottom, step 5: after the division by the median, the round-9 gain amplitudes of each feed have median 1.000.
+Right, step 8: the residual (data minus clean model, XX) of every visibility at 98.56 MHz after round 4; red are the points the uv-plane flagger removed in that round, 6.7 % of the XX visibilities.
+Some flagged residuals reach 10⁵–10⁶ Jy, far above the Sun's 25 kJy; why is not confirmed.
+The box gives the flagged fraction of the self-calibration data after each round: it jumps from 1.5 % to 2.2 % (97.28 MHz) and to 5.2 % (98.56 MHz) at round 4 and then stays there, because each round's new flags are taken back before the next solve (step 3).*
+
 ### B5.4 The schedule (paper §6.1)
 
 The pipeline decides from the image's dynamic range when to move from phase-only to amplitude-and-phase rounds, and when to lower the threshold.
@@ -944,8 +1148,22 @@ The code we ran goes from 5σ down to 3σ.
 Not confirmed: whether the paper and the code measure σ the same way.
 
 The tables of round 9 are the ones applied to the final image (B8): one gain table and one bandpass per coarse channel.
+The gain tables in the output match round 9 exactly.
+The bandpass tables match round 9 wherever round 9 kept a solution, but they carry no flags: the 20 % (97.28 MHz) and 46 % (98.56 MHz) of entries round 9 flagged are filled in, and 15 % of all entries are exactly 1. How they are filled is not confirmed.
 
 Code: `do_selfcal.py` 418–776.
+
+![B5.4](../figures/quiet2015/dec4_walkthrough/B5_4_schedule.svg)
+
+*Figure B5.4. Top: the schedule as written in the pipeline's log; it is the same for both coarse channels.
+wsclean continues the previous clean (`-continue`) in rounds 4, 6, 7 and 8, not in 5 and 9.
+Middle: the dynamic range the pipeline logged after each round.
+At 97.28 MHz it rises from 151 to 211 in the phase-only rounds, then to 228 in round 7, and ends at 222.
+At 98.56 MHz it stays below 100 until round 4 and jumps to 169 in round 5, the first round in which the uv flags are taken back before the solve.
+The pipeline wrote "Dynamic range converged. Changing calmode to 'ap'" after round 3 and lowered the threshold to 3σ after round 6.
+Bottom: the flux inside 2 R☉ of each round's image.
+At 97.28 MHz it moves from 25.7 to 25.4 kJy; at 98.56 MHz it drops from 27.4 to 25.5 kJy in round 5 and ends at 25.2 kJy.
+The images themselves are in Figure A7b.*
 
 ## B6. Bandpass self-calibration (paper §3 step 2)
 
@@ -958,7 +1176,23 @@ In the code we ran, this happens inside the intensity self-calibration, in every
 After the gains, a bandpass is solved against the same model over all snapshots together (`solint = inf`), with `solnorm = True`.
 `solnorm` rescales the bandpass so that its mean amplitude is 1.
 It is then flagged and divided by its median amplitude, like the gains.
-The total flux of the channel therefore stays the same; only the variation across its 6 fine channels changes.
+The intention is that the total flux of the channel stays the same and only the variation across its 6 fine channels changes.
+The data show it is not exact, because the median normalisation keeps the median gain at 1, not the flux:
+at 97.28 MHz the short-baseline flux drops by 2.7 % (24.0 → 23.4 kJy) from round 3 to round 8, in all six channels alike;
+at 98.56 MHz the image flux drops from 27.4 to 25.5 kJy in round 5, and the 98.96 MHz channel from 20.3 to 16.1 kJy.
+At 98.80 and 98.96 MHz only 12 and 4 tiles have a bandpass solution, so the median there rests on very few tiles (Figure B6).
+
+![B6](../figures/quiet2015/dec4_walkthrough/B6_bandpass_selfcal.svg)
+
+*Figure B6. Left and middle: the bandpass solved on the Sun in round 9, one thin line per tile, thick lines the median of each feed.
+Dotted: the medians of rounds 4–8, almost the same as round 9.
+At 97.28 MHz the bandpass is flat to within 1 %: the Cen A bandpass had already removed the shape.
+At 98.56 MHz only 12 and 4 tiles have a solution at 98.80 and 98.96 MHz (numbers at the bottom), against about 100 in the other channels; 46 % of the table is flagged.
+The X and Y medians there move apart, to 0.93 and 1.04.
+Right: what this does to the Sun's data on short baselines (10–30 λ), after round 3 (phase only, no bandpass yet, dashed) and after round 8 (solid).
+At 97.28 MHz the six channels stay level, but all drop by 2–3 %, from about 24.0 to 23.4 kJy.
+At 98.56 MHz the four good channels stay at 24.3 kJy, while 98.96 MHz falls from 20.3 to 16.1 kJy.
+The gain tables of this step are in Figure A7 (right).*
 
 ## B7. Polarisation self-calibration (paper §3 step 3)
 
@@ -1008,6 +1242,23 @@ Not confirmed: the round-2 per-tile table is the one applied to the data, but th
 
 Code: `selfcal_utils.py:344` (`calc_leakage`), `:455` (`correct_leakage`), `flag_quartical_table`, `quartical_matrix_normalize`.
 
+![B7.1](../figures/quiet2015/dec4_walkthrough/B7_1_round_flow.svg)
+
+*Figure B7.1a. The nine steps of one round of polarisation self-calibration.*
+*This is a schematic; it shows no data.*
+*Blue boxes are imaging, orange boxes use the assumption that the quiet Sun is almost unpolarised, red boxes make the gain table, green applies it.*
+*In round 0 of this run the measured leakage was Q/I −2.0 %, U/I +2.3 %, V/I +0.9 % at 97.28 MHz, and +0.9 %, +1.8 %, +0.7 % at 98.56 MHz.*
+
+![B7.1](../figures/quiet2015/dec4_walkthrough/B7_1_round0_leakage.svg)
+
+*Figure B7.1b. Polarisation round 0, steps 1–3, from the round-0 wsclean images the pipeline kept.*
+*Left: Stokes I, Q, U and V of the five snapshots, before any beam or leakage correction.*
+*The black contour marks the pixels used for the leakage: I at least 10σ and T_B at most 1 MK (about 1210 pixels at each frequency).*
+*Right: the ratio Q/I, U/I and V/I of each of those pixels.*
+*Measured on these images, the medians are +2.3 %, +1.9 %, −0.8 % (97.28 MHz) and −0.7 %, +1.5 %, −0.7 % (98.56 MHz).*
+*The pipeline measures them after dividing out the beam (dashed lines), and gets −2.0 %, +2.3 %, +0.9 % and +0.9 %, +1.8 %, +0.7 %.*
+*The difference, up to 4 % and even in sign for Q, is the beam's own conversion of I into Q; that is why the beam is divided out first.*
+
 ### B7.2 Why the normalisation makes the image brighter
 
 Self-calibration cannot tell a brighter Sun from larger gains, so the overall scale of the solution must be fixed somehow.
@@ -1039,6 +1290,17 @@ Each round builds its model from the image of the already brightened data, so th
 
 Not confirmed: why the 98.56 MHz gains scatter so much more than the 97.28 MHz ones.
 
+![B7.2](../figures/quiet2015/dec4_walkthrough/B7_2_normalisation.svg)
+
+*Figure B7.2. The round-0 polarisation table as the pipeline kept it, after the solve, the flagging and the normalisation.*
+*(a) The X-feed gains of every tile and fine channel in the complex plane.*
+*At 98.56 MHz they scatter much more in amplitude and phase than at 97.28 MHz.*
+*The normalisation makes mean g close to mean |g|² (0.795 and 0.784 at 98.56 MHz; 0.932 and 0.921 at 97.28 MHz), not |g| close to 1.*
+*(b) The amplitudes after normalisation: median |g_xx| 0.955 and |g_yy| 0.958 at 97.28 MHz, 0.885 and 0.949 at 98.56 MHz.*
+*At 98.56 MHz, 90 % of |g_xx| lie between 0.33 and 1.22.*
+*(c) Applying the table multiplies each baseline by 1/(|gᵢ||gⱼ|).*
+*The median factor is ×1.09 for XX and YY at 97.28 MHz, and ×1.22 (XX) and ×1.11 (YY) at 98.56 MHz.*
+
 ### B7.3 What the notebook does here: round 0, and an experiment
 
 The notebook redoes polarisation round 0 in full (notebook B7.1 and B7.2).
@@ -1048,10 +1310,29 @@ It then applies the table and measures the change in flux on short baselines.
 As an experiment that is not part of P-AIRCARS, it also applies the same table after dividing each feed's gains by their median amplitude, as the intensity self-calibration does.
 If the normalisation is the cause of the brightening, the flux should then stay where it was.
 
+![B7.3](../figures/quiet2015/dec4_walkthrough/B7_3_experiment.svg)
+
+*Figure B7.3. The experiment, predicted from the pipeline's round-0 table.*
+*Coloured bars: the flux change the table makes as P-AIRCARS normalised it (×1.09, ×1.09, ×1.22, ×1.11).*
+*Grey bars: the same table after dividing each feed's gains by their median amplitude (×1.00, ×1.00, ×0.96, ×1.00).*
+*These are medians of 1/(|gᵢ||gⱼ|) computed from the table, not a measured flux.*
+*Not confirmed: the notebook's apply and its measurement on 10–100 m baselines have not been run on this Mac yet.*
+
 ### B7.4 Rounds 1–7
 
 The notebook does not redo rounds 1–7.
 It shows them from the pipeline's kept products: the Stokes I flux and the measured leakage per round.
+
+![B7.4](../figures/quiet2015/dec4_walkthrough/B7_4_rounds.svg)
+
+*Figure B7.4. Polarisation rounds 0–7, from the pipeline's kept images, leakages and tables.*
+*(a) Round r images the data calibrated by rounds 0 to r−1.*
+*The flux goes from 25.34 to 27.80 kJy at 97.28 MHz and from 25.16 to 35.04 kJy at 98.56 MHz between the round-0 and round-1 images, and stays there (27.23 and 34.58 kJy in round 7).*
+*The ratio of the two frequencies goes from 0.99 to 1.26, and is 1.27 in round 7.*
+*(b) At 98.56 MHz the measured Q leakage jumps from +0.9 % in round 0 to −17.0 % in round 1; from round 4 on, all leakages are near 0.*
+*(c) Median gain amplitude of each round's kept table.*
+*Rounds 3–6 hold one matrix shared by all tiles.*
+*The round-7 table is exactly the round-1 per-tile table times the round-7 array matrix (they agree to 10⁻¹⁵); it is the table copied to out/…/caltables.*
 
 ## B8. The final image (paper §4.2, §6.2)
 
@@ -1078,6 +1359,14 @@ This one is 282 s long, and int(282 / 240) = 1, so it stays one piece.
 
 Code: `do_target_split.py`.
 
+![B8.1](../figures/quiet2015/dec4_walkthrough/B8_1_cut.svg)
+
+*Figure B8.1. (a) The amplitude on 10–100 m baselines in the raw Sun MS, one point per 0.5 s step (582 steps, 03:50:01.25–03:54:51.75 UT).*
+*The black line is the same averaged to 2 s, as the pipeline does: 03:50:05–03:54:47 UT, 141 steps.*
+*Orange: the ends that are left out; green: the 10 s of the final image.*
+*The 282 s are shorter than 2 × 240 s, so they stay one piece.*
+*(b) The phase centre moves 0.57° from the pointing of the raw MS (RA 249.284°) to the Sun (RA 249.896°, Dec −22.151°).*
+
 ### B8.2 Apply the calibration
 
 1. The Cen A bandpass (with the attenuation factor) and the cross-hand phase.
@@ -1093,15 +1382,33 @@ It keeps a copy of the data from before step 3, to image the same 10 s without t
 
 Code: `do_apply_basiccal.py`, `do_apply_selfcal.py`.
 
+![B8.2](../figures/quiet2015/dec4_walkthrough/B8_2_apply.svg)
+
+*Figure B8.2. (a) The three tables, in the order the pipeline applies them (schematic).*
+*(b) The final intensity gains of six tiles at 98.56 MHz: one solution per snapshot, one per minute.*
+*Each 2 s step gets the value on the straight line between the two neighbouring snapshots.*
+*Not confirmed: that the steps after the last snapshot (after 03:54:06) keep the last value; this is how the figure draws them.*
+*(c) The final polarisation table raises the flux by ×1.04 (XX) and ×1.08 (YY) at 97.28 MHz, and by ×1.31 and ×1.35 at 98.56 MHz (median of 1/(|gᵢ||gⱼ|) over baselines).*
+
 ### B8.3 Flag (paper §5)
 
 1. Broken tiles (again only where the tile is ANTENNA1).
-2. 4 s at each end of the observation.
-3. Zeros.
+2. 4 s at each end of the observation. On the 2 s steps the saved flags show 3 steps (6 s) flagged at each end.
+3. Zeros. This also removes Tile015, whose data are all zero (B3.2).
 4. The uv-plane flagger of B5.3 step 8, on CORRECTED_DATA.
    It uses 50 bins of baseline length and runs three times, at 20, 15 and 10 MAD.
 
 Code: `flows.py:1779`, `pipeline/flagging.py`, `uvflagger.py:239`.
+
+![B8.3](../figures/quiet2015/dec4_walkthrough/B8_3_flag.svg)
+
+*Figure B8.3. Flags of the 2 s target data, from the flag versions the pipeline saved.*
+*(a) The 10 broken tiles are flagged only where they are ANTENNA1, so tile 034 loses all its baselines and tile 166 only a few.*
+*Tile015 is not in the list but has all-zero data in the raw MS, so the zero clip flags it fully.*
+*(b) The quack flags the first three and the last three 2 s steps (6 s at each end).*
+*In between, 6.3 % of the cross-correlations are flagged.*
+*(c) Before the uv-plane flagger, 10.3 % of the cross-correlations are flagged at both frequencies.*
+*The flagger adds 0.1 % at 97.28 MHz and 0.5 % at 98.56 MHz, mostly in the last two fine channels at 98.56 MHz.*
 
 ### B8.4 Image (paper §6.2)
 
@@ -1122,6 +1429,15 @@ At 97.28 MHz the pixel is 66.2″, the baselines 10–934.8 λ and the taper 117
 
 Code: `do_imaging.py`.
 
+![B8.4](../figures/quiet2015/dec4_walkthrough/B8_4_image.svg)
+
+*Figure B8.4. The final 10 s images, before primary-beam correction.*
+*At 98.56 MHz: peak 888 Jy/beam (1.24 MK), 34.1 kJy within 2 R☉.*
+*At 97.28 MHz: peak 724 Jy/beam (1.01 MK), 26.9 kJy.*
+*On the disc, 98 % of the pixels lie within 1 to 19 Jy/beam in Q, and within ±7 Jy/beam in U and V (about 2 % and 1 % of the peak in I).*
+*Also shown: the clean model and the residual at 98.56 MHz.*
+*Bottom right: the extra weight per baseline length set by `-minuv-l 10`, `-maxuv-l 947` and `-taper-tukey 119` (a schematic of the settings, drawn from the logged command).*
+
 ### B8.5 Primary-beam correction (E)
 
 The FEE beam is computed with hyperbeam for the sweet-spot pointing of the observation, at its start time.
@@ -1132,6 +1448,14 @@ The beam at the Sun is about 0.96 at both frequencies, so this step hardly chang
 
 Code: `single_image_mwapbcor.py:35` (`get_pbcor_image`).
 
+![B8.5](../figures/quiet2015/dec4_walkthrough/B8_5_pbcor.svg)
+
+*Figure B8.5. The beam gain, measured as the image divided by the beam-corrected image, where I is above 10 % of the peak.*
+*It is 0.958 at 97.28 MHz and 0.957 at 98.56 MHz, and varies by about 1 % across the Sun.*
+*The flux rises from 26.9 to 28.1 kJy and from 34.1 to 35.6 kJy; the ratio of the two frequencies stays 1.267.*
+*The beam-corrected images lie one pixel (65″) higher than the uncorrected ones, and at 97.28 MHz also one pixel to the side, although their headers are the same; the figure shifts them back before dividing.*
+*Not confirmed: which of the two is placed correctly.*
+
 ### B8.6 Solar coordinates
 
 The image is in sky coordinates (right ascension and declination).
@@ -1141,22 +1465,34 @@ The result is saved as `*_HPC.fits`, in Jy per beam.
 
 Code: `make_data_products.py`, `mwa_ploting_utils.py:708`, `:814`.
 
+![B8.6](../figures/quiet2015/dec4_walkthrough/B8_6_hpc.svg)
+
+*Figure B8.6. (a) The beam-corrected image at 98.56 MHz in sky coordinates, celestial north up.*
+*Solar north points 15.0° to the east (the P angle at 03:52:26.5 UT).*
+*(b) The same image as the pipeline's `*_HPC.fits`, rotated so that solar north is up.*
+*The dotted circle is the optical limb, 973″ as seen from the MWA on that day.*
+
 ## B9. The two frequencies through the pipeline
 
 *Notebook: B9.*
 
-The ratio of the Sun's total flux at 98.56 MHz to that at 97.28 MHz (A9) stays at 0.99–1.01 through every step except the polarisation self-calibration.
+The ratio of the Sun's total flux at 98.56 MHz to that at 97.28 MHz (A9) is 1.06 with the Cen A tables only, 0.99 after the intensity self-calibration, and jumps to 1.26–1.27 in the polarisation self-calibration.
 The values below are from the pipeline runs on calculon.
 At its end, the notebook prints the same table from its own run.
 
 | After | 98.56 / 97.28 MHz flux |
 | --- | --- |
+| Cen A tables only (intensity round 0) | 1.06 (25.66 / 27.25 kJy) |
 | Intensity self-calibration (on the five snapshots) | 0.99 |
 | Polarisation self-calibration, image of round 0 | 0.99 |
 | Polarisation self-calibration, image of round 1 | 1.26 |
 | Polarisation self-calibration, end (round 7) | 1.27 |
-| Final 10 s image, with polarisation self-calibration | 1.47 (41.39 / 28.07 kJy; peaks 1.54 / 1.05 MK) |
-| Final 10 s image, without polarisation self-calibration | 1.01 (26.62 / 26.39 kJy; peaks 0.93 / 0.98 MK) |
+| Final 10 s image, this run | 1.27 (34.08 / 26.90 kJy; after beam correction 35.59 / 28.08 kJy) |
+| Final 10 s image, 24-channel run with polarisation self-calibration | 1.47 (41.39 / 28.07 kJy; peaks 1.54 / 1.05 MK) |
+| Final 10 s image, 24-channel run without polarisation self-calibration | 1.01 (26.62 / 26.39 kJy; peaks 0.93 / 0.98 MK) |
+
+The last two rows come from two other runs with all 24 coarse channels.
+They agree with this run at 97.28 MHz but not at 98.56 MHz (1.47 against 1.27); why is not confirmed.
 
 We also compared all 24 coarse channels with and without the polarisation self-calibration.
 Flux was measured within 2 solar radii (R☉) of the centre.
@@ -1167,6 +1503,15 @@ The polarisation self-calibration raised the flux:
 
 From 131 to 241 MHz it changed the flux by less than 7 %.
 The images without it are on the 4 December page of the quiet-Sun gallery.
+
+![B9](../figures/quiet2015/dec4_walkthrough/B9_two_frequencies.svg)
+
+*Figure B9. (a) The total flux within 2 R☉ of both coarse channels after each step of the kept run, with their ratio.*
+*With the Cen A tables only, the ratio is 1.06 (25.66 and 27.25 kJy).*
+*It is 0.99 after the intensity self-calibration and in the round-0 polarisation image.*
+*It jumps to 1.26 in the round-1 image and stays at 1.27 to the end, also in the final 10 s image (26.90 and 34.08 kJy) and after beam correction (28.08 and 35.59 kJy).*
+*(b) Two other runs, with all 24 coarse channels, with and without the polarisation self-calibration.*
+*The polarisation self-calibration raises the flux ×1.56 at 98.56 MHz, ×1.12 and ×1.07 at 160.00 and 161.28 MHz, and ×1.06 at 97.28 MHz.*
 
 ---
 
@@ -1197,6 +1542,10 @@ These are differences between the paper's description and the code we ran (3.0.7
 - Why do the 98.56 MHz gains scatter so much more than the 97.28 MHz ones (B7.2)?
 - Would normalising the polarisation solutions by their median amplitude, as the intensity self-calibration does, remove the brightening?
   The notebook's experiment in B7.3 tests this for round 0.
+- The final image time is given two ways: 03:52:26.5–36.5 UT (B8) and 03:52:25.5–35.5 UT (B8.4). The image header says DATE-OBS 03:52:26.5; the target MS was not kept, so this is not settled.
+- The beam-corrected images lie 1 pixel (65″) north of the uncorrected ones, and at 97.28 MHz also 1 pixel in x, although their headers are identical (Figure B8.5). The HPC images are made from them.
+- The 97.28 MHz final image is 290 × 290 pixels, although the logged wsclean command asks for 294 × 294.
+- The solar radius used in the notebook helpers (`wt.py`, 958″) is the value for July; on 4 December 2015 it is 973″. Fluxes "within 2 R☉" use the smaller circle.
 - Whether and how to report the normalisation and the reset to the P-AIRCARS developers is André's decision.
 
 ---
