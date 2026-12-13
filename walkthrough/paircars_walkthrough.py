@@ -38,6 +38,9 @@
 # "Not confirmed" marks what the code reading suggests but this notebook does not test.
 
 # %%
+%load_ext autoreload
+%autoreload 2
+# ^ reloads wt.py and wt_figs.py automatically when they change: no kernel restart needed for those.
 import glob, os, shutil, subprocess, sys, time
 import numpy as np
 import matplotlib.pyplot as plt
@@ -106,6 +109,9 @@ print("data dir:", DATADIR, "\npipeline work dir:", PIPE_W, "\nnotebook work dir
 # * `ATTEN_DB`, the receiver attenuation. The Sun is observed with more attenuation than Cen A so the
 #   receivers do not saturate. P-AIRCARS undoes the difference with a single factor (B3.6).
 # * The flagged tiles (`TILEDATA`, `Flag == 1`).
+#
+# The figure: (a, b) tile positions with the flagged tiles (10 in the Sun's file, Tile153 only in Cen A's);
+# (c, d) the 16 dipole delays that steer each tile's beam; (e) the header values used later.
 
 # %%
 for name, mf in (("Sun", SUN_META), ("Cen A", CAL_META)):
@@ -115,16 +121,21 @@ for name, mf in (("Sun", SUN_META), ("Cen A", CAL_META)):
           f"FINECHAN {h['FINECHAN']} kHz  mode {h.get('MODE')}  delays {h['DELAYS']}")
     print(f"       flagged tiles: {get_mwa_bad_ants(mf)}")
 ATT_SUN, ATT_CAL = fits.getheader(SUN_META)["ATTEN_DB"], fits.getheader(CAL_META)["ATTEN_DB"]
+wt_figs.fig_b2_1(SUN_META, CAL_META);
 
 # %% [markdown]
 # ### B2.2 The measurement sets
 # Both MS hold the pair of coarse channels 76-77: 16 channels of 160 kHz; the Sun in 0.5 s steps, Cen A in 4 s. In the Cen A copy, four
 # channels are flagged at every time (98.0, 98.16, 98.8, 98.96 MHz). They carry FM-band interference that
 # is present in the Cen A scan only (found 10 Dec).
+#
+# The figure: (a) one DATA cell = one baseline and time step, 16 channels × 4 correlations; (b) the time
+# steps of both MS; (c) the table shape (8256 rows per step); (d) the flagged fraction per channel.
 
 # %%
 s_sun = wt.print_ms(SUN_MS, "Sun")
 s_cal = wt.print_ms(CAL_SRC, "Cen A")
+wt_figs.fig_b2_2(SUN_MS, CAL_SRC, wt.table);
 
 # %% [markdown]
 # ### B2.3 Raw spectra on short baselines

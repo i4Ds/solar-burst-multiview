@@ -20,8 +20,8 @@ if [[ "${1:-}" == stop ]]; then stop; echo "stopped"; exit 0; fi
 colima status paircars >/dev/null 2>&1 || colima start paircars
 "${CTX[@]}" start paircars >/dev/null
 mkdir -p "$DATA/walkthrough/nb"
-# the kernel imports wt.py from here, so keep it in step with the repo
-rsync -a "$HERE/../wt.py" "$DATA/walkthrough/nb/"
+# the kernel imports wt.py and wt_figs.py from here, so keep them in step with the repo
+rsync -a "$HERE/../wt.py" "$HERE/../wt_figs.py" "$DATA/walkthrough/nb/"
 [[ -s "$TOKFILE" ]] || { openssl rand -hex 24 > "$TOKFILE"; chmod 600 "$TOKFILE"; }
 TOKEN="$(cat "$TOKFILE")"
 stop

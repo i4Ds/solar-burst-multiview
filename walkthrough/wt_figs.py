@@ -297,3 +297,172 @@ def fig_cena(prefix, mhz={76: 97.28, 77: 98.56}):
                  "36–973 λ (112–3000 m): the short baselines also see the extended lobes, which the model leaves out.", fontsize=11)
     fig.tight_layout()
     return fig, rows
+
+
+def _freqs(ms, table):
+    t = table(ms + "/SPECTRAL_WINDOW", ack=False)
+    f = t.getcol("CHAN_FREQ")[0] / 1e6
+    t.close()
+    return f
+
+
+def _read_step(t, i, cols=("DATA", "FLAG")):
+    """One time step (8256 rows) of an MS; cross-correlations only."""
+    r0 = int(i) * NBL
+    a1 = t.getcol("ANTENNA1", r0, NBL)
+    a2 = t.getcol("ANTENNA2", r0, NBL)
+    s = a1 != a2
+    uvw = t.getcol("UVW", r0, NBL)[s]
+    out = {c: t.getcol(c, r0, NBL)[s] for c in cols}
+    out["b"] = np.hypot(uvw[:, 0], uvw[:, 1])
+    out["time"] = t.getcol("TIME", r0, 1)[0]
+    return out
+
+
+def fig_b2_1(sun_meta, cal_meta):
+    """B2.1: what the two metafits files hold (tile positions and flags, DELAYS, header values)."""
+    from astropy.io import fits
+    from matplotlib.patches import Rectangle
+    RED, BLUE = "tab:red", "tab:blue"
+    hs, hc = fits.getheader(sun_meta), fits.getheader(cal_meta)
+    ts, tc = fits.getdata(sun_meta, 1), fits.getdata(cal_meta, 1)
+    xx = ts["Pol"] == "X"
+    names = ts["TileName"][xx]
+    east, north = ts["East"][xx], ts["North"][xx]
+    bad_s = set(ts["TileName"][ts["Flag"] == 1]); bad_c = set(tc["TileName"][tc["Flag"] == 1])
+
+    fig = plt.figure(figsize=(14, 5.4))
+    gs = fig.add_gridspec(2, 4, width_ratios=[1.3, 0.75, 0.55, 1.45], height_ratios=[1, 1], wspace=0.32, hspace=0.45)
+    ax = fig.add_subplot(gs[:, 0])
+    ok = np.array([n not in bad_c for n in names])
+    ax.plot(east[ok], north[ok], "o", ms=4, color="0.6", label=f"good in both ({ok.sum()} tiles)")
+    both = np.array([n in bad_s and n in bad_c for n in names])
+    only = np.array([n in bad_c and n not in bad_s for n in names])
+    ax.plot(east[both], north[both], "s", ms=6, color=RED, label=f"flagged in both metafits ({both.sum()})")
+    ax.plot(east[only], north[only], "D", ms=7, color="tab:orange", label="flagged in Cen A only (Tile153)")
+    for e, n, nm in zip(east[both | only], north[both | only], names[both | only]):
+        ax.annotate(nm.replace("Tile", ""), (e, n), xytext=(4, 3), textcoords="offset points", fontsize=8.5)
+    ax.set_aspect("equal"); ax.set_xlabel("East (m)"); ax.set_ylabel("North (m)")
+    ax.set_title("(a) TILEDATA: tile positions and the Flag column")
+    ax.set_ylim(-1150, 2350)
+    ax.legend(fontsize=8, loc="upper left")
+    ce, cn = np.median(east), np.median(north)
+    ax.add_patch(Rectangle((ce - 150, cn - 150), 300, 300, fill=False, ec="0.3", lw=0.8))
+    ax.text(ce + 160, cn + 160, "(b)", fontsize=8.5)
+    ins = fig.add_subplot(gs[0, 1])
+    ins.plot(east[ok], north[ok], "o", ms=2.5, color="0.6")
+    ins.plot(east[both], north[both], "s", ms=4, color=RED); ins.plot(east[only], north[only], "D", ms=4, color="tab:orange")
+    ins.set_xlim(ce - 150, ce + 150); ins.set_ylim(cn - 150, cn + 150); ins.set_aspect("equal")
+    ins.set_xlabel("East (m)"); ins.set_ylabel("North (m)")
+    ins.set_title("(b) Zoom on the dense core\n(300 m × 300 m box in a)", fontsize=9)
+
+    for k, (h, nm) in enumerate(((hs, "Sun"), (hc, "Cen A"))):
+        ax = fig.add_subplot(gs[k, 2])
+        dl = np.array([int(v) for v in h["DELAYS"].split(",")]).reshape(4, 4)
+        ax.imshow(dl, cmap="Greens", vmin=0, vmax=30)
+        for (i, j), v in np.ndenumerate(dl):
+            ax.text(j, i, str(v), ha="center", va="center", fontsize=9)
+        ax.set_xticks([]); ax.set_yticks([])
+        ax.set_title(f"({'c' if k == 0 else 'd'}) {nm}: DELAYS\nalt {h['ALTITUDE']:.1f}°, az {h['AZIMUTH']:.0f}°",
+                     fontsize=9)
+    ax = fig.add_subplot(gs[:, 3]); ax.set_axis_off()
+    rows = [("", "Sun", "Cen A"),
+            ("obsid", "1133236216", "1133236576"),
+            ("DATE-OBS (UT)", hs["DATE-OBS"][11:], hc["DATE-OBS"][11:]),
+            ("EXPOSURE (s)", hs["EXPOSURE"], hc["EXPOSURE"]),
+            ("ATTEN_DB (dB)", hs["ATTEN_DB"], hc["ATTEN_DB"]),
+            ("INTTIME (s)", hs["INTTIME"], hc["INTTIME"]),
+            ("FINECHAN (kHz)", hs["FINECHAN"], hc["FINECHAN"]),
+            ("QUACKTIM (s)", hs["QUACKTIM"], hc["QUACKTIM"]),
+            ("CALIBRAT", hs["CALIBRAT"], hc["CALIBRAT"]),
+            ("flagged tiles", len(bad_s), len(bad_c)),
+            ("coarse channels", "24 (62–188)", "same")]
+    tab = ax.table(cellText=[[str(c) for c in r] for r in rows[1:]], colLabels=rows[0], loc="center",
+                   cellLoc="left", colWidths=[0.4, 0.3, 0.3])
+    tab.auto_set_font_size(False); tab.set_fontsize(9); tab.scale(1, 1.45)
+    for (r, c), cell in tab.get_celld().items():
+        if r in (4,) and c > 0:
+            cell.set_facecolor("#fde2c4")
+        if r == 9 and c > 0:
+            cell.set_facecolor("#f8d0d0")
+    ax.set_title("(e) Header values (PRIMARY HDU)")
+    ax.text(0.0, 0.08, "ATTEN_DB sets the flux scale (B3.6).\nFINECHAN is the correlator's 40 kHz;\n"
+            "the MS holds 160 kHz after averaging.\nThe 16 DELAYS steer the tile's beam: one per dipole\n"
+            "(4 × 4 grid), in steps of the beamformer delay.",
+            transform=ax.transAxes, fontsize=8.5, va="top")
+    axn = fig.add_subplot(gs[1, 1]); axn.set_axis_off()
+    axn.text(0, 0.9, f"{len(names)} tiles, 2 inputs (X, Y) each:\n{len(ts)} rows in TILEDATA.\n"
+             "Flag = 1 on both inputs\nmarks a broken tile.", fontsize=8.5, va="top")
+    fig.suptitle("B2.1. The two metafits files: what P-AIRCARS reads from them", y=1.0)
+    return fig
+
+
+def ms_overview(ms, table):
+    t = table(ms, ack=False)
+    n = t.nrows()
+    tim = np.unique(t.getcol("TIME"))
+    nchunk = n // NBL
+    flc = np.zeros(16); frac_t = []
+    for i in range(nchunk):
+        fl = t.getcol("FLAG", i * NBL, NBL)
+        flc += fl.mean(axis=(0, 2)); frac_t.append(fl.mean())
+    t.close()
+    return dict(n=n, times=tim, flag_chan=flc / nchunk, flag_t=np.array(frac_t))
+
+
+def fig_b2_2(sun_ms, cal_ms, table):
+    """B2.2: one DATA cell, the time steps, the table shape and the flags per channel of the two MS."""
+    BLUE = "tab:blue"
+    f = _freqs(sun_ms, table)
+    sun, cal = ms_overview(sun_ms, table), ms_overview(cal_ms, table)
+    t = table(sun_ms, ack=False)
+    r = _read_step(t, 100, ("DATA", "FLAG", "ANTENNA1", "ANTENNA2"))
+    t.close()
+    good = ~r["FLAG"].any(axis=(1, 2))
+    k = np.flatnonzero(good & (r["b"] > 30) & (r["b"] < 40))[0]
+    cell = np.abs(r["DATA"][k])
+    t0 = min(sun["times"][0], cal["times"][0])
+
+    fig = plt.figure(figsize=(13, 4.8))
+    gs = fig.add_gridspec(2, 3, width_ratios=[1.05, 1.25, 1.1], height_ratios=[1, 1], wspace=0.38, hspace=0.6)
+    ax = fig.add_subplot(gs[:, 0])
+    im = ax.imshow(cell, aspect="auto", cmap="viridis", origin="upper")
+    ax.set_xticks(range(4), ["XX", "XY", "YX", "YY"])
+    ax.set_yticks(range(16), [f"{v:.2f}" for v in f], fontsize=8)
+    ax.set_ylabel("channel (MHz)")
+    a1, a2 = r["ANTENNA1"][k], r["ANTENNA2"][k]
+    ax.set_title(f"(a) One DATA cell of the Sun MS:\nrow = tiles {a1}–{a2} ({r['b'][k]:.0f} m), one 0.5 s step\n"
+                 "16 channels × 4 correlations", fontsize=9)
+    fig.colorbar(im, ax=ax, fraction=0.06, pad=0.03).set_label("|V| (correlator units)")
+
+    ax = fig.add_subplot(gs[0, 1])
+    for k_, (d, nm, col, y) in enumerate(((sun, "Sun 1133236216", "tab:orange", 1), (cal, "Cen A 1133236576", BLUE, 0))):
+        tt = (d["times"] - t0) / 60
+        ax.vlines(tt, y - 0.35, y + 0.35, color=col, lw=0.4, rasterized=True)
+        ax.text(tt[-1] + 0.15, y, f"{nm}\n{len(tt)} steps × {np.median(np.diff(d['times'])):.1f} s",
+                va="center", fontsize=8.5)
+    ax.set_ylim(-0.7, 1.7); ax.set_yticks([]); ax.set_xlim(-0.2, 11.5)
+    ax.set_xlabel("minutes after 03:50:00 UT")
+    ax.set_title("(b) Time steps in the two MS (one line each)")
+
+    ax = fig.add_subplot(gs[1, 1])
+    ax.set_axis_off()
+    txt = (f"Sun MS: {sun['n']:,} rows\n   = {len(sun['times'])} time steps × {NBL} rows\n"
+           f"Cen A MS: {cal['n']:,} rows\n   = {len(cal['times'])} time steps × {NBL} rows\n"
+           f"{NBL} = 8128 tile pairs + 128 autocorrelations\n"
+           "Columns: DATA, FLAG, UVW, TIME, ANTENNA1/2, WEIGHT …\n"
+           "Calibration adds MODEL_DATA, CORRECTED_DATA (B1).")
+    ax.text(0, 1, txt, va="top", fontsize=8.8)
+    ax.set_title("(c) Table shape", loc="left")
+
+    ax = fig.add_subplot(gs[:, 2])
+    w = 0.07
+    ax.bar(f - w / 2, 100 * sun["flag_chan"], w, color="tab:orange", label="Sun (raw, archive flags)")
+    ax.bar(f + w / 2, 100 * cal["flag_chan"], w, color=BLUE, label="Cen A (our copy, 4 channels flagged)")
+    ax.axvline(97.92, color="k", lw=0.8, ls=":")
+    ax.set_xlabel("channel (MHz)"); ax.set_ylabel("flagged (%)")
+    ax.set_ylim(0, 110)
+    ax.set_title("(d) Flagged fraction per channel")
+    ax.legend(fontsize=8, loc="upper left")
+    fig.suptitle("B2.2. The two measurement sets, coarse channels 76–77 (97.28 and 98.56 MHz)", y=1.07)
+    return fig
