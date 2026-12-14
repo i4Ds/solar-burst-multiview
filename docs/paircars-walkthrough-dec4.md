@@ -783,76 +783,108 @@ Code: `master_flow.py:954`, `casatasks.py:39`.
 
 ## B3. Flux scale from Cen A (paper §4.1.5)
 
-*Notebook: B3.1–B3.6, the same steps as below.*
+*Notebook: B3.1–B3.7, the same steps as below.*
 
-The paper takes the flux scale from a calibrator observed "with the same spectral and attenuation configuration" as the Sun.
-Here the attenuation differs (1 dB against 14 dB).
-The code accepts the calibrator and corrects for the difference (B3.6).
+The raw data are in arbitrary units, and every tile changes the signal in its own way.
+To correct this, the telescope first looks at a source whose brightness we know: a **calibrator**.
+Here the calibrator is Centaurus A (Cen A), a bright radio galaxy, observed for 112 s right after the Sun (A6).
 
-The Cen A calibration produces two calibration tables for each coarse channel:
-- a **bandpass**: one complex gain per tile, fine channel and feed;
-- a **cross-hand phase**: one phase per fine channel, the same for all tiles.
+The idea is simple.
+A sky model tells us what each baseline should have measured on Cen A (B3.3).
+Comparing this with what was actually recorded gives a correction factor for every tile, every fine channel and each of the two feeds, X and Y.
+These factors are complex numbers: they correct both the strength (amplitude) and the timing (phase) of the signal.
+Later, the same factors are applied to the Sun, which puts the Sun's data in janskys.
+
+The paper asks for a calibrator observed with the same receiver settings as the Sun.
+That is not the case here: the receivers weakened the Sun's signal by 14 dB, but Cen A's by only 1 dB (A8).
+P-AIRCARS accepts the calibrator anyway and corrects for the difference at the end (B3.6).
+
+B3 ends with two calibration tables for each coarse channel:
+- the **bandpass**: one complex correction factor per tile, fine channel and feed;
+- the **cross-hand phase**: one phase per fine channel, the same for all tiles. It lines up the X and Y feeds with each other, which matters for polarisation.
+
+Figure B3 shows the steps in order.
 
 ![B3](../figures/quiet2015/dec4_walkthrough/B3_0_overview.svg)
 
-*Figure B3. The steps of B3, from the Cen A observation to the two tables applied to the Sun (schematic).
-The numbers are from the files.
-The flagged fractions are the CASA flag summaries the pipeline wrote after each step, for channel 76 / channel 77.*
+*Figure B3. The steps of B3, from the Cen A observation to the two tables applied to the Sun (a diagram).
+The numbers are read from the files.
+The percentages are the share of data flagged after each step, for channel 76 / channel 77, from the summaries P-AIRCARS wrote.*
 
-### B3.1 Cut out one coarse channel
+### B3.1 Select the Cen A data used for calibration
 
-A new MS is made for each coarse channel (CASA `split`).
-- **Fine channels:** the 6 good ones (A3).
-- **Time:** 9 time steps are dropped at each end (quack plus one), leaving 03:56:39–03:57:11, 32 s.
-  The step count 9 comes from the Sun's 0.5 s steps (4 s / 0.5 s = 8, plus one), but Cen A was recorded in 4 s steps, so 36 s are dropped at each end: 72 of its 108 s.
-  The rest is averaged in time: P-AIRCARS asks for 10 s, which with 4 s steps gives 3 steps of 12 s.
-- All weights are set to 1, and visibilities that are exactly zero are flagged (a zero means no data was recorded).
+P-AIRCARS does not use the whole Cen A observation.
+It copies a part of it into a new, smaller measurement set, one for each coarse channel.
+(The CASA task that does this is called `split`.)
+Three things are left out or changed on the way:
+
+- **The edge channels.** The outer fine channel on each side of a coarse channel is weak, because of the receiver's filters (A3).
+  The 6 inner fine channels of each coarse channel are kept.
+- **The start and the end.** P-AIRCARS leaves out 9 time steps at each end.
+  It derives this number from the quack of B2.4: 4 s of data at 0.5 s per step gives 8 steps, plus one.
+  But that 0.5 s is the Sun's time step.
+  Cen A was recorded in 4 s steps, so 9 steps are 36 s.
+  At both ends together, 72 of the 108 s are left out, and only 32 s remain, from 03:56:39 to 03:57:11 UT.
+  This is probably not intended, but we have not asked the developers.
+- **Averaging in time.** The 32 s that remain are averaged.
+  P-AIRCARS asks for steps of 10 s.
+  Since Cen A's steps are 4 s long, CASA combines them three at a time, which gives 3 steps of 12 s.
+
+Finally, every visibility gets the same weight (1), and visibilities that are exactly zero are flagged, because a zero means that nothing was recorded.
 
 Code: `do_target_split.py`, `casatasks.py:196`.
 
 ![B3.1](../figures/quiet2015/dec4_walkthrough/B3_1_split.svg)
 
-*Figure B3.1. (a) The raw Cen A MS: 16 fine channels by 27 time steps of 4 s (03:56:03–03:57:47), colour = median |XX| over all baselines (log scale, uncalibrated units).
-Hatched: the four channels flagged by hand for interference; three of them are the brightest in the data (median |XX| about 2050 at 98.16 and 98.95 MHz, 760 at 98.00 MHz, against about 200 elsewhere); 98.80 MHz is only slightly raised (310).
-The split keeps channels 1–6 and 9–14 (boxes) and drops 9 steps (36 s) at each end, so 9 steps remain, 03:56:39–03:57:11.
-Dashed lines: the averaging bins.
-(b, c) The two split MSs: 6 channels by 3 steps, each 12 s long (3 × 4 s), 24 768 rows each.*
+*Figure B3.1. Which part of the Cen A observation is used.
+(a) The whole observation. Each cell is one fine channel (rows) in one 4 s time step (columns).
+The colour is the median amplitude over all baselines, in raw units, on a log scale.
+The hatched cells were flagged before the pipeline started, because of interference.
+Three of those channels (98.00, 98.16 and 98.95 MHz) are about ten times brighter than the others; the fourth (98.80 MHz) only slightly.
+The coloured boxes are the data kept for coarse channel 76 (blue) and 77 (red): 6 fine channels and 9 time steps each.
+The pale areas left and right are the 36 s left out at each end.
+The dashed lines split the 9 kept steps into the 3 averaged ones.
+(b, c) The two new measurement sets: 6 fine channels and 3 time steps of 12 s each.*
 
-### B3.2 Flag the calibrator
+### B3.2 Mark bad Cen A data (flagging)
 
-In this order:
-1. **Broken tiles** from the metafits.
-2. **Zeros.**
-3. **tfcrop**, a CASA flagger.
-   In each baseline it fits a smooth curve along time and along frequency and flags points more than 5σ away from it.
-4. **extend.** A time step or a fine channel that is more than 80 % flagged is flagged completely, in all four correlations.
-5. **uv range.**
-   The GLEAM-X model is only valid for baselines between 112 m and 3000 m: shorter ones see the large-scale glow of the Milky Way, which the model lacks.
-   The code converts this to 36.3–972.8 λ, using the wavelength of channel 76, and flags the rest.
+To **flag** a visibility is to mark it as bad, so that later steps ignore it.
+Nothing is deleted: each visibility has a flag, which is either set or not (A6).
+Bad data in the calibrator would spoil the correction factors of B3.4, so P-AIRCARS looks for bad data in five passes:
 
-Two things here look wrong in the code:
-- Step 1 flags a broken tile only in rows where it is ANTENNA1 (A6).
-  In rows where it is ANTENNA2, it stays unflagged.
-  The notebook plots both fractions for each tile.
-- The uv-range flags of step 5 are set at the start of the basic calibration (`basic_cal.py:702`), not in the flagging step, and are removed again by the round-1 reset (B3.4). This does not change the gains: the solves select 36.3–972.8 λ themselves.
+1. **Broken tiles.** The Cen A metafits lists 11 tiles that the observatory found broken. Their data are flagged.
+2. **Zeros.** Visibilities that are exactly zero are flagged, because nothing was recorded there.
+3. **Outliers.** For each baseline, CASA's `tfcrop` fits a smooth curve along time and another along frequency, and flags the points that lie far from it (more than 5 standard deviations). This catches short bursts of interference.
+4. **Mostly bad becomes all bad.** If more than 80 % of a time step or of a fine channel is already flagged, CASA's `extend` flags the rest too, since it is probably also affected.
+5. **Baselines the model cannot describe.** The sky model of Cen A (B3.3) is only valid for baselines between 112 m and 3000 m.
+   Shorter baselines also see large, smooth emission, from the Milky Way and from Cen A's own outer lobes (Figure B3.7), which the model does not contain.
+   P-AIRCARS converts the range into wavelengths, 36.3 to 972.8 λ, and flags all baselines outside it.
 
-Tile015 is not on the metafits bad list, but 91 % of its rows are exactly zero, so the zero flagging removes it completely (Figure B3.2).
-- Channel 77 uses the λ range computed for channel 76.
-  At 98.56 MHz that is 1.3 % shorter in metres, too little to matter here.
+What we found when checking these passes against the data:
+- **Pass 1 flags broken tiles only partly.**
+  Each row of a measurement set holds one baseline, and the two tiles of that baseline are listed as ANTENNA1 and ANTENNA2 (A6).
+  The code flags a broken tile only in the rows where it is ANTENNA1.
+  Where it is ANTENNA2, its data stay in.
+  So, depending on its place in the list, a broken tile ends up flagged on 11 % to 86 % of its baselines instead of 100 % (Figure B3.2a).
+- **Tile015 is removed by pass 2.** It is not on the broken list, but 91 % of its data are exactly zero.
+- **Pass 5 is undone right away.** It is carried out at the start of the next step (`basic_cal.py:702`), and the first bandpass round then removes all flags again (B3.4).
+  This does no harm: the bandpass solver uses only the baselines between 36.3 and 972.8 λ anyway.
+- **Channel 77 uses channel 76's limits.** The wavelength range is computed once, for channel 76.
+  At 98.56 MHz this shifts the limits by 1.3 %, which does not matter here.
 
 Code: `flows.py` 337–380, `pipeline/flagging.py`, `utils/flagging.py:123` (`flag_badants`), `basic_cal.py:702`.
 
 ![B3.2](../figures/quiet2015/dec4_walkthrough/B3_2_flag_cal.svg)
 
-*Figure B3.2. (a) Flags per tile after the flagging step, channel 76, from the pipeline's CASA flag summary.
-The 11 tiles flagged in the metafits (red) are not 100 % flagged: Tile034 is 85.9 %, Tile166 11 %.
-Each is flagged only in the rows where it is ANTENNA1.
-The other tiles get 0.78 % (one baseline in 128) for every bad tile before them in the list, up to 9 %.
-Tile015 (orange) is 100 % flagged although it is not on the bad list: 91 % of its rows are exactly zero.
-(b) The same rule drawn on all baselines (drawn from the code, not read from the flags).
-(c) Baseline lengths in wavelengths at 97.28 MHz: 16.3 % of the rows (autocorrelations included) are shorter than 36.3 λ; none is longer than 972.8 λ (longest 917 λ).
-(d) The 6.48 % total of channel 76: 4.93 % rows with a bad tile as ANTENNA1, 1.42 % all-zero rows (all on Tile015), 0.13 % left for tfcrop and extend.
-Channel 77: 53.24 %, which is exactly 6.48 % plus half of the rest; half of its channels (98.16, 98.80, 98.96 MHz) arrive flagged from the input.*
+*Figure B3.2. What the flagging marks as bad in channel 76, read from the summary P-AIRCARS wrote after this step.
+(a) The share of flagged data for each tile.
+The 11 broken tiles (red) should be at 100 % but are not, because they are flagged only where they are ANTENNA1: Tile034 reaches 86 %, Tile166 only 11 %.
+The other tiles lose 0.8 % for each broken tile listed before them (one baseline in 128), up to 9 %.
+Tile015 (orange) is fully flagged because its data are zero.
+(b) The same rule drawn for all baselines (worked out from the code, not read from the data).
+(c) The lengths of all baselines, in wavelengths. 16 % of them, counting the autocorrelations, are shorter than 36.3 λ and so outside the model's range; none is longer than 972.8 λ.
+(d) Where channel 76's 6.5 % of flagged data come from: 4.9 % broken tiles, 1.4 % zeros (all of them Tile015), 0.1 % the outlier passes.
+In channel 77, 53 % of the data are flagged, mostly because three of its six fine channels (98.16, 98.80 and 98.96 MHz) were already flagged for interference.*
 
 ### B3.3 The sky model of Cen A
 

@@ -466,3 +466,106 @@ def fig_b2_2(sun_ms, cal_ms, table):
     ax.legend(fontsize=8, loc="upper left")
     fig.suptitle("B2.2. The two measurement sets, coarse channels 76–77 (97.28 and 98.56 MHz)", y=1.07)
     return fig
+
+
+def fig_b3_1(raw_ms, split_ms, table, spw={76: range(1, 7), 77: range(9, 15)}):
+    """B3.1: which Cen A data the split keeps. raw_ms: the whole Cen A MS; split_ms[c]: the new MS of coarse
+    channel c (76, 77)."""
+    import matplotlib
+    from astropy.time import Time
+    from matplotlib.patches import Rectangle
+    CHANS = (76, 77)
+    CH = {76: "channel 76 (97.28 MHz)", 77: "channel 77 (98.56 MHz)"}
+    COL = {76: "tab:blue", 77: "tab:red"}
+
+    def hhmmss(x):
+        return Time(x / 86400, format="mjd").isot[11:19]
+
+    def read_ms(ms):
+        tt = table(ms, ack=False)
+        out = {k: tt.getcol(k) for k in ("ANTENNA1", "ANTENNA2", "TIME", "DATA")}
+        tt.close()
+        sw = table(ms + "/SPECTRAL_WINDOW", ack=False)
+        out["freq"] = sw.getcol("CHAN_FREQ")[0] / 1e6
+        sw.close()
+        out["cross"] = out["ANTENNA1"] != out["ANTENNA2"]
+        return out
+
+    t = table(raw_ms, ack=False)
+    a1, a2, tim = t.getcol("ANTENNA1"), t.getcol("ANTENNA2"), t.getcol("TIME")
+    d, fl = t.getcol("DATA"), t.getcol("FLAG")
+    t.close()
+    sw = table(raw_ms + "/SPECTRAL_WINDOW", ack=False)
+    freq = sw.getcol("CHAN_FREQ")[0] / 1e6
+    sw.close()
+    ut, inv = np.unique(tim, return_inverse=True)
+    cr = a1 != a2
+    amp = np.full((len(freq), len(ut)), np.nan)
+    flg = np.zeros((len(freq), len(ut)))
+    for i in range(len(ut)):
+        s = (inv == i) & cr
+        amp[:, i] = np.median(np.abs(d[s][..., 0]), axis=0)
+        flg[:, i] = fl[s][..., 0].mean(axis=0)
+    dt = np.median(np.diff(ut))
+    tsp = {c: np.unique(table(split_ms[c], ack=False).getcol("TIME")) for c in CHANS}
+    keep_t = (ut >= tsp[76][0] - 6.1) & (ut <= tsp[76][-1] + 6.1)
+    k0, k1 = np.where(keep_t)[0][[0, -1]]
+    n_drop = k0
+
+    fig = plt.figure(figsize=(13.5, 5.6))
+    gs = fig.add_gridspec(2, 2, width_ratios=[2.3, 1], hspace=0.55, wspace=0.28)
+    ax = fig.add_subplot(gs[:, 0])
+    x = np.arange(len(ut) + 1) - 0.5
+    y = np.arange(len(freq) + 1) - 0.5
+    norm = matplotlib.colors.LogNorm(vmin=np.nanmin(amp), vmax=np.nanmax(amp))
+    pm = ax.pcolormesh(x, y, amp, cmap="viridis", shading="flat", norm=norm)
+    fig.colorbar(pm, ax=ax, pad=0.01, label="median amplitude |XX| over all baselines (raw units)")
+    for j in range(len(freq)):
+        for i in range(len(ut)):
+            if flg[j, i] > 0.99:
+                ax.add_patch(Rectangle((i - 0.5, j - 0.5), 1, 1, fc="none", ec="w", hatch="////", lw=0))
+    # dropped time edges
+    for lo, hi in ((-0.5, k0 - 0.5), (k1 + 0.5, len(ut) - 0.5)):
+        ax.add_patch(Rectangle((lo, -0.5), hi - lo, len(freq), fc="white", alpha=0.55, ec="none"))
+    ax.text((k0 - 1) / 2, 7.5, f"left out:\n{n_drop} steps\n= {n_drop * dt:.0f} s",
+            ha="center", va="center", fontsize=9, color="k")
+    ax.text((k1 + len(ut)) / 2, 7.5, f"left out:\n{len(ut) - 1 - k1} steps\n= {(len(ut) - 1 - k1) * dt:.0f} s",
+            ha="center", va="center", fontsize=9, color="k")
+    # kept boxes per coarse channel and the averaging bins
+    for c in CHANS:
+        j0, j1 = spw[c][0], spw[c][-1]
+        ax.add_patch(Rectangle((k0 - 0.5, j0 - 0.5), k1 - k0 + 1, j1 - j0 + 1, fc="none", ec=COL[c], lw=2.5))
+        ax.text(k1 + 0.7, (j0 + j1) / 2, f"kept:\n{CH[c]}", color=COL[c], fontsize=9, va="center", weight="bold",
+                bbox=dict(fc="white", ec="none", alpha=0.8))
+        for b in range(1, 3):
+            ax.plot([k0 - 0.5 + 3 * b] * 2, [j0 - 0.5, j1 + 0.5], color=COL[c], ls="--", lw=1.2)
+    for j in (0, 7, 8, 15):
+        ax.text((k0 + k1) / 2, j, "edge channel, left out", fontsize=8.5, color="w", va="center", ha="center")
+    ax.set_xticks(np.arange(0, len(ut), 6))
+    ax.set_xticklabels([hhmmss(ut[i]) for i in range(0, len(ut), 6)], rotation=0, fontsize=9)
+    ax.set_yticks(range(len(freq)))
+    ax.set_yticklabels([f"{f:.2f}" for f in freq], fontsize=9)
+    ax.set_xlabel(f"time (UT), one column per {dt:.0f} s step")
+    ax.set_ylabel("fine channel (MHz)")
+    ax.set_title("(a) The whole Cen A observation: 16 fine channels × 27 time steps of 4 s.\n"
+                 "Hatched: flagged beforehand (interference). Boxes: the data kept. Dashed: the 3 averaged steps.", fontsize=10)
+
+    for k, c in enumerate(CHANS):
+        v = read_ms(split_ms[c])
+        ut2, inv2 = np.unique(v["TIME"], return_inverse=True)
+        a = np.array([np.median(np.abs(v["DATA"][(inv2 == i) & v["cross"]][..., 0]), axis=0) for i in range(len(ut2))]).T
+        axo = fig.add_subplot(gs[k, 1])
+        axo.pcolormesh(np.arange(len(ut2) + 1) - 0.5, np.arange(len(v["freq"]) + 1) - 0.5, a, cmap="viridis",
+                       norm=norm)
+        axo.set_xticks(range(len(ut2)))
+        axo.set_xticklabels([hhmmss(u) for u in ut2], fontsize=9)
+        axo.set_yticks(range(len(v["freq"])))
+        axo.set_yticklabels([f"{f:.2f}" for f in v["freq"]], fontsize=9)
+        axo.set_ylabel("MHz")
+        for sp in axo.spines.values():
+            sp.set_edgecolor(COL[c]); sp.set_linewidth(2)
+        axo.set_title(f"({'bc'[k]}) New file for {CH[c]}:\n{len(v['freq'])} fine channels × {len(ut2)} steps of "
+                      f"{np.median(np.diff(ut2)):.0f} s", fontsize=9.5)
+    axo.set_xlabel("time (UT), centre of each averaged step")
+    fig.suptitle("B3.1  The part of the Cen A observation used for calibration", fontsize=12, y=0.995)
+    return fig

@@ -306,21 +306,36 @@ SUN_MS = SUN_IN                        # every later step reads the reset copy, 
 wt_figs.fig_reset(SUN_RAW, SUN_IN, wt.table);
 
 # %% [markdown]
-# ## B3. Calibrator: Cen A (basic calibration)
+# ## B3. Calibrator: Cen A
 #
-# ### B3.1 Split one MS per coarse channel (`do_target_split.py`, `casatasks.py:196`)
-# * **Channels:** each coarse channel has 8 channels of 160 kHz. The first and last are dropped (filter
-#   roll-off), which leaves 6: `0:1~6` for channel 76 and `0:9~14` for channel 77 (counted by index).
-# * **Time:** `get_timeranges` drops `quack+1 = 9` integrations at each end, then takes the rest as one range.
-#   The 9 comes from the Sun's 0.5 s steps, but Cen A has 4 s steps, so this drops 36 s at each end (72 of 108 s).
-#   The calibrator is averaged to 10 s, which with 4 s steps gives 3 steps of 12 s.
-# * `initweights(ones)` and `flagdata(clip, clipzeros)`.
+# The raw data are in arbitrary units, and every tile changes the signal in its own way. To correct this, the
+# telescope first looks at a source whose brightness we know: a **calibrator**, here the radio galaxy
+# Centaurus A (Cen A), observed for 112 s right after the Sun. A sky model says what each baseline should have
+# measured on Cen A (B3.3). Comparing it with what was recorded gives a correction factor for every tile, fine
+# channel and feed. Later the same factors are applied to the Sun. B3 ends with two tables per coarse channel:
+# the **bandpass** (one complex factor per tile, fine channel and feed) and the **cross-hand phase** (one phase
+# per fine channel, which lines up the X and Y feeds).
 #
-# The Cen A MS is not reset: it carries a `.reset` marker, so the flags I set stay (`casatasks.py:39`).
+# ### B3.1 Select the Cen A data used for calibration (`do_target_split.py`, `casatasks.py:196`)
+# P-AIRCARS copies part of the Cen A observation into a new, smaller measurement set, one per coarse channel
+# (CASA `mstransform`, which does what `split` does). On the way:
+# * **Edge channels are left out.** The outer fine channel on each side is weak because of the receiver's
+#   filters, so 6 of the 8 fine channels of each coarse channel are kept.
+# * **The start and the end are left out.** P-AIRCARS drops 9 time steps at each end. It derives the 9 from the
+#   Sun's 0.5 s steps (4 s quack / 0.5 s = 8, plus one), but Cen A was recorded in 4 s steps, so this drops 36 s
+#   at each end: 72 of the 108 s. Only 32 s remain, 03:56:39 to 03:57:11 UT. This is probably not intended.
+# * **The rest is averaged in time.** P-AIRCARS asks for 10 s steps; with 4 s steps CASA combines three at a
+#   time, which gives 3 steps of 12 s.
+# * Every visibility gets weight 1, and visibilities that are exactly zero are flagged (nothing was recorded).
+#
+# The cell prints what the two new files hold, next to the files the pipeline made, and draws the figure:
+# the whole observation (left) with the kept part boxed, and the two new files (right).
+#
+# The Cen A file is not reset as the Sun was (B2.5): it carries a `.reset` marker, so its interference flags stay.
 
 # %%
 tr_cal = one_chunk(get_timeranges(CAL_SRC, -1, -1, quack_timestamps=QUACK), "Cen A")
-print("Cen A time range:", tr_cal)
+print("Cen A data kept:", tr_cal, "\n")
 CAL = {}
 for c in CHANS:
     out = f"{WT}/{CALNAME.format(c=c)}.ms"
@@ -330,32 +345,48 @@ for c in CHANS:
     initweights(vis=out, wtmode="ones", dowtsp=True)
     flagdata(vis=out, mode="clip", clipzeros=True, datacolumn="data", flagbackup=False)
     CAL[c] = out
-    wt.print_ms(out, f"mine ch{c}")
-    wt.print_ms(f"{PIPE_W}/{CALNAME.format(c=c)}.ms", f"pipeline ch{c} (after all its flagging)")
+    wt.describe_ms(out, f"Our new file for coarse channel {c} ({CH[c]})")
+    wt.describe_ms(f"{PIPE_W}/{CALNAME.format(c=c)}.ms", f"The pipeline's file for channel {c}, for comparison (after all its flagging)")
+    print()
+wt_figs.fig_b3_1(CAL_SRC, CAL, wt.table);
 
 # %% [markdown]
-# ### B3.2 Flag the calibrator (`flows.py` 337–380, `pipeline/flagging.py`)
-# In this order:
-# 1. **Bad tiles** from the metafits (`utils/flagging.py:123 flag_badants`). The code sets FLAG only where
-#    the bad tile is `ANTENNA1`. Rows where it is `ANTENNA2` stay unflagged (the plot shows it).
-# 2. `clip` zeros, then **tfcrop** (time and frequency outliers, 5σ), then `extend` (grow flags to a
-#    time or channel that is more than 80 % flagged, across all correlations).
-# 3. **uv range:** the sky model (GLEAM-X) is only valid between 112 m and 3000 m. The code turns that into
-#    36.3–972.8 λ using channel 76 and flags the rest (`basic_cal.py:702`). The same λ values are reused for
-#    channel 77.
+# ### B3.2 Mark bad Cen A data: flagging (`flows.py` 337–380, `pipeline/flagging.py`)
+# To **flag** a visibility is to mark it as bad so that later steps ignore it; nothing is deleted. Bad data in
+# the calibrator would spoil the correction factors of B3.4, so P-AIRCARS looks for bad data in five passes:
+# 1. **Broken tiles** listed in the Cen A metafits (11 tiles). *What we found:* the code (`utils/flagging.py:123
+#    flag_badants`) flags a broken tile only in the rows where it is `ANTENNA1`. Where it is `ANTENNA2` its data
+#    stay in. The left plot shows both cases for every tile.
+# 2. **Zeros**: visibilities that are exactly zero (nothing recorded). This also removes Tile015, whose data
+#    are almost all zero although it is not on the broken list.
+# 3. **Outliers** (CASA `tfcrop`): along time and along frequency, points more than 5 standard deviations
+#    from a smooth curve, typically short bursts of interference.
+# 4. **Mostly bad becomes all bad** (CASA `extend`): a time step or fine channel that is more than 80 %
+#    flagged is flagged completely.
+# 5. **Baselines the model cannot describe.** The sky model (GLEAM-X) is valid only for 112 m to 3000 m;
+#    shorter baselines also see the Milky Way and Cen A's outer lobes (B3.7). The code turns this into
+#    36.3–972.8 λ with channel 76's wavelength and flags the rest (`basic_cal.py:702`). Channel 77 reuses
+#    the same numbers.
+#
+# The three plots: (left) the share of flagged data per tile after pass 1, separately for the rows where the
+# tile is ANTENNA1 and where it is ANTENNA2; (middle) the share flagged per fine channel after all passes;
+# (right) the share flagged against baseline length, with the 36.3 λ limit.
 
 # %%
 bad = get_mwa_bad_ants(CAL_META).split(",")
 uvr_cal = get_gleam_uvrange(CAL[76])
-print("bad tiles:", bad, "\nuv range of the model:", uvr_cal)
-fig, ax = plt.subplots(1, 3, figsize=(14, 3.2))
+print(f"Broken tiles in the Cen A metafits ({len(bad)}): {', '.join(bad)}")
+print(f"The sky model is used for baselines from {uvr_cal.split('~')[0]} to {uvr_cal.split('~')[1].replace('lambda', '')} wavelengths.\n")
+fig, ax = plt.subplots(1, 3, figsize=(15, 3.6))
 for c in CHANS:
     ms = CAL[c]
     flag_badants(ms, bad)
     if c == 76:
         f_any, f_a1, f_a2 = wt.flag_per_antenna(ms)
-        ax[0].plot(f_a1, ".", label="rows with the tile as ANTENNA1"); ax[0].plot(f_a2, "x", label="as ANTENNA2")
-        ax[0].set_title("after flag_badants, ch76"); ax[0].set_xlabel("antenna index"); ax[0].legend(fontsize=7)
+        ax[0].plot(100 * f_a1, ".", label="rows where the tile is ANTENNA1")
+        ax[0].plot(100 * f_a2, "x", label="rows where it is ANTENNA2")
+        ax[0].set_title("Pass 1 (broken tiles), channel 76:\nflagged share of each tile's rows")
+        ax[0].set_xlabel("tile index"); ax[0].set_ylabel("flagged (%)"); ax[0].legend(fontsize=7)
     flagdata(vis=ms, mode="clip", clipzeros=True, datacolumn="data", autocorr=False, flagbackup=False)
     flagdata(vis=ms, mode="tfcrop", timefit="line", freqfit="poly", extendflags=True, flagdimension="freqtime",
              timecutoff=5.0, freqcutoff=5.0, growaround=False, action="apply", datacolumn="data", flagbackup=False)
@@ -366,7 +397,7 @@ for c in CHANS:
             flagdata(vis=ms, mode="manual", uvrange=u, flagbackup=False)
         except Exception as e:
             print("  no data to flag for", u)
-    s = wt.ms_summary(ms)
+    s = wt.describe_ms(ms, f"Channel {c} after the five passes")
     ax[1].plot(s["freq"], 100 * s["flag_chan"], "o-", color=COL[c], label=CH[c])
     v = wt.read_vis(ms)
     lam = 299.792458 / s["freq"].mean()
@@ -374,8 +405,10 @@ for c in CHANS:
     i = np.digitize(v["uv"], bins)
     ax[2].plot(bins / lam, [100 * v["fl"][i == k].mean() if (i == k).any() else np.nan for k in range(1, 31)], "o-",
                color=COL[c], label=CH[c])
-ax[1].set_title("flagged per channel"); ax[1].set_ylabel("%"); ax[1].legend()
-ax[2].set_xscale("log"); ax[2].set_title("flagged vs uv distance"); ax[2].set_xlabel("λ"); ax[2].axvline(36.3, color="k", lw=0.6)
+ax[1].set_title("After all passes: flagged share\nper fine channel"); ax[1].set_xlabel("MHz"); ax[1].set_ylabel("flagged (%)"); ax[1].legend(fontsize=7)
+ax[2].set_xscale("log"); ax[2].set_title("After all passes: flagged share\nagainst baseline length")
+ax[2].set_xlabel("baseline length (wavelengths)"); ax[2].set_ylabel("flagged (%)")
+ax[2].axvline(36.3, color="k", lw=0.6); ax[2].text(38, 50, "36.3 λ: shorter\nbaselines flagged", fontsize=7)
 plt.tight_layout()
 
 # %% [markdown]

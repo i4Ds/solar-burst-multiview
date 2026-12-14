@@ -72,6 +72,23 @@ def print_ms(ms, label=""):
     return s
 
 
+def describe_ms(ms, label=""):
+    """Print what a measurement set holds, in sentences."""
+    from astropy.time import Time
+    s = ms_summary(ms)
+    t0, t1 = (x[11:19] for x in Time(s["times"][[0, -1]] / 86400, format="mjd").isot)
+    f = s["freq"]
+    fl = 100 * s["flag_chan"]
+    print(f"{label or os.path.basename(ms)}:")
+    print(f"   {s['ntime']} time steps of {s['dt']:.1f} s, centred from {t0} to {t1} UT;")
+    print(f"   {len(f)} fine channels, {f[0]:.2f} to {f[-1]:.2f} MHz;")
+    print(f"   {s['nrow']:,} rows (one row = one baseline in one time step);")
+    full = [f"{x:.2f}" for x, y in zip(f, fl) if y > 99]
+    print(f"   {fl.mean():.1f} % of the data are flagged (marked bad)"
+          + (f"; fully flagged channels: {', '.join(full)} MHz." if full else "."))
+    return s
+
+
 def read_vis(ms, col="DATA", nmax=3_000_000):
     """Cross-correlations: data (row, chan, corr), flags, uv distance in metres, antennas, time."""
     t = table(ms, ack=False)
