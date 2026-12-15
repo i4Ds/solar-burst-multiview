@@ -504,6 +504,13 @@ But before it does so, it removes all existing flags.
 The flags set by hand on the four interference channels are lost.
 This is probably why the 98.8 MHz channel, 100 % flagged at the start, is only 4 % flagged at the end, and its interference stays in the data.
 
+Why P-AIRCARS does this is not documented; the code history starts after this part was written.
+It looks like an oversight rather than a choice.
+The flagging function removes all flags unless told otherwise, and everywhere else P-AIRCARS tells it to keep them; only this call does not.
+Also, this call does not set the broken tiles and bad channels again afterwards, so it loses those flags too.
+A possible intention would be to judge all data afresh once a first calibration exists, but then the broken tiles would be flagged again.
+Only the developers can say.
+
 ![B3.4](../figures/quiet2015/dec4_walkthrough/B3_4_bandpass1.svg)
 
 *Figure B3.4. (a) The first-round bandpass, one line per tile; the interference channels have no solution.
