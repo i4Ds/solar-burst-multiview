@@ -193,22 +193,22 @@ def fig_flag():
     i15 = names.index("Tile015")
     t15 = int(np.where(NAMES == "Tile015")[0][0])
     z15 = np.all(v["DATA"] == 0, axis=(1, 2))[(v["ANTENNA1"] == t15) | (v["ANTENNA2"] == t15)]
-    ax.annotate(f"Tile015: {100 * z15.mean():.0f} % of its rows are exactly zero; fully flagged "
-                "(not on the metafits bad list)", (i15, 100), (i15 + 4, 106),
+    ax.annotate(f"Tile015: {100 * z15.mean():.0f} % of its data are exactly zero, so all of it is marked bad "
+                "(it is not on the broken list)", (i15, 100), (i15 + 4, 106),
                 fontsize=9, color="tab:orange", arrowprops=dict(arrowstyle="->", color="tab:orange"))
-    ax.annotate("a bad tile should be 100 % flagged;\nit is flagged only in rows where it is ANTENNA1",
+    ax.annotate("a broken tile should be 100 % flagged, but it is flagged\nonly on baselines to tiles with a higher number",
                 (names.index("Tile034"), pct[names.index("Tile034")]), (80, 76), fontsize=9, color="tab:red",
                 arrowprops=dict(arrowstyle="->", color="tab:red"))
-    ax.annotate("good tiles pick up 1/128 (0.78 %) for every bad tile\nthat comes before them in the antenna list",
+    ax.annotate("a good tile loses one baseline (0.78 %) for every\nbroken tile with a lower number than its own",
                 (110, pct[110]), (84, 45), fontsize=9, color="0.3", arrowprops=dict(arrowstyle="->", color="0.3"))
     ax.set_xticks(range(0, len(names), 8))
     ax.set_xticklabels([names[i].replace("Tile", "") for i in range(0, len(names), 8)], fontsize=9)
     ax.set_xlim(-1, len(names))
-    ax.set_xlabel("tile (antenna index order of the MS)")
-    ax.set_ylabel("flagged (%)")
-    ax.set_title(f"(a) Flags per tile after B3.2, {CH[76]} (CASA flag summary of the pipeline run). "
-                 f"Red: the {len(BAD)} tiles flagged in the metafits. Total flagged: {tot76:.2f} % "
-                 f"(ch 77: {tot77:.2f} %)", fontsize=10)
+    ax.set_xlabel("tile, in the order of the file (tile number)")
+    ax.set_ylabel("marked bad (%)")
+    ax.set_title(f"(a) Share of each tile's data marked bad, {CH[76]}. "
+                 f"Red: the {len(BAD)} tiles listed as broken. All data: {tot76:.2f} % marked bad "
+                 f"(channel 77: {tot77:.2f} %)", fontsize=10)
 
     # (b) baseline matrix of the flag_badants rule (computed)
     a1, a2 = v["ANTENNA1"], v["ANTENNA2"]
@@ -219,15 +219,14 @@ def fig_flag():
         axm.plot([b, n - 1], [b, b], color="tab:red", lw=1.6)
         axm.plot([b, b], [0, b], color="k", lw=0.8, ls=":")
     b = BADIDX[0]
-    axm.annotate("row of Tile034\n(as ANTENNA1):\nflagged", (b + 60, b), (2, 70), fontsize=9, color="tab:red",
+    axm.annotate("Tile034 as first tile:\nmarked bad", (b + 60, b), (2, 70), fontsize=9, color="tab:red",
                  arrowprops=dict(arrowstyle="->", color="tab:red"))
-    axm.annotate("column of Tile034\n(as ANTENNA2):\nnot flagged", (b, 10), (2, 112), fontsize=9, color="0.2",
+    axm.annotate("Tile034 as second tile:\nnot marked", (b, 10), (2, 112), fontsize=9, color="0.2",
                  arrowprops=dict(arrowstyle="->", color="0.2"))
     axm.set_xlim(-1, n); axm.set_ylim(n, -1); axm.set_aspect("equal")
     rule = np.isin(a1, BADIDX)
-    axm.set_xlabel("ANTENNA2 index"); axm.set_ylabel("ANTENNA1 index")
-    axm.set_title("(b) The bad-tile rule on all baselines (grey);\nred = flagged, dotted = left unflagged\n"
-                  "(drawn from the code's rule, 11 bad tiles)", fontsize=9.5)
+    axm.set_xlabel("second tile of the pair (position in the file)"); axm.set_ylabel("first tile of the pair (position in the file)")
+    axm.set_title("(b) Every baseline is one grey point (a tile pair).\nRed: marked bad. Dotted: baselines of a broken tile\nthat stay in (from the code's rule)", fontsize=9.5)
 
     # (c) uv distance in wavelengths
     axu = fig.add_subplot(gs[1, 1])
@@ -238,20 +237,19 @@ def fig_flag():
     axu.axvspan(bins[0], UVR[0], color="tab:red", alpha=0.15)
     axu.axvline(UVR[0], color="tab:red"); axu.axvline(UVR[1], color="tab:red")
     below = (v["uv"] / lam < UVR[0]).mean()
-    axu.text(UVR[0] * 0.92, axu.get_ylim()[1] * 0.92, f"< {UVR[0]} λ (112 m)\n{100 * below:.1f} % of rows\n"
-             "(autocorrelations\nincluded)", ha="right", va="top", fontsize=9, color="tab:red")
+    axu.text(UVR[0] * 0.92, axu.get_ylim()[1] * 0.92, f"< {UVR[0]} λ (112 m)\n{100 * below:.1f} % of the data", ha="right", va="top", fontsize=9, color="tab:red")
     axu.text(UVR[1] * 1.3, axu.get_ylim()[1] * 0.98, f"{UVR[1]} λ (3000 m)\nlongest baseline:\n{uvl.max():.0f} λ",
              ha="right", va="top", fontsize=9, color="tab:red", bbox=dict(fc="white", ec="none", alpha=0.85))
     axu.set_xscale("log")
     axu.set_xlabel("baseline length (wavelengths at 97.28 MHz)")
-    axu.set_ylabel("number of rows")
-    axu.set_title("(c) Baselines inside and outside the\nmodel's uv range (red lines)", fontsize=9.5)
+    axu.set_ylabel("number of baselines")
+    axu.set_title("(c) Baseline lengths; the model is valid\nonly between the red lines", fontsize=9.5)
 
     # (d) composition of the total (computed shares vs summary)
     d = v["DATA"]
     zero = np.all(d == 0, axis=(1, 2))
     auto = ~v["cross"]
-    parts = {"bad tile as ANTENNA1": rule, f"all-zero data\n({zero.sum()} rows, all with Tile015)": zero & ~rule}
+    parts = {"broken tiles": rule, f"all-zero data\n({zero.sum()} rows, all with Tile015)": zero & ~rule}
     axd = fig.add_subplot(gs[1, 2])
     bottom = 0
     cols = ["tab:red", "tab:orange"]
@@ -259,17 +257,17 @@ def fig_flag():
         axd.bar(0, 100 * m.mean(), bottom=bottom, color=col, width=0.6, label=f"{lab}: {100 * m.mean():.2f} %")
         bottom += 100 * m.mean()
     rest = tot76 - bottom
-    axd.bar(0, rest, bottom=bottom, color="0.75", width=0.6, label=f"remainder (tfcrop, extend;\nnot separated): {rest:.2f} %")
+    axd.bar(0, rest, bottom=bottom, color="0.75", width=0.6, label=f"other passes: {rest:.2f} %")
     bottom += rest
     axd.bar(1, tot76, color="0.4", width=0.6)
     axd.text(0, bottom + 0.15, f"{bottom:.2f} %", ha="center", fontsize=9)
     axd.text(1, tot76 + 0.15, f"{tot76:.2f} %", ha="center", fontsize=9)
-    axd.set_xticks([0, 1]); axd.set_xticklabels(["computed from\nthe rules", "CASA summary\nafter B3.2"], fontsize=9)
-    axd.set_ylabel(f"flagged, {CH[76]} (%)")
+    axd.set_xticks([0, 1]); axd.set_xticklabels(["sum of the\npasses", "what P-AIRCARS\nreports"], fontsize=9)
+    axd.set_ylabel(f"marked bad, {CH[76]} (%)")
     axd.set_ylim(0, 13)
     axd.legend(fontsize=8.5, loc="upper left", frameon=False)
-    axd.set_title("(d) Where the flags of ch 76 come from", fontsize=9.5)
-    fig.suptitle("B3.2  Flag the calibrator", fontsize=12, y=0.995)
+    axd.set_title("(d) Why the data of channel 76 are marked bad", fontsize=9.5)
+    fig.suptitle("B3.2  Mark bad Cen A data", fontsize=12, y=0.995)
     save(fig, "B3_2_flag_cal.svg")
     return dict(tot76=tot76, tot77=tot77, below=below, rule=rule.mean(), zero=(zero & ~rule).mean(),
                 auto=auto.mean(), rest=rest)

@@ -2,43 +2,16 @@
 # # P-AIRCARS calibration, step by step
 #
 # **4 December 2015, quiet Sun, MWA coarse channels 76 and 77 (97.28 and 98.56 MHz).**
-# The Sun was observed in obsid 1133236216, from 03:50 to 03:54:52 UT. The calibrator, the radio galaxy
-# Cen A, was observed right after it in obsid 1133236576, starting at 03:55:59 UT, for 112 s.
 #
-# P-AIRCARS is the pipeline that turns the raw MWA data of the Sun into calibrated images. This notebook
-# repeats every step that P-AIRCARS 3.0.7 performs (upstream git commit `fd52fd4ce`, environment
-# `paircars_up_env`), one at a time. It calls the same programs (CASA, wsclean, hyperdrive and QuartiCal)
-# with the same settings. After each step it plots what changed, and it compares the result with the
-# intermediate files that the pipeline kept in its run `1133236216_ch76-77_keep`. That run was made on
-# 11 Dec 2026 with the options `--keep_backup --keep_calibrated_ms`, so that it kept those files, and with
-# the interference in the Cen A data flagged (marked as bad).
+# This notebook repeats, one at a time, the steps by which P-AIRCARS turns raw MWA data of the Sun into a calibrated image.
+# It calls the same programs with the same settings, plots what each step changes, and compares the result with the files the full pipeline run kept.
+# The explanations are in `docs/paircars-walkthrough-dec4.md`; the section numbers are the same.
 #
-# The two coarse channels are followed side by side because they show the problem found on 11 Dec. After the
-# Cen A calibration and after the intensity self-calibration they agree. The polarisation self-calibration
-# then raises 98.56 MHz by a factor 1.39 and 97.28 MHz by a factor 1.10 (B7).
+# The two frequencies are followed side by side.
+# They should give the same flux, and they do until the polarisation self-calibration (B7), which makes 98.56 MHz 27 % brighter than 97.28 MHz.
 #
-# **Numbering.** The sections have the same numbers as Part B of the written walkthrough
-# (`docs/paircars-walkthrough-dec4.md`), so B3.4 here is B3.4 there. B1 and B6 have no cell of their own;
-# B6 runs inside B5.3.
-#
-# **Where to run it.** On this Mac, start `walkthrough/mac/jupyter.sh`. It runs P-AIRCARS in the Colima
-# container, in the environment `paircars_nb`, with the same P-AIRCARS commit as on calculon (`fd52fd4ce`) and
-# with the data copied to `P-AIRCARS-data/walkthrough/paircars`. On calculon, run
-# `sbatch ~/mwa/walkthrough/jupyter_calculon.sbatch`. In both cases choose the kernel *P-AIRCARS walkthrough
-# (paircars_nb)*. The notebook only reads its input files; everything it makes is written to `<P>/walkthrough/`.
-#
-# | Part | What it covers | P-AIRCARS code |
-# |---|---|---|
-# | 1 | The raw data and the metafits files | `master_flow.py` |
-# | 2 | Cen A: select the data, flag, sky model, two rounds of bandpass, cross-hand phase, interpolation, attenuation | `flows.py` (basic calibration), `basic_cal.py`, `import_model.py`, `crossphasecal.py` |
-# | 3 | Sun: the snapshots used for self-calibration, and applying the Cen A tables to them | `do_target_split.py`, `do_apply_basiccal.py` |
-# | 4 | Intensity self-calibration, 10 rounds | `do_selfcal.py`, `selfcal_utils.py` |
-# | 5 | Polarisation self-calibration: round 0 in full, and the change in flux | `selfcal_utils.py`, `calibration.py:977` |
-# | 6 | The 10 s image of the Sun: select the data, apply the tables, flag, image, beam correction, solar coordinates | `do_apply_selfcal.py`, `flagging.py`, `do_imaging.py`, `single_image_mwapbcor.py`, `make_data_products.py` |
-# | 7 | Summary: the flux of both channels after every step | |
-#
-# Line numbers refer to the P-AIRCARS source on calculon, in `~/paircars/P-AIRCARS-upstream/paircars/`.
-# "Not confirmed" marks something that reading the code suggests but that this notebook does not test.
+# To run it on the Mac, start `bash walkthrough/mac/jupyter.sh` and choose the kernel *P-AIRCARS walkthrough (paircars_nb)*.
+# The notebook never changes its input files.
 
 # %%
 %load_ext autoreload
@@ -109,16 +82,10 @@ print(f"P-AIRCARS reads its sky model and beam files from {DATADIR}.\n"
 # %% [markdown]
 # ## B2. The raw data
 #
-# ### B2.1 The metafits files
-# Every observation comes with a **metafits** file that lists its setup: pointing, frequencies, receiver
-# settings and the tiles known to be broken (A6). Two of its entries matter later for the flux scale:
-# * `ATTEN_DB`, the receiver attenuation (A8). The Sun is observed with more attenuation than Cen A, so that the
-#   receivers do not saturate. P-AIRCARS undoes the difference with a single factor (B3.6).
-# * The flagged tiles, the tiles marked as broken (in the table `TILEDATA`, the rows with `Flag == 1`).
-#
-# The cell prints these values for both observations and draws the figure. (a, b) The tile positions, with the
-# flagged tiles marked: 10 in the Sun's file, and Tile153 in addition only in Cen A's. (c, d) The 16 dipole
-# delays that steer each tile's beam. (e) The header values that are used later.
+# ### B2.1 The setup files (metafits)
+# Each observation has a metafits file that describes its setup.
+# The cell prints the two values P-AIRCARS uses later: the receiver attenuation (14 dB for the Sun, 1 dB for Cen A) and the tiles marked as broken.
+# The figure shows the tile positions with the broken tiles, the delays that steer each tile, and the header values.
 
 # %%
 for name, mf in (("Sun", SUN_META), ("Cen A", CAL_META)):
@@ -132,17 +99,9 @@ ATT_SUN, ATT_CAL = fits.getheader(SUN_META)["ATTEN_DB"], fits.getheader(CAL_META
 wt_figs.fig_b2_1(SUN_META, CAL_META);
 
 # %% [markdown]
-# ### B2.2 The measurement sets
-# A **measurement set** (MS) is the file format that holds the **visibilities**, the measured correlations
-# of the signals of two tiles (A2, A6). It is a table with one row per **baseline** (a pair of tiles) and time
-# step. Both measurement sets here hold the pair of coarse channels 76 and 77, which is 16 fine channels of
-# 160 kHz. The Sun was recorded in 0.5 s steps, Cen A in 4 s steps. In the copy of the Cen A data, four fine
-# channels are flagged at every time: 98.0, 98.16, 98.8 and 98.96 MHz. They carry interference from the FM
-# radio band that is present only in the Cen A observation (found on 10 Dec).
-#
-# The cell prints what each file holds and draws the figure. (a) One cell of the DATA column: one baseline and
-# one time step, with 16 fine channels × 4 correlations. (b) The time steps of both measurement sets. (c) The
-# shape of the table: 8256 rows per time step. (d) The flagged fraction per fine channel.
+# ### B2.2 The data files (measurement sets)
+# The cell describes the Sun file and the Cen A file in words: how many time steps, channels and baselines they hold, and how much is already flagged (marked bad).
+# The figure shows one row of data, the time steps of both files, and the flagged share per channel.
 
 # %%
 s_sun = wt.describe_ms(SUN_MS, "The Sun's measurement set")
@@ -151,45 +110,9 @@ wt_figs.fig_b2_2(SUN_MS, CAL_SRC, wt.table);
 
 # %% [markdown]
 # ### B2.3 Raw spectra on short baselines
-# The quiet Sun is about 30′ across. Baselines of 10–100 m barely resolve it, that is, they hardly see any of
-# its structure, so the amplitude of their visibilities follows the Sun's total flux. The cell plots this
-# amplitude against frequency for both observations. The values are in raw correlator units, because nothing
-# has been calibrated yet.
-#
-# **Which baselines resolve the Sun.** A baseline of length B responds to structure of angular size about
-# λ/B, where λ is the wavelength (A2). Here λ ≈ 3.1 m (98 MHz). The table gives the fraction of the total flux
-# that a baseline still sees, for two textbook models of a Sun 30′ across. These are models, not
-# measurements from these data.
-#
-# | Baseline | Uniform disk | Gaussian, 30′ FWHM | What the baseline shows |
-# |---|---|---|---|
-# | 10 m | ~1.00 | ~1.00 | total flux only |
-# | 100 m | 0.90 | 0.75 | mostly total flux |
-# | ~155 m | 0.75 | 0.5 | disk half resolved (Gaussian) |
-# | ~250 m | 0.5 | ~0.2 | disk half resolved (uniform disk) |
-# | ~430 m | 0 (first null) | ~0.01 | size and shape of the disk |
-# | 0.5–3 km | small | ~0 | limb, compact sources, active regions |
-#
-# The real Sun lies between the two models. Near 100 MHz it is often larger than 30′, which moves every number
-# toward shorter baselines. In these data the raw amplitude falls to 0.5 at about 180 m and reaches the noise
-# beyond about 300 m. A uniform disk about 45′ across fits this shape best. This comes from raw data and is
-# not a measurement of the size (see Figure B2.3 of the document). To see detail of size s, one needs baselines
-# of B ≈ λ/s: 10′ needs about 1 km, and 4′ needs about 2.6 km, which is about the longest baseline of the 2015
-# array (about 3 km). 1′ would need about 10 km.
-#
-# **Why arrays have many short baselines at all.** An example is the dense core of SKA-Low, where about half
-# of the 512 stations lie within about 1 km. The reason is that not all astronomical objects are small:
-# * The main target of SKA-Low, the 21-cm signal of hydrogen from the Epoch of Reionisation, covers the whole
-#   sky with structure from arcminutes to degrees. At 50–200 MHz, those scales are seen by baselines of about
-#   10–300 m. The MWA has a dense core for the same reason.
-# * Faint extended emission, such as Galactic synchrotron emission, supernova remnants, the halos and relics of
-#   galaxy clusters, the lobes of Cen A and the Sun, needs sensitivity to surface brightness. That sensitivity
-#   comes from a densely filled core.
-# * An interferometer sees only the scales that its baselines sample. Without short baselines, large
-#   structure is not blurred but missing; radio astronomers say it is "resolved out".
-# * The core also helps for compact sources. Every baseline adds sensitivity. The signals of the core can be
-#   added into one combined (beam-formed) station with a wide beam, which is used to search for pulsars and
-#   transients. And the stations of the core see nearly the same ionosphere, which helps the calibration.
+# Baselines up to about 100 m see the whole Sun, so their amplitude follows the Sun's total flux.
+# The plot shows this raw amplitude against frequency for the Sun and for Cen A, before any calibration, so the units are arbitrary.
+# Grey: the edge channels that P-AIRCARS drops. The gaps in Cen A are the four channels with interference.
 
 # %%
 fig, ax = plt.subplots(1, 2, figsize=(11, 3.4))
@@ -200,93 +123,15 @@ for a, ms, name in ((ax[0], SUN_MS, "Sun"), (ax[1], CAL_SRC, "Cen A")):
 plt.tight_layout()
 
 # %% [markdown]
-# ### B2.4 How much to average, as chosen by the master flow (`master_flow.py` 875–950)
-# **The master flow.** The main program of P-AIRCARS is the function `master_control` in
-# `paircars/pipeline/master_flow.py` (2,232 lines). It reads the input data and the settings, decides things
-# such as how much to average and which calibrations to run, and then starts each step in turn: flagging,
-# calibration, self-calibration and imaging. Lines 875–950 are the part that sets the averaging.
+# ### B2.4 Averaging and the ends of the observation
+# Averaging makes the data smaller but blurs sources far from the image centre (smearing; see the document, B2.4).
+# P-AIRCARS computes how much averaging is allowed and then caps it at 160 kHz and 2 s.
+# The cell prints the allowed values: about 3 MHz and 98 s, so the caps decide.
 #
-# **Prefect.** `master_control` is a *Prefect flow*. Prefect is a general Python library for workflows; it is
-# not astronomy software. A function marked `@flow` is a pipeline, and the functions marked `@task` are its
-# steps. Prefect logs each run and each step, repeats steps that fail, and shows the progress in a web page.
-# P-AIRCARS also uses Prefect together with Dask (`DaskTaskRunner`) to run many steps at the same time, for
-# example one per channel, on the cores of one machine or on several Slurm nodes. This notebook does not use
-# Prefect. It calls the same functions directly, one after another.
+# The first and last seconds of an observation can be bad.
+# P-AIRCARS therefore flags 4 s at each end; CASA calls this "quack".
 #
-# **Smearing.** Averaging the data in time or in frequency blurs sources away from the image centre. This is
-# called smearing.
-#
-# *What a baseline measures.* A baseline B metres long, at wavelength λ, responds to a pattern of stripes on the
-# sky, like a grating, with the stripes λ/B radians apart. Radio astronomers call these stripes fringes. The
-# visibility says how much of the sky's brightness lines up with the stripes. The **uv point** (u, v) is the
-# baseline as seen from the source, measured in wavelengths, so its length is B/λ. For the longest baseline,
-# B/λ = 2869 m / 3.06 m ≈ 937 wavelengths, and the stripes are 3.7′ apart. At the image centre, which is
-# called the *phase centre*, every pattern has a stripe. A source 41′ from the centre sits on stripe 11.
-# * *Bandwidth smearing.* One fine channel (160 kHz here; a coarse channel is 1.28 MHz) contains a range of
-#   wavelengths, and so a range of stripe spacings. They behave like rulers with slightly different ticks laid
-#   down from the same zero: they agree near zero and disagree far away. Averaging over the channel therefore
-#   partly cancels a distant source, and stretches it along the line towards the centre. Only the spacing of
-#   the stripes changes, not their direction. Here 160 kHz is 0.16 % of 98 MHz, so stripe 11 moves by 0.018 of
-#   a stripe, which is negligible. Averaging over a whole coarse channel would move it by 0.14.
-# * *Time smearing.* As the Earth turns, the stripe pattern rotates about the centre. Averaging adds rotated
-#   copies of the pattern, which disagree further out, this time along a circle around the centre. During the
-#   291 s observation the uv point of the longest baseline moves by 9 wavelengths, about 1 % of its length
-#   (panel b of the first figure below). During one 2 s step it moves by 0.06 wavelengths.
-#
-# The second figure below simulates both kinds of smearing on a point source, with the baselines of this
-# observation.
-#
-# **Which loss is limited.** Smearing spreads the flux of a source over a larger patch, so its *peak
-# brightness* in the image drops, while its total flux stays the same. P-AIRCARS (`utils/calibration.py`
-# 670–762) computes the longest averaging that keeps this loss of peak brightness below about 10 % (the factor
-# `R = 0.9` in the code), for a source at the edge of a region twice the solar diameter. It adds a second limit
-# for time: features on the Sun drift by about 2.5″ per minute, and the drift during one averaging step is kept
-# below half a resolution element. It then caps the result at 160 kHz and 2 s. The cell below prints the three
-# limits. Here the Earth's rotation allows about 98 s, the channel width allows about 3 MHz, and the solar
-# motion allows about an hour, so the caps of 2 s and 160 kHz decide.
-#
-# The first figure below shows this. (a, b) How far the longest baseline moves in the uv plane during the
-# observation, and that a 2 s step is a tiny part of that. (c, d) How much of its peak brightness a source at
-# the edge of the region keeps for a given averaging time or channel width, with the P-AIRCARS limits and the
-# values that are used.
-#
-# **Quack: dropping the start and end of the observation.** The first and last data of an observation can be
-# bad. For this observation of the Sun:
-# * The metafits file says `QUACKTIM = 0.5`, which it describes as "seconds of bad data after observation
-#   starts".
-# * In the measurement set from the archive, the first 0.5 s step is fully flagged, and its amplitude on short
-#   baselines is 2.7 times that of the steps after it. The last two steps (1 s) are fully flagged too, with an
-#   amplitude 1.3 times higher (the last of the three figures below).
-# * We have not checked why these steps are bad. A likely reason at the start is that the analogue beamformer
-#   of each tile switches to the new pointing as the observation begins, so that the first step mixes data from
-#   before and after the switch.
-#
-# P-AIRCARS is more cautious than the archive. It flags 4 s at the start and 4 s at the end, about 9 s of 291 s
-# (3 %). This matters because the reset (B2.5) removes the archive's flags, including those on the bad steps.
-# CASA calls this kind of flagging *quack* (`flagdata(mode='quack')`); the name is just CASA's word for it.
-# P-AIRCARS flags 4 s at each end (`quackmode='beg'` and `'endb'`, `pipeline/flagging.py` 156–191). With time
-# steps of 0.5 s that is `quack_timestamps = int(4 s / 0.5 s) = 8` time steps. The function `get_timeranges`
-# also leaves them out when it chooses which data to copy into a new file: it drops quack + 1 = 9 time steps at
-# each end (B3.1).
-#
-# The averaging that is finally used: none in frequency, because the data are already at 160 kHz, and 2 s in
-# time, only for the data of the final image (B8).
-#
-# **Why average at all.** The data could be used at full resolution. Averaging only saves data volume and
-# computing time.
-# * Volume: these 2 coarse channels for 296 s, at 160 kHz and 0.5 s, take 4.2 GB. All 24 coarse channels
-#   would take about 50 GB for one 5-minute observation, and about 200 GB at the 40 kHz that the correlator
-#   recorded.
-# * Time: the cost of imaging (of gridding, the step that puts the visibilities on a grid) grows with the
-#   number of visibilities, and self-calibration images the data many times.
-# * Averaging to steps shorter than one image costs nothing. Each final image here covers 10 s (B8), so
-#   averaging from 0.5 s to 2 s before imaging gives the same 10 s image from 4 times fewer visibilities, as
-#   long as the smearing is small, which it is.
-# * The data arrive already averaged: the correlator recorded 40 kHz channels, and the archive averaged them
-#   to 160 kHz.
-# * Full resolution matters when the Sun changes faster than the averaging time, for example in bursts that
-#   last less than a second. One then images at 0.5 s and accepts the cost (P-AIRCARS option
-#   `--image_timeres`).
+# Three figures follow: how far the longest baseline moves during the observation and how much a source loses by averaging; a simulated point source smeared by too much averaging; and the raw signal at the start and end of the observation, with the flagged steps.
 
 # %%
 from paircars.utils.calibration import calc_time_smearing_timewidth, max_time_solar_smearing
@@ -308,17 +153,11 @@ def one_chunk(chunks, what):
     return ",".join(chunks[0])
 
 # %% [markdown]
-# ### B2.5 Clear all flags and reset the weights (`master_flow.py:954`, `casatasks.py:39 reset_weights_and_flags`)
-# Before anything else, P-AIRCARS **removes every flag in the input measurement set** and resets its
-# **weights** (how much each visibility counts, A6). It skips this only if the measurement set
-# carries a marker file called `.reset`. For the Sun this clears every flag in the raw data, including those on
-# the 10 tiles that the observatory marked as broken. Those tiles therefore take part in the self-calibration,
-# and they are flagged again only in the data of the final image (B8.3). The copy of the Cen A data carries
-# `.reset`, so its flags, the four interference channels, are kept.
-#
-# The pipeline does this on its input file itself. Here it is done on a copy of the Sun's measurement set
-# (4.3 GB, made only once). The pipeline run we compare with (the keep run) also worked on such a copy
-# (`data/1133236216_ch76-77_keep`). The cell prints what the Sun's file holds before and after the reset.
+# ### B2.5 All flags are removed at the start
+# Before calibrating, P-AIRCARS removes all flags from the Sun data and sets all weights to 1.
+# This also brings back the 10 broken tiles, which are flagged again only for the final image.
+# The cell works on a copy, because the step changes the file.
+# The Cen A file has a marker (`.reset`) that tells P-AIRCARS to keep its flags.
 
 # %%
 from paircars.utils.casatasks import reset_weights_and_flags
@@ -335,41 +174,22 @@ SUN_RAW = SUN_MS
 SUN_MS = SUN_IN                        # every later step reads the reset copy, as the pipeline does
 
 # %% [markdown]
-# The figure shows the flags before and after the reset. Left, per tile: before the reset, the 10 broken tiles
-# were fully flagged (red), and every other tile was 8 % flagged. That 8 % is its baselines to those 10 tiles.
-# Right, per 0.5 s step: before the reset, 15.4 % of the data were flagged, and the bad first and last steps
-# were fully flagged. After the reset nothing is flagged. The quack (B2.4) flags those steps again later.
+# The figure shows the share of flagged data per tile (left) and per time step (right), before and after the reset.
 
 # %%
 wt_figs.fig_reset(SUN_RAW, SUN_IN, wt.table);
 
 # %% [markdown]
-# ## B3. Calibrator: Cen A
+# ## B3. The flux scale from Cen A
+# Cen A, a bright radio galaxy of known brightness, was observed one minute after the Sun.
+# Comparing its data with a model gives a correction for each tile and fine channel; applied to the Sun, it puts the Sun's data in janskys.
 #
-# The raw data are in arbitrary units, and every tile changes the signal in its own way. To correct this, the
-# telescope first looks at a source whose brightness we know: a **calibrator**, here the radio galaxy
-# Centaurus A (Cen A), observed for 112 s right after the Sun. A sky model says what each baseline should have
-# measured on Cen A (B3.3). Comparing it with what was recorded gives a correction factor for every tile, fine
-# channel and feed. Later the same factors are applied to the Sun. B3 ends with two tables per coarse channel:
-# the **bandpass** (one complex factor per tile, fine channel and feed) and the **cross-hand phase** (one phase
-# per fine channel, which lines up the X and Y feeds).
+# ### B3.1 Select the Cen A data used for calibration
+# P-AIRCARS copies part of the Cen A data into a smaller file for each coarse channel: the 6 inner fine channels, without 36 s at each end, averaged into 3 steps of 12 s.
+# Only 32 s of the 108 s remain, because the cut at the ends was meant for the Sun's 0.5 s steps, not Cen A's 4 s steps.
 #
-# ### B3.1 Select the Cen A data used for calibration (`do_target_split.py`, `casatasks.py:196`)
-# P-AIRCARS copies part of the Cen A observation into a new, smaller measurement set, one per coarse channel
-# (CASA `mstransform`, which does what `split` does). On the way:
-# * **Edge channels are left out.** The outer fine channel on each side is weak because of the receiver's
-#   filters, so 6 of the 8 fine channels of each coarse channel are kept.
-# * **The start and the end are left out.** P-AIRCARS drops 9 time steps at each end. It derives the 9 from the
-#   Sun's 0.5 s steps (4 s quack / 0.5 s = 8, plus one), but Cen A was recorded in 4 s steps, so this drops 36 s
-#   at each end: 72 of the 108 s. Only 32 s remain, 03:56:39 to 03:57:11 UT. This is probably not intended.
-# * **The rest is averaged in time.** P-AIRCARS asks for 10 s steps; with 4 s steps CASA combines three at a
-#   time, which gives 3 steps of 12 s.
-# * Every visibility gets weight 1, and visibilities that are exactly zero are flagged (nothing was recorded).
-#
-# The cell prints what the two new files hold, next to the files the pipeline made, and draws the figure:
-# the whole observation (left) with the kept part boxed, and the two new files (right).
-#
-# The Cen A file is not reset as the Sun was (B2.5): it carries a `.reset` marker, so its interference flags stay.
+# The cell prints the kept time range and describes the new files.
+# The figure shows which part of the observation is kept.
 
 # %%
 tr_cal = one_chunk(get_timeranges(CAL_SRC, -1, -1, quack_timestamps=QUACK), "Cen A")
@@ -389,26 +209,17 @@ for c in CHANS:
 wt_figs.fig_b3_1(CAL_SRC, CAL, wt.table);
 
 # %% [markdown]
-# ### B3.2 Mark bad Cen A data: flagging (`flows.py` 337–380, `pipeline/flagging.py`)
-# To **flag** a visibility is to mark it as bad so that later steps ignore it; nothing is deleted. Bad data in
-# the calibrator would spoil the correction factors of B3.4, so P-AIRCARS looks for bad data in five passes:
-# 1. **Broken tiles** listed in the Cen A metafits (11 tiles). *What we found:* the code (`utils/flagging.py:123
-#    flag_badants`) flags a broken tile only in the rows where it is `ANTENNA1`. Where it is `ANTENNA2` its data
-#    stay in. The left plot shows both cases for every tile.
-# 2. **Zeros**: visibilities that are exactly zero (nothing recorded). This also removes Tile015, whose data
-#    are almost all zero although it is not on the broken list.
-# 3. **Outliers** (CASA `tfcrop`): along time and along frequency, points more than 5 standard deviations
-#    from a smooth curve, typically short bursts of interference.
-# 4. **Mostly bad becomes all bad** (CASA `extend`): a time step or fine channel that is more than 80 %
-#    flagged is flagged completely.
-# 5. **Baselines the model cannot describe.** The sky model (GLEAM-X) is valid only for 112 m to 3000 m;
-#    shorter baselines also see the Milky Way and Cen A's outer lobes (B3.7). The code turns this into
-#    36.3–972.8 λ with channel 76's wavelength and flags the rest (`basic_cal.py:702`). Channel 77 reuses
-#    the same numbers.
+# ### B3.2 Mark bad Cen A data (flagging)
+# P-AIRCARS marks bad Cen A data in five passes: the broken tiles; data that are exactly zero; outliers in time or frequency; time steps or channels that are already mostly bad; and baselines shorter than 112 m, which the Cen A model cannot describe.
 #
-# The three plots: (left) the share of flagged data per tile after pass 1, separately for the rows where the
-# tile is ANTENNA1 and where it is ANTENNA2; (middle) the share flagged per fine channel after all passes;
-# (right) the share flagged against baseline length, with the 36.3 λ limit.
+# **Broken tiles are only partly flagged.**
+# The file stores each baseline as a pair of tiles, always with the tile that comes earlier in the list first.
+# P-AIRCARS flags a broken tile only on the baselines where it is the first of the pair.
+# So a broken tile early in the list loses most of its baselines, and one late in the list only a few, instead of all.
+#
+# The cell prints, for each broken tile, the share of its baselines that is flagged.
+# Left plot: that share for every tile, broken tiles in red; they should all be at 100 %.
+# Middle: the flagged share per fine channel. Right: the flagged share against baseline length.
 
 # %%
 bad = get_mwa_bad_ants(CAL_META).split(",")
@@ -421,10 +232,14 @@ for c in CHANS:
     flag_badants(ms, bad)
     if c == 76:
         f_any, f_a1, f_a2 = wt.flag_per_antenna(ms)
-        ax[0].plot(100 * f_a1, ".", label="rows where the tile is ANTENNA1")
-        ax[0].plot(100 * f_a2, "x", label="rows where it is ANTENNA2")
-        ax[0].set_title("Pass 1 (broken tiles), channel 76:\nflagged share of each tile's rows")
-        ax[0].set_xlabel("tile index"); ax[0].set_ylabel("flagged (%)"); ax[0].legend(fontsize=7)
+        t = wt.table(ms + "/ANTENNA", ack=False); names = list(t.getcol("NAME")); t.close()
+        isbad = np.array([n in bad for n in names])
+        ax[0].bar(np.arange(len(names)), 100 * f_any, color=np.where(isbad, "tab:red", "0.6"), width=0.9)
+        ax[0].axhline(100, color="k", lw=0.6, ls=":")
+        ax[0].set_title("After pass 1, channel 76: share of each tile's\nbaselines marked bad (red: broken tiles)")
+        ax[0].set_xlabel("tile, in the order of the file"); ax[0].set_ylabel("marked bad (%)")
+        print("Share of each broken tile's baselines marked bad after pass 1: "
+              + ", ".join(f"{n} {100 * f_any[i]:.0f} %" for i, n in enumerate(names) if isbad[i]) + ".")
     flagdata(vis=ms, mode="clip", clipzeros=True, datacolumn="data", autocorr=False, flagbackup=False)
     flagdata(vis=ms, mode="tfcrop", timefit="line", freqfit="poly", extendflags=True, flagdimension="freqtime",
              timecutoff=5.0, freqcutoff=5.0, growaround=False, action="apply", datacolumn="data", flagbackup=False)
@@ -450,22 +265,10 @@ ax[2].axvline(36.3, color="k", lw=0.6); ax[2].text(38, 50, "36.3 λ: shorter\nba
 plt.tight_layout()
 
 # %% [markdown]
-# ### B3.3 The sky model of Cen A (`import_model.py:51 import_hyperdrive_model`)
-# A **sky model** is a list of sources with their positions and fluxes, from which one can compute the
-# visibilities that the telescope should have measured. P-AIRCARS does not use a standard flux of Cen A alone.
-# Instead, the program **hyperdrive** (`vis-simulate`) computes the visibilities of the whole sky: the
-# brightest 1000 sources near the pointing in the GLEAM-X sky model (`GGSM.txt`), as seen through the MWA's FEE
-# model of the tile beam (A7), in steps of 160 kHz and 10 s. P-AIRCARS then copies the result, row by row, into
-# the column `MODEL_DATA`. The model is therefore the *apparent* sky, the sky as weakened by the tile beam,
-# given in the four correlations XX, XY, YX and YY.
-#
-# Not confirmed (from reading the code): hyperdrive is not told the start time of the selected data. It may
-# therefore compute the model from the start of the observation (03:55:59), while the data start at 03:56:39.
-#
-# The cell prints whether hyperdrive succeeded and draws the figure. (Left and middle) The amplitude of the XX
-# correlation against baseline length, in fine channel 2 of each coarse channel: the raw data in grey and the
-# model in colour. (Right) For each fine channel, the median Stokes I amplitude on baselines of 112–3000 m, for
-# the model and for the raw data multiplied by 2.
+# ### B3.3 The sky model of Cen A
+# The program hyperdrive computes what each baseline should have measured, from the 1000 brightest catalogue sources near Cen A, as the tiles see them.
+# The plot compares the raw data with this model.
+# Beyond 36 wavelengths the data follow the model at about half its value, because they are not yet calibrated.
 
 # %%
 for c in CHANS:
@@ -487,29 +290,12 @@ ax[2].set_title("Median Stokes I amplitude, baselines 112-3000 m"); ax[2].set_xl
 plt.tight_layout()
 
 # %% [markdown]
-# ### B3.4 Bandpass, first round (`basic_cal.py` 112–163, 296–482)
-# The **bandpass** is the correction factor of each tile as a function of frequency (A7). P-AIRCARS solves it
-# directly, without first solving for a gain that is the same at all frequencies. The solution has one complex
-# number per tile, fine channel and feed (polarisation), for the whole 32 s at once, found by comparing the data
-# with the model. The settings are:
-# * `uvrange = 36.3~972.8λ`: only baselines from 36.3 to 972.8 wavelengths are used (B3.2);
-# * `solint = inf`: one solution for all the data, with no change in time (`solint` is the solution interval);
-# * `refant` = the first tile with data. The **reference tile** has its phase set to zero, because only phase
-#   differences between tiles can be measured;
-# * `solnorm = False`: the gains are not rescaled, so they keep the flux scale;
-# * `minsnr = 3`: solutions with a signal-to-noise ratio below 3 are flagged.
+# ### B3.4 Compute the bandpass, first round
+# The bandpass is the correction for each tile and fine channel.
+# This first round only serves to find more bad data.
+# Before flagging, however, P-AIRCARS removes all existing flags, including those we set by hand on the four interference channels.
 #
-# The table is then applied with CASA `applycal` (in the mode calflag, which also flags data whose solution is
-# flagged). It writes the corrected data into the column CORRECTED_DATA. After that comes a **flagging step
-# after calibration**, on the **residual**, the corrected data minus the model (`CORRECTED − MODEL`). It uses
-# CASA's flagger `rflag`, which flags points more than 6σ (6 standard deviations) from the local scatter, and
-# then `extend` (B3.2, pass 4).
-#
-# The first round is used only to find bad data. But the flagging function
-# `single_ms_flag(restore_flag=True)` (`pipeline/flagging.py:121`) first **removes every flag in the
-# measurement set** and then flags only what rflag finds. The flags of B3.2 on broken tiles, from tfcrop and
-# on baseline length are lost, and so are the interference flags we set by hand. The plot shows the flags per
-# fine channel before and after this step, and the amplitude of the first-round bandpass.
+# The plot shows the flagged share per channel before and after this round, and the first bandpass.
 
 # %%
 REFANT = str(int(np.argmax(wt.flag_per_antenna(CAL[76])[0] < 1)))
@@ -539,19 +325,12 @@ for a in ax:
 plt.tight_layout()
 
 # %% [markdown]
-# ### B3.5 Bandpass, second round, and the cross-hand phase (`basic_cal.py`, `crossphasecal.py:168`)
-# The second round solves the bandpass again **from the raw data in the column DATA**, with the same settings
-# as B3.4. The first round only changed the flags.
+# ### B3.5 Compute the bandpass again, and the phase between X and Y
+# The bandpass is solved again from the original data.
+# Then P-AIRCARS measures the cross-hand phase, a small phase shift between the X and Y feeds that would otherwise turn linear into false circular polarisation.
+# It does not affect the total intensity.
 #
-# It then measures the **cross-hand phase**: one phase per fine channel, the same for all tiles. Each tile has
-# two feeds, X and Y, and a delay between their signal paths rotates the phase of the correlations XY and YX
-# (A5). The cross-hand phase is measured from XY and YX against the model, which assumes that Cen A is
-# unpolarised. It is written as a bandpass-type table, `kcrosscal`. No leakage (the part of one polarisation
-# that shows up in another, A7) is solved here.
-#
-# The four plots: (1) the bandpass amplitude of the X feed for every 9th tile; (2) the median bandpass
-# amplitude of this notebook against the pipeline's; (3) the cross-hand phase in degrees; (4) the calibrated
-# data divided by the model, on baselines of 112–3000 m.
+# The plots show the bandpass, the cross-hand phase per channel, and the calibrated data divided by the model, which should be close to 1.
 
 # %%
 BCAL2, KCROSS = {}, {}
@@ -584,19 +363,11 @@ for a in ax:
 plt.tight_layout()
 
 # %% [markdown]
-# ### B3.6 Join the two coarse channels and correct for the attenuation (`calibration.py:154, :1089`)
-# * The function `interpolate_bpass` puts the tables of the two coarse channels together, 12 fine channels in
-#   all. It fills every flagged entry by straight-line interpolation from its neighbours in frequency, the real
-#   and imaginary parts separately. It then **clears all flags**. A tile that is flagged everywhere gets the
-#   gain 1.
-# * The function `scale_bandpass` multiplies the gains by `10**(-(ATTEN_sun − ATTEN_cal)/20)` = 10^(−13/20) =
-#   0.224. Applying a table divides each visibility by the gains of its two tiles, so by |g|². The Sun's data
-#   therefore go up by 1/0.224² = 19.95, which is exactly the 13 dB of extra receiver attenuation the Sun was
-#   observed with (A8).
+# ### B3.6 Join the two coarse channels and correct for the attenuation
+# The two bandpass tables are joined into one of 12 fine channels, and missing values are filled in from their neighbours.
+# Then every gain is multiplied by 0.224, which raises the Sun's data by a factor of 20: the Sun was observed with 13 dB more attenuation than Cen A.
 #
-# These are the tables that are applied to the Sun. The cell prints the names of the new tables and the
-# factor, and plots the median bandpass amplitude before and after the interpolation, and after the scaling,
-# next to the pipeline's table.
+# The cell prints the factor, and the plot shows the bandpass before and after.
 
 # %%
 for c in CHANS:
@@ -624,24 +395,11 @@ for a in ax:
 plt.tight_layout()
 
 # %% [markdown]
-# ### B3.7 Check: an image of Cen A (not a pipeline step)
-# P-AIRCARS never makes an image of the calibrator. We make one here, to see whether the Cen A calibration
-# (B3.5) makes sense. The imaging program wsclean images three things:
-# * the calibrated data (the column CORRECTED_DATA) with all baselines;
-# * the same data, only on the baselines the model is valid for (36–973 wavelengths, B3.2);
-# * the GLEAM-X model (the column MODEL_DATA) on the same baselines.
-#
-# The settings are: Stokes I (total intensity, A5), Briggs 0 weighting (a middle way between weighting all
-# visibilities equally and favouring the sparse long baselines), 1600 × 1600 pixels of 1′ (27° across), and
-# no primary-beam correction (no correction for the sensitivity of the tile beam across the field).
-#
-# What to look for. On 36–973 wavelengths the data should match the model. In the run described in the
-# document they agree within 8 % at 97.28 MHz and within 3 % at 98.56 MHz, with peaks of 325–330 Jy/beam
-# against 334 Jy/beam in the model. With all baselines, the large outer lobes of Cen A appear, with about
-# 3000 Jy within 5° against about 680 Jy. The short baselines see these lobes, and the model leaves them out.
-#
-# The cell prints, for each coarse channel, the peak and the flux within 5° of the three images, the ratio of
-# data to model, and the scatter (rms) of the residual image, the image of what is left after cleaning.
+# ### B3.7 Check: an image of Cen A (not part of the pipeline)
+# P-AIRCARS never images the calibrator. We do it here to see whether the calibration makes sense.
+# wsclean makes three images per channel: from all baselines, from the baselines the model is valid for (112–3000 m), and from the model itself.
+# On the valid baselines, data and model should agree. With all baselines, Cen A's large outer lobes appear, which the model does not contain.
+# This takes a few minutes per image.
 
 # %%
 CENA = {}
@@ -660,23 +418,12 @@ for c, pd, pu, pm, fd, fu, fm, rms in rows:
           f"{fm:.0f} Jy in the model (data / model = {fu / fm:.3f}). The residual image scatters by {rms:.2f} Jy/beam (rms).")
 
 # %% [markdown]
-# ## B4. The data used for self-calibration
+# ## B4. The Sun data used for self-calibration
 #
-# **Self-calibration** improves the calibration using the target itself: one makes an image of the Sun, takes
-# it as the model, solves for the tile gains against that model, and repeats (A7). This part prepares the data
-# for it.
-#
-# ### B4.1 Five snapshots, one per minute (`do_target_split.py`, `ms_metadata.py:66`)
-# Self-calibration does not use the 10 s that one asks the pipeline to image (option `--timerange`). It samples
-# the whole observation instead. After the quack has removed the start and the end (B2.4), it takes **one
-# 0.5 s time step every 60 s**, up to 240 s. 60 s is the solution interval of the gains, the time over which
-# one gain solution is found. This gives 5 snapshots, from 03:50:05.75 to 03:54:05.75. The program `chgcentre`
-# then moves the **phase centre**, the sky direction the visibilities refer to and the centre of the image,
-# to the Sun (`move_to_sun`). The Sun's position is computed with astropy (the Sun in the GCRS frame) at the
-# middle time.
-#
-# Reading the 4.3 GB measurement set takes several minutes. The cell prints the time ranges, the Sun's position
-# and what each new file holds.
+# ### B4.1 Five snapshots, one per minute
+# The self-calibration does not use all the Sun data, but five single 0.5 s time steps, one per minute.
+# The image centre is moved to the Sun.
+# The cell prints the chosen times and copies the snapshots into a new file for each channel.
 
 # %%
 tr_sc = one_chunk(get_timeranges(SUN_MS, 60, 0.5, quack_timestamps=QUACK, max_time_chunk=240), "self-cal")
@@ -697,21 +444,10 @@ for c in CHANS:
     wt.describe_ms(out, f"This notebook's self-calibration file for channel {c} ({CH[c]})")
 
 # %% [markdown]
-# ### B4.2 Apply the Cen A tables (`do_apply_basiccal.py:171`)
-# CASA `applycal` applies the two tables from Cen A to the Sun: the bandpass multiplied by 0.224 (B3.6) and
-# the cross-hand phase (B3.5). The settings are
-# `applycal(gaintable=[bandpass ×0.224, cross-hand phase], interp linear, applymode=calflag, calwt=False)`:
-# the tables are interpolated linearly, data whose solution is flagged are flagged too (calflag), and the
-# weights are not changed (`calwt=False`). The raw correlator counts become Jy, on the flux scale of Cen A in
-# the GLEAM-X model. On short baselines the Sun then has about 24 kJy at both frequencies.
-#
-# P-AIRCARS has a second way to set the flux scale, from a reference bandpass of the MWA. It is **not** used
-# here. The self-calibration file now carries the marker `.applied_sol`, so the switch `fluxscale_mwa` stays
-# False (`do_selfcal.py:226`).
-#
-# The plots: (left) the Sun's Stokes I amplitude on baselines of 10–100 m, raw (multiplied by 45), after the
-# Cen A tables, and the pipeline's values; (right) this notebook's values divided by the pipeline's. The cell
-# also prints the Sun's flux after this step.
+# ### B4.2 Apply the Cen A tables to the Sun
+# The Cen A bandpass, with the attenuation correction, and the cross-hand phase are applied to the snapshots.
+# The plot shows the Sun on short baselines before (raw units) and after (janskys): about 24 kJy at both frequencies.
+# The last channel comes out low because its Cen A value was filled in.
 
 # %%
 for c in CHANS:
@@ -735,23 +471,11 @@ print("\n".join(f"Channel {k} ({CH[k]}): after the Cen A tables the Sun has {flu
                 f"on baselines of 10-100 m (median of the four middle fine channels)." for k in CHANS))
 
 # %% [markdown]
-# ## B5. Intensity self-calibration (`do_selfcal.py:73`, `selfcal_utils.py:1239 selfcal_round`)
-#
-# "Intensity" means that this step uses only Stokes I, the total intensity, and treats the X and Y feeds
-# separately, with one gain each. There are 10 rounds of self-calibration (A7) per coarse channel.
+# ## B5. Intensity self-calibration
+# The gains are now improved with the Sun itself as the model, in 10 rounds per channel (document, A7 and B5).
 #
 # ### B5.1 Imaging settings
-# The data with the Cen A tables applied (CORRECTED_DATA) are copied into a new measurement set, so that its
-# column DATA now holds the calibrated data. The image is 224 × 224 pixels. A pixel is one third of the
-# **PSF**, the point spread function, the image that the array makes of a point source (A2): 88.3″ at
-# 97.28 MHz and 87.1″ at 98.56 MHz. The image covers a field of 2 × 9600″. Cleaning, the step that turns the
-# image into a model made of components, uses blobs of several sizes (multiscale clean); here the sizes are 0,
-# 3, 9 and 13 (97.28 MHz) or 14 (98.56 MHz) pixels, and the largest is capped at the solar radius. The gains
-# are solved on baselines from 10 wavelengths up to 3000 m expressed in wavelengths, which is 972.8 wavelengths
-# at 97.28 MHz and 985.6 wavelengths at 98.56 MHz.
-#
-# The cell prints these settings, the start of the wsclean command the pipeline used in round 0, and the
-# schedule of the 10 rounds as the pipeline logged it (B5.4).
+# The cell prints the imaging settings of each channel and the order of the rounds that the pipeline logged: phase only at first, then amplitude and phase, and deeper cleaning towards the end.
 
 # %%
 INT, UVR_SC, CMDS_INT, SCHED = {}, {}, {}, {}
@@ -773,21 +497,11 @@ for r in SCHED[77]:
           f"clean down to {r['threshold']}σ" + ("; wsclean continues the previous round's clean (-continue)." if "-continue" in CMDS_INT[77][r["round"]] else "."))
 
 # %% [markdown]
-# ### B5.2 Starting model and position: a Gaussian disc (`selfcal_utils.py:199, 251`)
-# Self-calibration does not know by itself where the source should be (A7). The first step therefore starts
-# from a model instead of an image. The model is a round Gaussian at the phase centre (the Sun's optical
-# position). Its full width at half maximum (FWHM) is the diameter of the radio Sun, and its flux comes from a
-# formula (a polynomial in frequency) for the flux of the quiet Sun, about 28 kJy here. CASA `gaincal` then
-# solves for the phases only, on baselines shorter than 100 wavelengths (`uvrange < 100 λ`) and with one
-# solution for all the data (`solint = inf`). This shifts the data to match the model. It only places the
-# first image and the **mask** on the Sun; round 0 then solves again from scratch.
-#
-# The mask is the region where cleaning is allowed: a 50′ circle centred on the brightest point of the dirty
-# image, the image before any cleaning (`image_utils.py:19`). Cleaning outside it is not allowed, so noise far
-# from the Sun does not enter the model.
-#
-# The plots show the amplitude against baseline length for each coarse channel: the data in grey and the
-# Gaussian model in colour.
+# ### B5.2 Starting model and position of the Sun
+# Self-calibration cannot tell where the Sun should be.
+# P-AIRCARS therefore starts from a round blob at the Sun's optical position, 41′ wide and 28 kJy, and shifts the data to match it.
+# Cleaning is then allowed only inside a circle around the Sun (the mask).
+# The plot compares the data with the starting blob.
 
 # %%
 MASK = {}
@@ -814,39 +528,12 @@ for i, c in enumerate(CHANS):
 plt.tight_layout()
 
 # %% [markdown]
-# ### B5.3 One round of self-calibration, written out
-# Each round follows the schedule printed in B5.1, as the pipeline logged it, in these steps:
-# 1. The model is cleared (CASA `delmod`), unless this round continues the clean of the previous round
-#    (wsclean option `-continue`).
-# 2. **wsclean** images CORRECTED_DATA and cleans inside the mask down to the round's threshold
-#    (`-auto-threshold`, first 5σ, then 4σ, then 3σ, where σ is the noise of the image). It writes the clean
-#    model into MODEL_DATA. In phase-only rounds, negative model components are not allowed (`-no-negative`).
-#    The flags that the previous round set in step 8 are still in place during this imaging.
-# 3. From round 5 on, after the imaging, the flags saved before the previous round's step 8 are put back, so
-#    that the gains are solved without the flags of step 8 (`selfcal_utils.py:1667`).
-# 4. **gaincal** solves the gains against that model. It always starts from DATA, so the solutions do not
-#    build on each other: each round's table is complete on its own. The settings are `solint = 60s` (one
-#    solution per snapshot) and `solnorm = True`. The mode (`calmode`) is phase only (p) in rounds 0–3, and
-#    amplitude and phase (ap) after that.
-# 5. CASA `rflag` flags outliers in the gain table (at 5σ). Then **each feed's gains are divided by their median
-#    amplitude** (`selfcal_utils.py:1820`). This keeps the flux scale of Cen A: self-calibration may change the
-#    shape of the image, but not its total flux.
-# 6. In amplitude-and-phase rounds, a **bandpass** is solved too (`solint = inf`, `solnorm = True`), with the
-#    same flagging and the same division by the median.
-# 7. `applycal` (in the mode calonly, which does not flag data) writes the corrected data into CORRECTED_DATA.
-#    Visibilities that are exactly zero are then flagged (`clip`).
-# 8. From round 4 on, the residual (data minus model) is flagged in the **uv plane** (`selfcal_utils.py:154`).
-#    The baselines are grouped by length into bins spaced evenly in the logarithm. Within each bin, and for each
-#    time step, fine channel and correlation, points far from the typical value are flagged. "Far" is measured in
-#    **MAD**, the median absolute deviation, a measure of scatter that outliers do not inflate. The flagger runs
-#    three times, at 10, 7 and 5 MAD.
+# ### B5.3 The self-calibration rounds
+# Each round makes an image, uses its clean model to solve new gains, divides the gains by their median so that the total flux stays the same, applies them, and flags outliers.
+# From round 4 on it also solves the bandpass (B6).
 #
-# The pipeline decides when to switch from phase-only to amplitude-and-phase, and when to lower the threshold,
-# from the **dynamic range** of the image (the peak divided by the noise; `do_selfcal.py` 418–776). Here the
-# logged schedule is replayed, so that both runs make the same choices.
-#
-# The cell prints, after every round, the flux within 2 solar radii and the peak of this notebook's image, next
-# to the pipeline's.
+# The next cell runs all 10 rounds for both channels and prints a line per round; this takes most of the notebook's run time.
+# The cell after it shows the image of each round, the flux per round, and the final gains and bandpass.
 
 # %%
 def median_normalise(table_path):
@@ -930,44 +617,16 @@ print(f"After the intensity self-calibration, the flux at 98.56 MHz divided by t
       f"{flux[77]['after intensity self-cal (image, 4 min)'] / flux[76]['after intensity self-cal (image, 4 min)']:.3f}.")
 
 # %% [markdown]
-# ## B7. Polarisation self-calibration: round 0 in full (`do_selfcal.py:788`, `selfcal_utils.py`)
-#
-# The aim of this step is to get Stokes Q, U and V right (A5). It corrects the **leakage**, the part of
-# Stokes I that shows up in Q, U and V because of the instrument, and other errors of the beam model (A7).
-# It uses the fact that the quiet Sun is almost unpolarised.
-#
-# The data after the intensity self-calibration are copied into a new measurement set, so that its column DATA
-# holds them. Each round then does the following:
-# 1. wsclean images Stokes I, Q, U and V, cleaned down to 3σ (`-auto-threshold 3`).
-# 2. The image and the cube of clean models are corrected for the **primary beam**, the sensitivity of the tile
-#    beam across the sky, with the FEE beam model (program `run-mwa-singlepbcor`).
-# 3. **Leakage.** On the solar disc, in the pixels where I is above 10σ and the brightness temperature T_B is at
-#    most 1 MK, the medians of Q/I, U/I and V/I are taken as the instrumental leakage (`calc_leakage`, `:344`).
-#    They are subtracted from Q, U and V, in the image and in the model (`correct_leakage`, `:455`). Stokes I is
-#    not changed. Model Q, U and V below the noise are set to 0, so the model of the quiet Sun is almost pure
-#    Stokes I.
-# 4. The beam is put back (`--restore`), the four planes are written into wsclean's model files, and
-#    **wsclean `-predict`** computes the model visibilities in MODEL_DATA, in all 4 correlations.
-# 5. **QuartiCal** (a calibration program) solves a term `D` of type `complex` for each tile. This is a full
-#    **Jones matrix**, a 2 × 2 complex matrix that describes how a tile changes the signals of its two feeds
-#    (A7). There is one per 240 s and per 160 kHz channel, solved on baselines of 30.8–3000 m. This is a complete
-#    gain solution, not only a leakage correction, so it can also change amplitudes.
-# 6. `flag_quartical_table`: solutions more than 10σ above the median are replaced by the identity matrix (no
-#    correction).
-# 7. **`quartical_matrix_normalize`** (`calibration.py:977`, Kansabanik et al. 2022, eq. 21) finds the one
-#    2 × 2 matrix A that makes Σ‖g_i A − 1‖² smallest, where g_i is the Jones matrix of tile i and 1 is the
-#    identity, and multiplies every tile's Jones matrix by A. This sets the *average* Jones matrix to the
-#    identity, in the sense of least squares. It does not keep the median gain at 1: if the gains scatter in
-#    phase or in amplitude, the normalised |g| come out below 1.
-# 8. QuartiCal applies the table, J⁻¹ V J⁻ᴴ, where V is the 2 × 2 matrix of visibilities of a baseline, and
-#    writes the result into CORRECTED_DATA. A median gain below 1 therefore makes the Sun brighter.
+# ## B7. Polarisation self-calibration
+# This step aims to make Q, U and V correct, using the fact that the quiet Sun is almost unpolarised.
+# It is the step that makes 98.56 MHz too bright.
+# The notebook redoes round 0 in full and shows rounds 1–7 from the pipeline's files.
 
 # %% [markdown]
-# ### B7.1 One round: image, beam, leakage, model visibilities (steps 1–4)
-# The first cell copies the data into the new measurement set, makes the mask, and prints the wsclean command
-# and the QuartiCal command that the pipeline logged for round 0. The second cell runs steps 1–4 and prints the
-# leakage it measures. The third cell shows the images: Stokes I, Q and V, Q after the beam correction, Q after
-# the leakage correction, and the model of Stokes I that is used to compute the model visibilities.
+# ### B7.1 Images, beam and leakage
+# wsclean images I, Q, U and V. The images are divided by the primary beam.
+# On the solar disc, the median of Q/I, U/I and V/I is taken as leakage and removed, which leaves a model that is almost pure Stokes I.
+# The cells print the measured leakage and show the four images and the model.
 
 # %%
 POL, CMDS_POL, QC_POL = {}, {}, {}
@@ -1035,15 +694,13 @@ for i, c in enumerate(CHANS):
 plt.tight_layout()
 
 # %% [markdown]
-# ### B7.2 The QuartiCal solve, the flagging of the table, the normalisation and the apply (steps 5–8)
-# The table is copied after each stage (after the solve, after the flagging, after the normalisation), so that
-# one can see what each stage does to the gains. For each stage the cell prints the median gain amplitude of the
-# X feed (|g_xx|) and of the Y feed (|g_yy|), the median amplitude of the off-diagonal term (|d_xy|, which mixes
-# the two feeds), and the factor by which applying the table would multiply XX and YY. It then applies the table
-# and prints the real part of the XX and YY visibilities on baselines of 10–100 m before and after.
+# ### B7.2 The solve and the rescaling
+# QuartiCal solves a full 2 × 2 matrix per tile and fine channel. Bad solutions are removed, and the table is rescaled.
+# The rescaling makes the gains right on average, but leaves their typical size below 1, and the more so the more they scatter.
+# Dividing the data by gains below 1 makes the Sun brighter (document, B7.2).
 #
-# The figure shows the distribution of the gain amplitudes after each stage, and the change of XX and YY made by
-# the apply.
+# The cell prints the median gain after each stage and the change in flux when the table is applied.
+# The plot shows the gain amplitudes at each stage.
 
 # %%
 J = {c: {} for c in CHANS}
@@ -1092,11 +749,10 @@ ax[3].legend()
 plt.tight_layout()
 
 # %% [markdown]
-# ### B7.3 An experiment (not part of P-AIRCARS): normalise without changing the median amplitude
-# The table gets the same normalisation as in B7.2, and then each feed's gains are divided by their median
-# amplitude |g|, as the intensity self-calibration does (B5.3, step 5). If the rise in flux comes from the
-# normalisation, applying this table should leave the flux as it is. The cell prints the factor by which XX and
-# YY change on baselines of 10–100 m, and then applies the P-AIRCARS table again for the rest of the notebook.
+# ### B7.3 An experiment: rescale by the median instead
+# This is not part of P-AIRCARS.
+# The same table is applied after dividing each feed's gains by their median, as the intensity self-calibration does.
+# If the rescaling causes the brightening, the flux should now stay the same.
 
 # %%
 def normalise_keep_median(src, dst):
@@ -1129,19 +785,10 @@ for c in CHANS:
     assert run_quartical(QC_POL[c][1].replace(PIPE_W, WT), "paircarsquartical") == 0
 
 # %% [markdown]
-# ### B7.4 Rounds 1–7 (from the files the pipeline kept)
-# The notebook does not redo these rounds; it shows them from the pipeline's kept files. Rounds 1 and 2 repeat
-# round 0, with one Jones matrix per tile. When the dynamic range settles, the pipeline copies CORRECTED_DATA
-# into DATA (`transfer_cor_to_data`). Rounds 3–7 then solve one Jones matrix shared by all tiles
-# (`D.solve_per=array`). Each round computes its model visibilities from the image of the already brightened
-# data, so the raised level stays. The final table is the round-1 table (one Jones matrix per tile) multiplied
-# by the round-7 table (one Jones matrix for the whole array).
-#
-# Not confirmed (from reading the code): the round-2 per-tile table is the one applied to the data, but the
-# round-1 table is the one kept for the final image.
-#
-# The plots: (left) the Stokes I flux of the pipeline's image in each polarisation round; (right) the leakage
-# into Q and U that the pipeline measured in each round.
+# ### B7.4 Rounds 1–7
+# These rounds are not redone here; the plot shows them from the pipeline's files.
+# Left: the flux of each round; at 98.56 MHz it jumps in round 1 and stays high.
+# Right: the measured leakage, which goes to zero.
 
 # %%
 fig, ax = plt.subplots(1, 2, figsize=(11, 3.3))
@@ -1163,16 +810,10 @@ for c in CHANS:
 
 # %% [markdown]
 # ## B8. The final 10 s image
+# All tables are applied to the whole observation, and one image covering 10 s is made per channel.
 #
-# All the tables found so far are applied to the whole observation, averaged to 2 s, and then one image of 10 s
-# is made per coarse channel.
-#
-# ### B8.1 Select the data, averaged to 2 s (`do_target_split.py`)
-# The data of the Sun (the target) are again copied into a new file for the whole observation, not only for
-# the 10 s that are imaged. They are averaged to 2 s, keep the same 6 fine channels per coarse channel, and have
-# their phase centre moved to the Sun. The pipeline cuts long observations into pieces of at most 240 s
-# (`max_time_chunk = 240`). This one has 282 s of data, and int(282 // 240) = 1, so it stays one piece and one
-# measurement set (03:50:05–03:54:47). The cell prints what each new file holds.
+# ### B8.1 Select the data
+# The observation without its ends is copied into a new file, averaged to 2 s, and the image centre is moved to the Sun.
 
 # %%
 tr_tg = one_chunk(get_timeranges(SUN_MS, -1, -1, quack_timestamps=QUACK, max_time_chunk=240), "target")
@@ -1190,18 +831,10 @@ for c in CHANS:
     wt.describe_ms(out, f"The data of the final image, channel {c} ({CH[c]})")
 
 # %% [markdown]
-# ### B8.2 Apply the Cen A tables, then the self-calibration tables (`do_apply_basiccal.py`, `do_apply_selfcal.py`)
-# 1. The Cen A bandpass multiplied by 0.224 and the cross-hand phase are applied (in the mode calflag, B4.2).
-#    The corrected data are copied into a new measurement set, so that its column DATA holds the data
-#    calibrated on Cen A.
-# 2. The gain table of the intensity self-calibration (one solution per 60 s, interpolated linearly in time
-#    between the snapshots) and its bandpass are applied, in the mode calonly. The self-calibration bandpasses
-#    of the two coarse channels are first joined and interpolated, as for Cen A (B3.6).
-# 3. QuartiCal applies the final D table (the Jones matrices of B7) to CORRECTED_DATA, overwriting it.
-#
-# Here step 2 uses this notebook's own tables from round 9. Step 3 uses the pipeline's final D table, because
-# B7 redid only round 0. A copy of the data is kept before step 3, so that it can also be imaged without the
-# polarisation correction. The cell prints the Sun's Stokes I amplitude on short baselines after each step.
+# ### B8.2 Apply the calibration
+# Three sets of tables are applied in turn: Cen A (B3), the intensity self-calibration (B5), and the polarisation table (B7).
+# The notebook uses the pipeline's polarisation table, because it redid only round 0.
+# It also keeps the data before the polarisation table, to make the same image without it.
 
 # %%
 SCB = [INT_TAB[c][1] for c in CHANS]
@@ -1229,18 +862,9 @@ for c in CHANS:
               f"{np.nanmedian(wt.stokes_i_short(ms, col)[1:5]) / 1e3:.1f} kJy (median of the four middle fine channels)")
 
 # %% [markdown]
-# ### B8.3 Mark bad data in the calibrated Sun data: flagging (`flows.py:1779`, `pipeline/flagging.py`, `uvflagger.py:239`)
-# Four kinds of flagging are applied, to both copies of the data:
-# * The broken tiles of the Sun's metafits are flagged, again only in the rows where the tile is ANTENNA1
-#   (see B3.2).
-# * The quack flags 4 s at the start and at the end (B2.4).
-# * Visibilities that are exactly zero are flagged (`clip`).
-# * The uv-plane flagger runs on CORRECTED_DATA. It groups the baselines by length into bins (in metres) spaced
-#   evenly in the logarithm, and within each bin, time step, fine channel and correlation it flags points far
-#   from the typical value. "Far" is measured in MAD, the median absolute deviation (B5.3). It runs three times,
-#   at 20, 15 and 10 MAD.
-#
-# The cell prints the flagged share of the data after these steps.
+# ### B8.3 Mark bad data (flagging)
+# As for Cen A: broken tiles (again only partly), the ends, zeros, and outliers.
+# The cell prints how much of the data is flagged.
 
 # %%
 from paircars.utils.uvflagger import flagger
@@ -1255,20 +879,9 @@ for c in CHANS:
     print(f"Channel {c} ({CH[c]}): {100 * wt.ms_summary(TG2[c])['flag_chan'].mean():.1f} % of the data of the final image are flagged.")
 
 # %% [markdown]
-# ### B8.4 The 10 s image (`do_imaging.py`)
-# The notebook uses the wsclean command that the pipeline logged. Its settings are:
-# * 294 × 294 pixels of 65.3″, which is 4 pixels per PSF;
-# * Briggs 0 weighting (B3.7);
-# * baselines from 10 wavelengths (`-minuv-l 10`) up to the longest baseline (`-maxuv-l`), and a Tukey taper
-#   (a smooth roll-off of the weights with baseline length);
-# * `-interval 70 75`, which is 5 time steps of 2 s, from 03:52:25.5 to 03:52:35.5;
-# * all 6 fine channels together in one image;
-# * `-pol IQUV` without `-join-polarizations`, so each Stokes parameter is cleaned on its own;
-# * no mask, and cleaning down to 1σ (`-auto-threshold 1`).
-#
-# The same image is also made from the copy without the D correction. The cell prints the peak, the flux within
-# 2 solar radii and the size of the restoring beam (the PSF fitted with an ellipse) of both images, next to the
-# pipeline's image.
+# ### B8.4 Make the image
+# wsclean images the 10 s at 03:52:26.5 UT, with and without the polarisation table.
+# The cell prints the peak and the flux of each image and compares them with the pipeline's image.
 
 # %%
 FINAL = {}
@@ -1290,17 +903,9 @@ for c in CHANS:
     flux[c]["final 10 s image, without the D correction"] = wt.image_stats(FINAL[c]["no D"])["flux"]
 
 # %% [markdown]
-# ### B8.5 Correct for the primary beam (`single_image_mwapbcor.py:35 get_pbcor_image`)
-# The **primary beam** is the sensitivity of a tile across the sky (A7). The correction divides it out of the
-# image. The beam comes from the FEE model (computed with the library hyperbeam) for the standard pointing
-# ("sweet spot") given by `GRIDNUM` in the metafits, with all dipole gains set to 1, at the start time in the
-# metafits. It is interpolated over the sky (`--interpolated`) and applied as a full Jones matrix in each pixel:
-# B = J⁻¹ (instrumental Stokes) J⁻ᴴ. The leakage is not corrected again in the image, because the polarisation
-# self-calibration has already done it (POLSELF = TRUE). The beam gain at the Sun is about 0.96 at both
-# frequencies, so this step barely changes the ratio of the two frequencies.
-#
-# The cell prints the peak before and after the correction, and the beam gain at the peak that follows from
-# them. It also makes the helioprojective map of B8.6.
+# ### B8.5 Correct for the primary beam
+# The image is divided by the sensitivity of the tiles in the direction of the Sun, about 0.96 at both frequencies.
+# The cell prints the peak before and after.
 
 # %%
 from paircars.pipeline.single_image_mwapbcor import get_pbcor_image
@@ -1321,14 +926,9 @@ for c in CHANS:
     HPC[c] = save_in_hpc(out, outdir=f"{WT}/hpc")   # B8.6: helioprojective, solar north up
 
 # %% [markdown]
-# ### B8.6 Solar coordinates: the helioprojective map (`make_data_products.py`, `mwa_ploting_utils.py:708, 814`)
-# The image header gives positions in RA and Dec. It is turned into a header in **helioprojective**
-# coordinates, the angles Tx and Ty from the centre of the Sun as seen by the observer: the reference pixel gets
-# its Tx and Ty as seen from the MWA. The map is rotated by the solar P angle (the angle between celestial north
-# and solar north) so that solar north is up, and it is saved as `*_HPC.fits`, in Jy/beam.
-#
-# The figure shows, for each coarse channel, the image without D, with D (as the pipeline makes it), after the
-# beam correction, and the helioprojective map in pixels.
+# ### B8.6 Solar coordinates
+# The image is converted to arcseconds from the Sun's centre and rotated so that solar north is up.
+# The figure shows, for both channels: without the polarisation table, with it, corrected for the beam, and in solar coordinates.
 
 # %%
 fig, ax = plt.subplots(2, 4, figsize=(15, 7.2))
@@ -1341,11 +941,8 @@ for i, c in enumerate(CHANS):
 plt.tight_layout()
 
 # %% [markdown]
-# ## B9. Summary: the flux of both channels after every step
-#
-# The table lists, for each step, the flux in Jy at 97.28 MHz and at 98.56 MHz, and their ratio (98.56 MHz divided
-# by 97.28 MHz). The values marked "short baselines" are medians of the visibilities on baselines of 10–100 m;
-# the others are the flux within 2 solar radii in an image. The plot shows the ratio after each step.
+# ## B9. Summary
+# The table gives the Sun's flux at both frequencies after every step, and their ratio, which should stay close to 1.
 
 # %%
 rows = list(flux[76])
