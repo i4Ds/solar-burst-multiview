@@ -504,9 +504,11 @@ But before it does so, it removes all existing flags.
 The flags set by hand on the four interference channels are lost.
 This is probably why the 98.8 MHz channel, 100 % flagged at the start, is only 4 % flagged at the end, and its interference stays in the data.
 
-Why P-AIRCARS does this is not documented; the code history starts after this part was written.
-It looks like an oversight rather than a choice.
-The flagging function removes all flags unless told otherwise, and everywhere else P-AIRCARS tells it to keep them; only this call does not.
+The code history on calculon shows where it comes from.
+Until 29 July 2026 the flagging function never removed flags.
+A change by the P-AIRCARS developer that day ("Flagging stuck is solved") made it remove all flags first, unless the caller says otherwise.
+The main flagging calls were changed to say so; this older call, written in February, was not.
+So it looks like an oversight in P-AIRCARS, not a choice. Our own three local changes to P-AIRCARS do not touch flagging.
 Also, this call does not set the broken tiles and bad channels again afterwards, so it loses those flags too.
 A possible intention would be to judge all data afresh once a first calibration exists, but then the broken tiles would be flagged again.
 Only the developers can say.
