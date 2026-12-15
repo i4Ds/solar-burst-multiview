@@ -13,7 +13,10 @@ Online copy of this document: https://claude.ai/artifact/2shXZ8iUBdvNvzx5SaBpS2
 We use two frequencies only 1.3 % apart, 97.28 and 98.56 MHz.
 The quiet Sun should be equally bright at both, and it is, until the polarisation self-calibration (B7).
 That step makes 98.56 MHz 27 % brighter than 97.28 MHz.
-The cause is the way P-AIRCARS rescales its polarisation solutions (B7.2).
+Most of this comes from the two highest fine channels, 98.80 and 98.96 MHz.
+Their Cen A calibration is spoiled by radio interference (B3.5, B3.6), and the polarisation step then makes them far too bright (B7.2).
+Without these two channels the ratio would be about 1.07.
+The remaining few per cent come from the way P-AIRCARS rescales its polarisation solutions (B7.2).
 
 ---
 
@@ -524,11 +527,19 @@ It does not affect XX and YY, so it does not change Stokes I or the flux ratio.
 (d) After this correction the phase of XY and YX is zero in the good channels.
 (e) Calibrated Stokes I divided by the model: 1.02 in good channels.*
 
+**The two highest channels are bad.**
+At 98.80 and 98.96 MHz the Cen A data carry interference (A9), and the hand-set flags on them were removed in B3.4.
+So their bandpass and cross-hand phase are solved from data that are partly interference (98.80 MHz) or from almost no data (98.96 MHz, 0.7 % left).
+This is the scatter in Figure B3.5.
+Its effect follows the Sun through the whole pipeline (B3.6, B4.2, B6, B7.2).
+
 ### B3.6 Join the two coarse channels and correct for the attenuation
 
 The bandpass tables of the two coarse channels are joined into one of 12 fine channels.
 Missing values are filled in from a straight line through their neighbours in frequency.
 The last channel, 98.96 MHz, has no neighbour above, so its value is extended from the two channels below, one of which has interference.
+
+As a result, after the Cen A calibration the Sun at 98.96 MHz is 23 % too faint (B4.2), and after the self-calibration of B5 and B6 it is 39 % too faint, and 98.80 MHz 8 % (B7.2).
 
 Then all gains are multiplied by 0.224.
 This corrects for the 13 dB more attenuation on the Sun.
@@ -725,7 +736,8 @@ For single numbers instead of matrices it gives A = mean(g*) / mean(|g|²).
 When the gains scatter, mean(|g|²) is larger than |mean(g)|², and the rescaled gains come out below 1.
 Dividing the data by gains below 1 makes the Sun brighter.
 
-The gains scatter much more at 98.56 MHz than at 97.28 MHz, so the effect is larger there:
+The gains scatter much more at 98.56 MHz than at 97.28 MHz, so the effect is larger there.
+The scatter sits mostly in the two highest fine channels, whose Cen A calibration is bad (B3.5):
 
 |  | 97.28 MHz | 98.56 MHz |
 | --- | --- | --- |
@@ -733,7 +745,21 @@ The gains scatter much more at 98.56 MHz than at 97.28 MHz, so the effect is lar
 | change in flux | ×1.09 | ×1.22 (XX), ×1.11 (YY) |
 
 Later rounds keep the higher flux, because each builds its model from the already brighter image.
-We do not know why the gains scatter more at 98.56 MHz.
+
+**Channel by channel.**
+The Sun's flux on short baselines (10–100 m), before and after the table of polarisation round 0, from the pipeline's kept data:
+
+| Fine channel (MHz) | 98.16 | 98.32 | 98.48 | 98.64 | 98.80 | 98.96 |
+| --- | --- | --- | --- | --- | --- | --- |
+| before (kJy) | 24.5 | 24.4 | 24.4 | 24.4 | 22.4 | 14.9 |
+| after (kJy) | 27.0 | 28.2 | 28.0 | 28.4 | 35.6 | 58.3 |
+| typical X gain of the table | 0.92 | 0.90 | 0.90 | 0.90 | 0.73 | 0.41 |
+
+At 97.28 MHz all six channels go from 23.5 to about 26 kJy (×1.08–1.11).
+So the two channels that the Cen A calibration left too faint come out far too bright: 98.96 MHz rises by a factor of 4, to more than twice the level of its neighbours.
+The final image adds all six channels, so these two channels raise the whole 98.56 MHz image.
+Without them the ratio of the two frequencies would be about 1.07 instead of 1.27.
+Why the polarisation solve overshoots in these channels instead of bringing them back to the level of the others is not confirmed.
 
 ![B7.2](../figures/quiet2015/dec4_walkthrough/B7_2_normalisation.svg)
 
@@ -846,6 +872,7 @@ The image is converted from sky coordinates to arcseconds from the Sun's centre 
 | Final image, 24-channel run with polarisation self-calibration | 1.47 |
 | Final image, 24-channel run without it | 1.01 |
 
+Most of the jump at 98.56 MHz comes from its two highest fine channels, which carry interference in Cen A (B7.2).
 The 24-channel run agrees with this run at 97.28 MHz but not at 98.56 MHz; we do not know why.
 Over all 24 channels, the polarisation self-calibration raises the flux most at 98.56 MHz (×1.56), by 7–12 % at 160 MHz, by 2–10 % at the other channels below 125 MHz, and by less than 7 % above.
 The notebook prints the same table from its own run.
@@ -878,7 +905,8 @@ The notebook prints the same table from its own run.
 
 ## Open questions
 
-- Why do the polarisation gains scatter so much more at 98.56 MHz (B7.2)?
+- Why does the polarisation solve make 98.80 and 98.96 MHz far too bright instead of correcting them (B7.2)?
+- Does flagging these two channels in the Sun data, or keeping the hand-set Cen A flags (B3.4), bring the ratio back to 1? This needs a pipeline run on calculon.
 - Does rescaling by the median remove the brightening on the real data (B7.3)?
 - Why does the 24-channel run give 1.47 and this run 1.27 (B9)?
 - Stokes Q looks negative over the disc in Figure A5 but positive in Figure B8.4.

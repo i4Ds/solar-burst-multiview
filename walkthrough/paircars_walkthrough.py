@@ -331,6 +331,10 @@ plt.tight_layout()
 # It does not affect the total intensity.
 #
 # The plots show the bandpass, the cross-hand phase per channel, and the calibrated data divided by the model, which should be close to 1.
+#
+# **The two highest channels, 98.80 and 98.96 MHz, are bad.** They carry interference in Cen A, and the flags we set on them were removed in B3.4.
+# So their bandpass scatters, their cross-hand phase is far off, and calibrated data / model is well above 1 there.
+# This error follows the Sun through the whole pipeline and is the main reason 98.56 MHz ends up too bright (B7.2).
 
 # %%
 BCAL2, KCROSS = {}, {}
@@ -368,6 +372,7 @@ plt.tight_layout()
 # Then every gain is multiplied by 0.224, which raises the Sun's data by a factor of 20: the Sun was observed with 13 dB more attenuation than Cen A.
 #
 # The cell prints the factor, and the plot shows the bandpass before and after.
+# At 98.96 MHz there is no channel above to fill from, so its value is extended from the two channels below, one of which (98.80 MHz) has interference. The result is unreliable.
 
 # %%
 for c in CHANS:
@@ -410,7 +415,9 @@ for c in CHANS:
     cut = "-minuv-l 36.3 -maxuv-l 972.8"
     for col, tag, extra in (("CORRECTED_DATA", "CORRECTED", ""), ("CORRECTED_DATA", "CORRUV", cut), ("MODEL_DATA", "MODEL", cut)):
         if not os.path.exists(f"{CENA[c]}_{tag}-image.fits"):
-            assert run_wsclean(f"{base} {extra} -name {CENA[c]}_{tag} -data-column {col} {CAL[c]}", "paircarswsclean") == 0
+            if run_wsclean(f"{base} {extra} -name {CENA[c]}_{tag} -data-column {col} {CAL[c]}", "paircarswsclean") != 0:
+                raise RuntimeError("wsclean failed. On this Mac this happens when Rosetta is missing: the container then "
+                                   "emulates x86 with QEMU, and wsclean crashes. The Cen A image is in the document, Figure B3.7.")
 fig, rows = wt_figs.fig_cena(CENA)
 for c, pd, pu, pm, fd, fu, fm, rms in rows:
     print(f"Channel {c} ({CH[c]}): peak {pd:.0f} Jy/beam with all baselines, {pu:.0f} Jy/beam on 36-973 wavelengths, "
@@ -698,6 +705,10 @@ plt.tight_layout()
 # QuartiCal solves a full 2 × 2 matrix per tile and fine channel. Bad solutions are removed, and the table is rescaled.
 # The rescaling makes the gains right on average, but leaves their typical size below 1, and the more so the more they scatter.
 # Dividing the data by gains below 1 makes the Sun brighter (document, B7.2).
+#
+# Most of the effect sits in the two highest fine channels, 98.80 and 98.96 MHz, whose Cen A calibration is bad (B3.5).
+# Before this step the Sun is too faint there (22.4 and 14.9 kJy, against 24.4 kJy in the other channels); after it, far too bright (35.6 and 58.3 kJy).
+# Without these two channels the ratio of the two frequencies would be about 1.07 instead of 1.27.
 #
 # The cell prints the median gain after each stage and the change in flux when the table is applied.
 # The plot shows the gain amplitudes at each stage.
