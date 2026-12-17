@@ -15,7 +15,7 @@ The quiet Sun should be equally bright at both, and it is, until the polarisatio
 That step makes 98.56 MHz 27 % brighter than 97.28 MHz.
 Most of this comes from the two highest fine channels, 98.80 and 98.96 MHz.
 Their Cen A calibration is spoiled by radio interference (B3.5, B3.6), and the polarisation step then makes them far too bright (B7.2).
-Without these two channels the ratio would be about 1.07.
+A pipeline run with these two channels flagged in the Sun data confirms it: the ratio drops to 1.03 (B9).
 The remaining few per cent come from the way P-AIRCARS rescales its polarisation solutions (B7.2).
 
 ---
@@ -768,6 +768,7 @@ At 97.28 MHz all six channels go from 23.5 to about 26 kJy (×1.08–1.11).
 So the two channels that the Cen A calibration left too faint come out far too bright: 98.96 MHz rises by a factor of 4, to more than twice the level of its neighbours.
 The final image adds all six channels, so these two channels raise the whole 98.56 MHz image.
 Without them the ratio of the two frequencies would be about 1.07 instead of 1.27.
+A full pipeline run with the two channels flagged in the Sun data gives 1.03 (B9).
 Why the polarisation solve overshoots in these channels instead of bringing them back to the level of the others is not confirmed.
 
 ![B7.2](../figures/quiet2015/dec4_walkthrough/B7_2_normalisation.svg)
@@ -882,6 +883,15 @@ The image is converted from sky coordinates to arcseconds from the Sun's centre 
 | Final image, 24-channel run without it | 1.01 |
 
 Most of the jump at 98.56 MHz comes from its two highest fine channels, which carry interference in Cen A (B7.2).
+To test this, we ran the whole pipeline again on calculon with the Sun's fine channels at 98.80 and 98.96 MHz flagged, and nothing else changed (15 Dec 2026):
+
+| Final image, flux within 2 R☉, beam-corrected | 97.28 MHz | 98.56 MHz | ratio |
+| --- | --- | --- | --- |
+| this run | 28.14 kJy | 35.63 kJy | 1.27 |
+| the two channels flagged in the Sun | 28.16 kJy | 29.07 kJy | 1.03 |
+
+97.28 MHz does not change; 98.56 MHz drops to almost the same level.
+A second run, with P-AIRCARS changed so that it keeps the hand-set Cen A flags (B3.4), is under way.
 The 24-channel run agrees with this run at 97.28 MHz but not at 98.56 MHz; we do not know why.
 Over all 24 channels, the polarisation self-calibration raises the flux most at 98.56 MHz (×1.56), by 7–12 % at 160 MHz, by 2–10 % at the other channels below 125 MHz, and by less than 7 % above.
 The notebook prints the same table from its own run.
@@ -915,7 +925,7 @@ The notebook prints the same table from its own run.
 ## Open questions
 
 - Why does the polarisation solve make 98.80 and 98.96 MHz far too bright instead of correcting them (B7.2)?
-- Does flagging these two channels in the Sun data, or keeping the hand-set Cen A flags (B3.4), bring the ratio back to 1? This needs a pipeline run on calculon.
+- Does keeping the hand-set Cen A flags (B3.4) bring the ratio back to 1, as flagging the two channels in the Sun data does (1.03, B9)? The run is under way.
 - Does rescaling by the median remove the brightening on the real data (B7.3)?
 - Why does the 24-channel run give 1.47 and this run 1.27 (B9)?
 - Stokes Q looks negative over the disc in Figure A5 but positive in Figure B8.4.

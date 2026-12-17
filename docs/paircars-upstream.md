@@ -1,6 +1,6 @@
 # P-AIRCARS pull requests (draft)
 
-Not sent. Three local branches in `~/Projects/P-AIRCARS`, each based on
+Not sent. Four local branches in `~/Projects/P-AIRCARS`. Branches 1–3 are based on
 upstream `fa4aa91` (master, 1 Oct 2026). Nothing has been pushed.
 
 Copy one title and one body into GitHub when you open that pull request.
@@ -77,6 +77,38 @@ The Slurm example passes the metafits file as a second positional argument.
 The program and the other manual page use `--target_metafits`. The example
 is corrected. It also notes that a worker asks for 80% of a whole node
 unless `--cpu_frac` and `--mem_frac` are set lower.
+
+## 4. Calibrator flags
+
+Branch `upstream/keep-calibrator-flags`, based on upstream `ddd88cb` (master,
+6 Nov 2026). Commit `e71c4c8`. Not sent; it waits for André's review and for
+the result of calculon test 2 (below).
+
+**Title:** Keep existing calibrator flags in post-calibration flagging
+
+**Body:**
+
+After the first bandpass solution on the calibrator, `run_postcal_flag`
+(`pipeline/basic_cal.py`) flags outliers in the residual. It calls
+`single_ms_flag` without `restore_flag`. Since commit `75c518e2a`
+(29 Jul 2026, "Flagging stuck is solved") that option defaults to `True`, so
+the call first removes every flag in the calibrator measurement set. The bad
+tiles from the metafits, the bad channels, and any flags set before the run
+are all lost. Only the outliers that rflag finds are flagged again.
+
+The calibrator and target flagging in `flows.py` already pass
+`restore_flag=False`. This call was not changed with them. The patch passes
+`restore_flag=False` here too.
+
+How we found it: MWA, 4 Dec 2015, Sun 1133236216 with Cen A 1133236576,
+coarse channels 76–77. Four fine channels of Cen A carry FM interference
+(98.00, 98.16, 98.80, 98.96 MHz); we flagged them before the run. After the
+first bandpass round they were unflagged again. The bandpass at 98.80 and
+98.96 MHz was then solved from interference, the Sun came out too faint in
+those channels, and the polarisation self-calibration made them far too
+bright. The final image at 98.56 MHz was 27 % brighter than at 97.28 MHz,
+where the quiet Sun should be equally bright. With the two channels flagged
+in the Sun data instead, the ratio is 1.03.
 
 ## Left out
 
