@@ -22,7 +22,7 @@ Neither replaces the other; `env.sh` picks one per shell or script:
 | `PAIRCARS_VERSION` | Clone | Env | Git tag |
 |---|---|---|---|
 | `old` | `~/paircars/P-AIRCARS`, branch `calculon-fixes` | `paircars_env` | `calculon-old`: `fa4aa91` (1 Oct) + 4 patches |
-| `new` (default since 17 Dec 2026) | `~/paircars/P-AIRCARS-upstream`, branch `calculon-upstream` | `paircars_up_env` | `calculon-new`: upstream `ddd88cb` (6 Nov) + 3 patches |
+| `new` (default since 17 Dec 2026) | `~/paircars/P-AIRCARS-upstream`, branch `calculon-upstream` | `paircars_up_env` | `calculon-new`: upstream `ddd88cb` (6 Nov) + 4 patches |
 | `pypi` | none (PyPI 3.0.6) | `paircars` | none |
 
 ```bash
@@ -38,7 +38,13 @@ its job scripts, so a whole run, workers included, uses the version chosen when
 (`scripts/calculon/paircars_iquv/iquv_series.sh` uses it).
 
 The new clone carries our patches `6877129`, `395cdff` and `9cb1f67`, rebased
-(`f8a5d63`, `fd52fd4`, `8323c74`). `1dd4535` (Prefect config path) is fixed
+(`f8a5d63`, `fd52fd4`, `8323c74`), and since 17 Dec 2026 a fourth, `bb30cde`: the
+post-calibration flagging of the calibrator keeps the flags already set (`restore_flag=False`).
+Without it, the first Cen A bandpass round removed every flag, hand-set interference channels
+and broken tiles included (walkthrough B3.4); for 4 Dec 2015 this made 98.56 MHz 27 % too bright.
+Runs started before 17 Dec 2026 12:50 CET lack it. The state before is tagged
+`calculon-new-20261217-before-keepflag`. The same change for upstream waits in
+[paircars-upstream.md](paircars-upstream.md) (PR 4, not sent). `1dd4535` (Prefect config path) is fixed
 upstream and was dropped. Upstream between the two also fixed the GIF error at the
 end of primary-beam correction, reworked the Slurm code (new datadir/configdir
 layout), and downloads the interpolated beam files from Zenodo instead of making
