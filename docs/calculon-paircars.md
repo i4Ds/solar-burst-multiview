@@ -21,8 +21,8 @@ Neither replaces the other; `env.sh` picks one per shell or script:
 
 | `PAIRCARS_VERSION` | Clone | Env | Git tag |
 |---|---|---|---|
-| `old` (default) | `~/paircars/P-AIRCARS`, branch `calculon-fixes` | `paircars_env` | `calculon-old`: `fa4aa91` (1 Oct) + 4 patches |
-| `new` | `~/paircars/P-AIRCARS-upstream`, branch `calculon-upstream` | `paircars_up_env` | `calculon-new`: upstream `ddd88cb` (6 Nov) + 3 patches |
+| `old` | `~/paircars/P-AIRCARS`, branch `calculon-fixes` | `paircars_env` | `calculon-old`: `fa4aa91` (1 Oct) + 4 patches |
+| `new` (default since 17 Dec 2026) | `~/paircars/P-AIRCARS-upstream`, branch `calculon-upstream` | `paircars_up_env` | `calculon-new`: upstream `ddd88cb` (6 Nov) + 3 patches |
 | `pypi` | none (PyPI 3.0.6) | `paircars` | none |
 
 ```bash
@@ -43,10 +43,15 @@ upstream and was dropped. Upstream between the two also fixed the GIF error at t
 end of primary-beam correction, reworked the Slurm code (new datadir/configdir
 layout), and downloads the interpolated beam files from Zenodo instead of making
 them locally. Both envs have Prefect 3.4.9 and share the one Prefect server.
-The full-Stokes runs of 3–4 Dec 2026 used `new`.
+The full-Stokes runs of 3–4 Dec 2026 used `new`. It became the default on
+17 Dec 2026, after two weeks of science runs on it; the 30 Sep 2022 reference
+rerun against the `old` results was not done. Not taken: upstream `cb89ca6`
+(17 Dec, removes the automatic uv-taper; without the new `--uvtaper_lambda` no
+taper is applied, so beams would change). As pushed it does not compile
+(`IndentationError` in `do_imaging.py`, `TabError` in `utils/imaging.py`).
 
-**Going back.** If `new` breaks: `PAIRCARS_VERSION=old` (or just leave it unset
-while `old` is the default). Nothing has to be reinstalled. If a clone itself
+**Going back.** If `new` breaks: `PAIRCARS_VERSION=old` for one shell or script,
+or change the default in `env.sh` back to `old` (line `PAIRCARS_VERSION:-new`). Nothing has to be reinstalled. If a clone itself
 gets damaged (a bad `git pull`, a broken rebase): `git -C <clone> reset --hard
 calculon-old` (or `calculon-new`); with `-e` installs that is all it takes.
 `env.sh` before the switch was added: `~/paircars/env.sh.before-20261204`.

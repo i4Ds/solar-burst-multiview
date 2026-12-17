@@ -35,7 +35,7 @@ if [ -n "${PAIRCARS_ENV:-}" ]; then
     *)               PAIRCARS_VERSION=custom ;;
   esac
 else
-  PAIRCARS_VERSION="${PAIRCARS_VERSION:-old}"
+  PAIRCARS_VERSION="${PAIRCARS_VERSION:-new}"
   case "$PAIRCARS_VERSION" in
     old)  PAIRCARS_ENV=paircars_env ;;
     new)  PAIRCARS_ENV=paircars_up_env ;;
