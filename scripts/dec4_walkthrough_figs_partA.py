@@ -40,12 +40,15 @@ sys.path.insert(0, str(REPO_ROOT / "walkthrough"))
 import wt_figs  # noqa: E402  (B2.1 and B2.2 are drawn there, shared with the notebook)
 
 P = os.environ.get("PAIRCARS_P", str(REPO_ROOT.parent / "P-AIRCARS-data/walkthrough/paircars"))
+# Pipeline run the figures are made from (WT_RUN): the fixed P-AIRCARS run that keeps the Cen A flags.
+# The original run with the flags lost is 1133236216_ch76-77_keep.
+RUN = os.environ.get("WT_RUN", "1133236216_ch76-77_cenaflag")
 SUN_MS = f"{P}/data/1133236216_ch76-77/1133236216_ch76-77.ms"
 SUN_META = f"{P}/data/1133236216_ch76-77/1133236216.metafits"
 CAL_MS = f"{P}/data/1133236576_ch76-77_rfiflag/1133236576_ch76-77.ms"
 CAL_META = f"{P}/data/1133236576_ch76-77_rfiflag/1133236576.metafits"
-PIPE_W = glob.glob(f"{P}/work/1133236216_ch76-77_keep/20151204/*_target")[0]
-PIPE_O = f"{P}/out/1133236216_ch76-77_keep/20151204"
+PIPE_W = glob.glob(f"{P}/work/{RUN}/20151204/*_target")[0]
+PIPE_O = f"{P}/out/{RUN}/20151204"
 CALTAB = f"{PIPE_O}/calibrators/caltables"
 IMDIR = glob.glob(f"{PIPE_O}/1133236216_target/imagedir_*_iquv")[0]
 FIG = REPO_ROOT / "figures/quiet2015/dec4_walkthrough"

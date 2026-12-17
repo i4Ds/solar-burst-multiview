@@ -21,7 +21,10 @@ import wt_figs  # noqa: E402
 
 plt.rcParams["svg.fonttype"] = "none"
 P = os.environ.get("PAIRCARS_P", str(REPO_ROOT.parent / "P-AIRCARS-data/walkthrough/paircars"))
-K = glob.glob(f"{P}/work/1133236216_ch76-77_keep/20151204/*_target")[0]
+# Pipeline run the figures are made from (WT_RUN): the fixed P-AIRCARS run that keeps the Cen A flags.
+# The original run with the flags lost is 1133236216_ch76-77_keep.
+RUN = os.environ.get("WT_RUN", "1133236216_ch76-77_cenaflag")
+K = glob.glob(f"{P}/work/{RUN}/20151204/*_target")[0]
 W = os.environ.get("CENA_WORK", "/tmp/cena_image")
 FIG = REPO_ROOT / "figures/quiet2015/dec4_walkthrough"
 MHZ = {76: 97.28, 77: 98.56}

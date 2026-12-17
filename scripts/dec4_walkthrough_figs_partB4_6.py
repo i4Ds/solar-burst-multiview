@@ -13,12 +13,12 @@ Makes, in figures/quiet2015/dec4_walkthrough/ (SVG, text kept as text):
 
 Reads only (override the root with PAIRCARS_P):
   $P/data/1133236216_ch76-77/1133236216_ch76-77.ms (FIELD only) and 1133236216.metafits
-  $P/work/1133236216_ch76-77_keep/20151204/*_target/
+  $P/work/<RUN>/20151204/*_target/
       selfcal_1133236216_ch_{76,77}_t_..._.ms                (5 snapshots: DATA raw, CORRECTED = after Cen A)
       selfcal_..._selfcal_int/intselfcal_*.ms.round{1..9}     (MS copies; .roundN = state after round N-1)
       selfcal_..._selfcal_int/*_selfcal_{r}.gcal / .bcal / _I_image.fits / _I_residual.fits / solar-mask.fits
       logs/selfcal_1133236216_ch_{76,77}_int.log              (schedule, wsclean commands, dynamic ranges)
-  $P/out/1133236216_ch76-77_keep/20151204/calibrators/caltables/calibrator_1133236576_ch_{76,77}.bcal.att14.0
+  $P/out/<RUN>/20151204/calibrators/caltables/calibrator_1133236576_ch_{76,77}.bcal.att14.0
   data/quiet2015/dec4_walkthrough/dynspec_76-77.npz           (Sun light curve, made by an earlier script)
 """
 import glob
@@ -42,10 +42,13 @@ plt.rcParams["svg.fonttype"] = "none"
 plt.rcParams["font.size"] = 10
 
 P = os.environ.get("PAIRCARS_P", str(REPO_ROOT.parent / "P-AIRCARS-data/walkthrough/paircars"))
+# Pipeline run the figures are made from (WT_RUN): the fixed P-AIRCARS run that keeps the Cen A flags.
+# The original run with the flags lost is 1133236216_ch76-77_keep.
+RUN = os.environ.get("WT_RUN", "1133236216_ch76-77_cenaflag")
 SUN_MS = f"{P}/data/1133236216_ch76-77/1133236216_ch76-77.ms"
 SUN_META = f"{P}/data/1133236216_ch76-77/1133236216.metafits"
-W = glob.glob(f"{P}/work/1133236216_ch76-77_keep/20151204/*_target")[0]
-CALTAB = f"{P}/out/1133236216_ch76-77_keep/20151204/calibrators/caltables"
+W = glob.glob(f"{P}/work/{RUN}/20151204/*_target")[0]
+CALTAB = f"{P}/out/{RUN}/20151204/calibrators/caltables"
 FIG = REPO_ROOT / "figures/quiet2015/dec4_walkthrough"
 PNG = os.environ.get("FIG_PNG_DIR")          # optional: also write PNG copies here for inspection
 CHANS = (76, 77)
@@ -509,8 +512,9 @@ fig = plt.figure(figsize=(15, 9))
 gs = fig.add_gridspec(3, 1, height_ratios=[1.25, 1, 1], left=0.16, right=0.98, top=0.86, bottom=0.07, hspace=0.25)
 a = fig.add_subplot(gs[0])
 sched = LOG[76]
-assert [(r["calmode"], r["threshold"], r["continue"], r["restore"], r["uvflag"]) for r in sched] == \
-       [(r["calmode"], r["threshold"], r["continue"], r["restore"], r["uvflag"]) for r in LOG[77]], "channels differ"
+# Same schedule in both channels (the "continue" flag may differ by one round, e.g. round 8 in the fixed run).
+assert [(r["calmode"], r["threshold"], r["restore"], r["uvflag"]) for r in sched] == \
+       [(r["calmode"], r["threshold"], r["restore"], r["uvflag"]) for r in LOG[77]], "channels differ"
 rows = [("solve", lambda r: "phase\nonly" if r["calmode"] == "p" else "amp. +\nphase", lambda r: "#cde4f7" if r["calmode"] == "p" else "#8fc1ea"),
         ("clean threshold", lambda r: f"{r['threshold']:.0f}σ", lambda r: {5: "#fff1c9", 4: "#ffd97a", 3: "#ffbf3a"}[int(r["threshold"])]),
         ("bandpass solved (B6)", lambda r: "yes" if r["calmode"] == "ap" else "–", lambda r: "#d7f0d0" if r["calmode"] == "ap" else "w"),

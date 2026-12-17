@@ -3,12 +3,12 @@
 through the pipeline) of docs/paircars-walkthrough-dec4.md, 4 Dec 2015, coarse channels 76/77.
 
 Reads only files on this Mac (read only), under P-AIRCARS-data/walkthrough/paircars (override with PAIRCARS_P):
-- work/1133236216_ch76-77_keep/20151204/*_target/*_selfcal_pol/: polarisation self-cal images (*_IQUV_image.fits,
+- work/<RUN>/20151204/*_target/*_selfcal_pol/: polarisation self-cal images (*_IQUV_image.fits,
   _model, _residual; the raw wsclean image of each round, before beam and leakage correction), QuartiCal tables
   (*_selfcal_<r>.dcal, zarr) and measured leakages (*.leakage.npy)
 - work/.../*_selfcal_int/: intensity self-cal images (rounds 0 and 9)
 - work/.../logs/imaging_1133236216_ch_7[67].log: the wsclean command of the final image
-- out/1133236216_ch76-77_keep/20151204/1133236216_target/: caltables (final gcal, dcal), ms_flags
+- out/<RUN>/20151204/1133236216_target/: caltables (final gcal, dcal), ms_flags
   (flag versions of the 2 s target MS), flag_summary, imagedir_*/images, models, residuals, pbcor_images, final_hpcs
 - data/1133236216_ch76-77/1133236216_ch76-77.ms: raw Sun MS (time grid, short-baseline amplitude, phase centre,
   baseline order)
@@ -40,8 +40,11 @@ plt.rcParams["svg.fonttype"] = "none"
 plt.rcParams["font.size"] = 10
 
 P = os.environ.get("PAIRCARS_P", str(REPO_ROOT.parent / "P-AIRCARS-data/walkthrough/paircars"))
-W = glob.glob(f"{P}/work/1133236216_ch76-77_keep/20151204/*_target")[0]
-O = f"{P}/out/1133236216_ch76-77_keep/20151204/1133236216_target"
+# Pipeline run the figures are made from (WT_RUN): the fixed P-AIRCARS run that keeps the Cen A flags.
+# The original run with the flags lost is 1133236216_ch76-77_keep.
+RUN = os.environ.get("WT_RUN", "1133236216_ch76-77_cenaflag")
+W = glob.glob(f"{P}/work/{RUN}/20151204/*_target")[0]
+O = f"{P}/out/{RUN}/20151204/1133236216_target"
 IMD = glob.glob(f"{O}/imagedir_*_iquv")[0]
 RAW = f"{P}/data/1133236216_ch76-77/1133236216_ch76-77.ms"
 FIG = REPO_ROOT / "figures/quiet2015/dec4_walkthrough"
@@ -383,8 +386,7 @@ a.axhline(1, color="k", lw=0.6)
 a.set_ylabel("median gain amplitude in the kept table")
 a.set_title("(c) the kept D table of each round (rounds 3–6: the\narray matrix alone; round 7: round-1 table × array matrix)")
 a.legend(fontsize=8, loc="lower center")
-fig.suptitle("B7.4. Polarisation rounds 0–7 from the pipeline's kept products. The flux jumps once, after round 0, "
-             "and the later rounds keep that level.", fontsize=11)
+fig.suptitle(f"B7.4. Polarisation rounds 0–7 from the pipeline's kept products (run {RUN}).", fontsize=11)
 fig.tight_layout()
 save(fig, "B7_4_rounds.svg")
 
@@ -699,8 +701,8 @@ for xi, rv in zip(x, rat):
 a2.set_ylim(0.8, 1.6); a2.set_ylabel("ratio")
 h1, l1 = a.get_legend_handles_labels(); h2, l2 = a2.get_legend_handles_labels()
 a.legend(h1 + h2, l1 + l2, fontsize=8, loc="upper left")
-a.set_title("(a) the kept run (coarse channels 76–77 only): the ratio leaves 1 at one step only,\n"
-            "the first polarisation round (shaded: polarisation self-calibration)", fontsize=10)
+a.set_title(f"(a) the kept run {RUN} (coarse channels 76–77 only)\n"
+            "(shaded: polarisation self-calibration)", fontsize=10)
 a = ax[1]
 fq = sorted(pol24)
 a.plot(fq, [pol24[f] / nop24[f] for f in fq], "ko-", ms=4)
@@ -709,7 +711,7 @@ for f in (97.28, 98.56, 160.0, 161.28):
 a.axhline(1, color="0.5", lw=0.8)
 a.set_xlabel("frequency (MHz)"); a.set_ylabel("flux with / without polarisation self-cal")
 a.set_title("(b) 24 coarse channels, final 10 s image at 03:52:26.5 UT:\nwith / without the polarisation self-calibration "
-            "(two other runs)", fontsize=10)
+            "(two other runs, original P-AIRCARS: Cen A flags lost)", fontsize=10)
 fig.suptitle("B9. The two frequencies through the pipeline. (a) Data: the kept run's images (work/…/selfcal_int, selfcal_pol; "
              "out/…/images, pbcor_images). (b) Data: data/quiet2015/dec4_aia24 and dec4_aia24_nopol.", fontsize=11)
 fig.tight_layout()

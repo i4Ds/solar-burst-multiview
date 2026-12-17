@@ -11,12 +11,15 @@ Online copy of this document: https://claude.ai/artifact/2shXZ8iUBdvNvzx5SaBpS2
 
 **The main finding.**
 We use two frequencies only 1.3 % apart, 97.28 and 98.56 MHz.
-The quiet Sun should be equally bright at both, and it is, until the polarisation self-calibration (B7).
-That step makes 98.56 MHz 27 % brighter than 97.28 MHz.
-The cause is the two highest fine channels, 98.80 and 98.96 MHz.
-They carry radio interference in Cen A. We had flagged them, but P-AIRCARS removes those flags (B3.4), so their Cen A calibration is computed from interference (B3.5, B3.6), and the polarisation step then makes them far too bright (B7.2).
-Two pipeline runs confirm it (B9): with these two channels flagged in the Sun data the ratio is 1.03, and with P-AIRCARS changed to keep our Cen A flags it is 0.99.
-The way P-AIRCARS rescales its polarisation solutions (B7.2) still raises the flux at both frequencies by about 10 %, but equally, so it does not change the ratio.
+The quiet Sun should be equally bright at both.
+With P-AIRCARS as released, 98.56 MHz came out 27 % brighter than 97.28 MHz.
+The cause: P-AIRCARS removed the flags we had set on four Cen A fine channels with FM radio interference (B3.4).
+The Cen A calibration of two of them, 98.80 and 98.96 MHz, was then computed from the interference, and the polarisation self-calibration made these two channels far too bright.
+We fixed this with a one-line change in P-AIRCARS and confirmed it with full pipeline runs (B9).
+
+**This walkthrough follows the fixed P-AIRCARS.**
+With it, the ratio of the two frequencies stays between 0.99 and 1.02 through every step (B9).
+How we found the bug is kept as a note in B3.4 and B9, with figures from the run before the fix.
 
 ---
 
@@ -109,7 +112,7 @@ The **quiet Sun** means the Sun without radio bursts.
 ![A4](../figures/quiet2015/dec4_walkthrough/A4_units.svg)
 
 *Figure A4. The final image at 97.28 MHz in Jy/beam (left) and in T_B (middle), and a cut through the peak (right).
-The peak is 755 Jy/beam, or 1.05 MK.
+The peak is 758 Jy/beam, or 1.06 MK.
 The total flux within two solar radii is 28.1 kJy.*
 
 ## A5. Polarisation
@@ -193,14 +196,14 @@ Right: the dynamic range rises from about 150 to about 230 by round 6, then stay
 ![A7c](../figures/quiet2015/dec4_walkthrough/A7c_quartical_jones.svg)
 
 *Figure A7c. A QuartiCal table: the four elements of the Jones matrix for each tile and fine channel (B7).
-The diagonal elements, the gains of X and Y, are about 0.9.
+The diagonal elements, the gains of X and Y, are about 0.95.
 The off-diagonal elements, the leakage, are typically 2–3 %, and 15 % for some tiles (note the 10 times smaller colour scale).*
 
 ![A7](../figures/quiet2015/dec4_walkthrough/A7_gains.svg)
 
 *Figure A7. Left and middle: the Cen A bandpass, one row per tile and one column per fine channel.
 The tiles differ from each other; that difference is what calibration removes.
-In channel 77 the channels with FM interference have missing or erratic values.
+In channel 77 the channels with FM interference are flagged and have no values.
 Right: the self-calibration gains of each tile over the five snapshots (B4.1); most change by less than 10 % in 4 minutes.*
 
 ## A8. Interference and attenuation
@@ -235,15 +238,16 @@ The Sun, observed just before, shows none.
 **The check.**
 The ratio of the Sun's total flux at 98.56 MHz to that at 97.28 MHz should stay close to 1.
 In the run followed here it is
-1.06 with the Cen A calibration alone,
-0.99 after the intensity self-calibration,
-and 1.27 in the final image, after the polarisation self-calibration.
-Two other runs over all 24 channels give 1.47 with the polarisation self-calibration and 1.01 without it.
-Without that step, the peak brightness temperature is 0.93–0.98 MK at both frequencies, as expected for the quiet Sun.
+1.02 with the Cen A calibration alone,
+1.01 after the intensity self-calibration,
+and 0.99 in the final image, after the polarisation self-calibration.
+The peak brightness temperature of the final images is 1.01 and 0.97 MK, as expected for the quiet Sun.
+With P-AIRCARS as released the final ratio was 1.27 (B3.4, B9).
 
 **Interference.**
 In the Cen A observation four fine channels carry FM interference: 98.0, 98.16, 98.8 and 98.96 MHz.
 We flagged them before running the pipeline.
+P-AIRCARS as released removed these flags again (B3.4); the fixed version keeps them.
 
 ![Raw dynamic spectra of the Sun and Cen A, coarse channels 76-77](../figures/quiet2015/dec4_walkthrough/dec4_dynspec_76-77.svg)
 
@@ -252,8 +256,9 @@ Left: the Sun. Right: Cen A, with the bright bands of interference.
 The faint stripes in the Sun repeat in both coarse channels, so they come from the instrument, not from the Sun.*
 
 **The run we compare with.**
-We ran the full pipeline on these data on calculon, the FHNW cluster, and kept every intermediate file.
-The notebook checks each of its steps against these files (folder `1133236216_ch76-77_keep`).
+We ran the full pipeline on these data on calculon, the FHNW cluster, with the fixed P-AIRCARS, and kept every intermediate file (17 December 2026).
+The notebook checks each of its steps against these files (folder `1133236216_ch76-77_cenaflag`).
+The same run with P-AIRCARS as released is in folder `1133236216_ch76-77_keep` (11 December 2026); the figures marked "as released" come from it.
 
 ---
 
@@ -499,26 +504,41 @@ On shorter baselines the data are above the model.
 The bandpass is solved by comparing the data with the model on the baselines of 36–973 λ, using all 32 s at once.
 This first round serves only to find bad data.
 P-AIRCARS subtracts the model from the calibrated data and flags outliers in what is left.
+The flags set before, on the broken tiles and on our four interference channels, are kept.
 
-But before it does so, it removes all existing flags.
-The flags set by hand on the four interference channels are lost.
-This is probably why the 98.8 MHz channel, 100 % flagged at the start, is only 4 % flagged at the end, and its interference stays in the data.
+The three interference channels inside the kept part of channel 77 (98.16, 98.80 and 98.96 MHz) have no solution, because they are fully flagged.
+The outlier search adds flags in every channel: the flagged share rises from 6.5 to 21.8 % in channel 76 and from 53 to 61 % in channel 77.
+
+![B3.4](../figures/quiet2015/dec4_walkthrough/B3_4_bandpass1.svg)
+
+*Figure B3.4. (a) The first-round bandpass, one line per tile; the flagged channels have no solution.
+(b) The flagged share after each stage: it rises after this round, because the outlier search adds flags to the ones already set.
+(c) Flags per fine channel at the start and at the end: the interference channels stay 100 % flagged.
+(d) What is left after subtracting the model: about 0.3 of the model in every good channel.*
+
+**The bug we found here.**
+P-AIRCARS as released removes all existing flags before this outlier search.
+Then our hand-set flags on the interference channels are lost: 98.80 MHz goes from 100 % flagged to 4 %, and its interference stays in the data.
+The second bandpass round (B3.5) then solves 98.80 and 98.96 MHz from interference, for 127 and 13 tiles.
+This error follows the Sun through the whole pipeline and makes 98.56 MHz 27 % too bright in the final image (B9).
+The call also loses the flags of the broken tiles.
 
 The code history on calculon shows where it comes from.
 Until 29 July 2026 the flagging function never removed flags.
 A change by the P-AIRCARS developer that day ("Flagging stuck is solved") made it remove all flags first, unless the caller says otherwise.
 The main flagging calls were changed to say so; this older call, written in February, was not.
-So it looks like an oversight in P-AIRCARS, not a choice. Our own three local changes to P-AIRCARS do not touch flagging.
-Also, this call does not set the broken tiles and bad channels again afterwards, so it loses those flags too.
-A possible intention would be to judge all data afresh once a first calibration exists, but then the broken tiles would be flagged again.
-Only the developers can say.
+So it looks like an oversight in P-AIRCARS, not a choice.
 
-![B3.4](../figures/quiet2015/dec4_walkthrough/B3_4_bandpass1.svg)
+The fix is one line: this call now also says to keep the existing flags (`restore_flag=False`), as the main flagging calls already do.
+On calculon this is the default P-AIRCARS since 17 December 2026.
+A report for the P-AIRCARS developers is drafted ([paircars-upstream.md](paircars-upstream.md)) and not yet sent.
 
-*Figure B3.4. (a) The first-round bandpass, one line per tile; the interference channels have no solution.
-(b) The flagged share drops after this round, because all flags are removed first.
-(c) Flags per fine channel at the start and at the end: 98.80 MHz goes from 100 % to 4 %.
-(d) What is left after subtracting the model: about 0.3 of the model in good channels, more than 1 at 98.80 and 98.96 MHz.*
+![B3.4, as released](../figures/quiet2015/dec4_walkthrough/B3_4_bandpass1_original.svg)
+
+*Figure B3.4b. The same step with P-AIRCARS as released.
+(b) The flagged share drops, because all flags are removed first.
+(c) 98.80 MHz goes from 100 % to 4 % flagged.
+(d) The residual is more than 1 × the model at 98.80 and 98.96 MHz: the interference.*
 
 ### B3.5 Compute the bandpass again, and the phase between the X and Y feeds
 
@@ -531,24 +551,20 @@ It does not affect XX and YY, so it does not change Stokes I or the flux ratio.
 
 ![B3.5](../figures/quiet2015/dec4_walkthrough/B3_5_bandpass2_kcross.svg)
 
-*Figure B3.5. (a, b) The second-round bandpass: flat in the good channels, scattered at 98.80 and 98.96 MHz.
-(c) The cross-hand phase: −2° to −4° in good channels, but −21° and +119° in the two interference channels.
-(d) After this correction the phase of XY and YX is zero in the good channels.
-(e) Calibrated Stokes I divided by the model: 1.02 in good channels.*
+*Figure B3.5. (a, b) The second-round bandpass: flat in the good channels; the three flagged channels of channel 77 have none.
+(c) The cross-hand phase: −2° to −4° in every good channel.
+(d) After this correction the phase of XY and YX is zero.
+(e) Calibrated Stokes I divided by the model: 1.02 in every good channel.*
 
-**The two highest channels are bad.**
-At 98.80 and 98.96 MHz the Cen A data carry interference (A9), and the hand-set flags on them were removed in B3.4.
-So their bandpass and cross-hand phase are solved from data that are partly interference (98.80 MHz) or from almost no data (98.96 MHz, 0.7 % left).
-This is the scatter in Figure B3.5.
-Its effect follows the Sun through the whole pipeline (B3.6, B4.2, B6, B7.2).
+With P-AIRCARS as released, 98.80 and 98.96 MHz had a bandpass and a cross-hand phase (−21° and +119°) solved from interference (B3.4).
 
 ### B3.6 Join the two coarse channels and correct for the attenuation
 
 The bandpass tables of the two coarse channels are joined into one of 12 fine channels.
 Missing values are filled in from a straight line through their neighbours in frequency.
-The last channel, 98.96 MHz, has no neighbour above, so its value is extended from the two channels below, one of which has interference.
-
-As a result, after the Cen A calibration the Sun at 98.96 MHz is 23 % too faint (B4.2), and after the self-calibration of B5 and B6 it is 39 % too faint, and 98.80 MHz 8 % (B7.2).
+The three flagged channels of channel 77 are filled in for all tiles.
+98.80 and 98.96 MHz have no solved neighbour above, so their values are extended from the two channels below, 98.48 and 98.64 MHz.
+After the Cen A calibration the Sun at 98.96 MHz is within 2 % of its neighbours (B4.2).
 
 Then all gains are multiplied by 0.224.
 This corrects for the 13 dB more attenuation on the Sun.
@@ -557,8 +573,7 @@ Each visibility is divided by two gains, so the Sun's data go up by 1/0.224² = 
 ![B3.6](../figures/quiet2015/dec4_walkthrough/B3_6_join_att.svg)
 
 *Figure B3.6. (a) The gains of a few tiles across the 12 channels; open circles are filled in.
-At 98.96 MHz the extended values are unreliable (0.17 to 1.5).
-(b) How many tiles are filled in per channel.
+(b) How many tiles are filled in per channel: all 128 in the three flagged channels.
 (c, d) Every gain is multiplied by exactly 0.224.
 (e) This raises the Sun's data by a factor of 20.*
 
@@ -569,6 +584,7 @@ We imaged the calibrated Cen A data with wsclean to check the calibration.
 On the baselines of 36–973 λ the image matches the model: the flux within 5° is 8 % above it at 97.28 MHz and 3 % above at 98.56 MHz.
 With all baselines, Cen A's large outer lobes appear, about 8° long, and the flux rises to about 3000 Jy.
 The model lacks these lobes, which is why the calibration uses only 112–3000 m.
+This image was made with the Cen A tables of P-AIRCARS as released; with the fix, 98.80 and 98.96 MHz would be flagged in it (not redone).
 
 ![B3.7](../figures/quiet2015/dec4_walkthrough/B3_7_cena_image.svg)
 
@@ -604,14 +620,14 @@ This is the only absolute flux reference in the run.
 
 *Figure B4.2. The five snapshots before (left) and after (middle) the Cen A tables, on short baselines.
 The data rise from about 550 raw units to about 24 kJy.
-The last channel, 98.96 MHz, comes out 23 % low, because its filled-in Cen A value is poor (B3.6).
+All six channels of each coarse channel agree within 2 %.
 Right: after calibration the baselines of equal length agree better with each other.*
 
 ## B5. Correct the gains on the Sun itself (intensity self-calibration; paper §3, §4.1.4, §6.1)
 
 Self-calibration (A7) now improves the gains with the Sun as the model, in 10 rounds per coarse channel.
 "Intensity" means that it uses only Stokes I, with one gain per feed.
-After this step the flux ratio of the two frequencies is 0.99.
+After this step the flux ratio of the two frequencies is 1.01.
 
 ### B5.1 Imaging settings
 
@@ -678,7 +694,7 @@ The tables of round 9 are used for the final image (B8).
 
 *Figure B5.4. Top: the order of the rounds.
 Middle: the dynamic range after each round, rising from about 150 to about 225 at 97.28 MHz.
-Bottom: the flux of each round; at 98.56 MHz it drops from 27.4 to 25.5 kJy in round 5.*
+Bottom: the flux of each round; it stays at 25.4 kJy (97.28 MHz) and 25.7–26.0 kJy (98.56 MHz).*
 
 ## B6. Correct the bandpass on the Sun itself (paper §3)
 
@@ -687,14 +703,13 @@ In the code this happens inside the amplitude-and-phase rounds of B5.
 The bandpass is solved over all snapshots and divided by its median, like the gains.
 
 This keeps the median gain at 1, but not exactly the flux.
-At 97.28 MHz the flux drops by 2.7 %.
-At 98.56 MHz, the 98.96 MHz channel drops from 20.3 to 16.1 kJy, because only 4 tiles have a solution there.
+On short baselines the flux drops by 2.2 % at 97.28 MHz and by 3.1 % at 98.56 MHz.
 
 ![B6](../figures/quiet2015/dec4_walkthrough/B6_bandpass_selfcal.svg)
 
 *Figure B6. Left and middle: the bandpass solved on the Sun, one line per tile.
-At 97.28 MHz it is flat to 1 %.
-At 98.56 MHz the two interference channels have very few solutions.
+It is flat to 1 % at both frequencies.
+The last fine channel of each coarse channel has the fewest solutions (91 and 92 tiles, against about 110 in the others).
 Right: the Sun's spectrum before and after this step.*
 
 ## B7. Polarisation self-calibration (paper §3)
@@ -702,8 +717,8 @@ Right: the Sun's spectrum before and after this step.*
 This step aims to make Q, U and V correct by finding D, the leakage and other beam errors (B1).
 It uses two properties of the quiet Sun: it has almost no linear polarisation, and little circular polarisation.
 
-This is the step that makes 98.56 MHz too bright.
-The flux ratio is 0.99 before it, jumps to 1.26 in its first round, and ends at 1.27.
+This step raises the flux at both frequencies by about 10 % in its first round, equally, so the ratio stays at 1.01 (B7.2, B9).
+With P-AIRCARS as released, this was the step where 98.56 MHz jumped: the ratio went from 0.99 to 1.26, because of the bad Cen A calibration of two channels (B3.4).
 
 ### B7.1 One round of polarisation self-calibration
 
@@ -726,7 +741,7 @@ Rounds 1–2 solve one matrix per tile; rounds 3–7 one matrix shared by all ti
 ![B7.1](../figures/quiet2015/dec4_walkthrough/B7_1_round0_leakage.svg)
 
 *Figure B7.1b. Round 0. Left: I, Q, U and V; the contour marks the disc pixels used to measure the leakage.
-Right: Q/I, U/I and V/I of these pixels; the leakage is about 1–2 %.
+Right: Q/I, U/I and V/I of these pixels; the leakage is about 1–2.5 %.
 Measured before and after dividing by the beam, the values differ by up to 4 %, which is why the beam is divided out first.*
 
 ### B7.2 Why the rescaling makes the image brighter
@@ -745,38 +760,31 @@ For single numbers instead of matrices it gives A = mean(g*) / mean(|g|²).
 When the gains scatter, mean(|g|²) is larger than |mean(g)|², and the rescaled gains come out below 1.
 Dividing the data by gains below 1 makes the Sun brighter.
 
-The gains scatter much more at 98.56 MHz than at 97.28 MHz, so the effect is larger there.
-The scatter sits mostly in the two highest fine channels, whose Cen A calibration is bad (B3.5):
+The gains scatter about equally at both frequencies, so both rise by the same amount:
 
 |  | 97.28 MHz | 98.56 MHz |
 | --- | --- | --- |
-| typical gain after rescaling | 0.955 | 0.885 |
-| change in flux | ×1.09 | ×1.22 (XX), ×1.11 (YY) |
+| mean gain after rescaling | 0.931 | 0.935 |
+| change in flux | ×1.10 (XX), ×1.09 (YY) | ×1.10 (XX), ×1.09 (YY) |
 
 Later rounds keep the higher flux, because each builds its model from the already brighter image.
 
-**Channel by channel.**
-The Sun's flux on short baselines (10–100 m), before and after the table of polarisation round 0, from the pipeline's kept data:
-
-| Fine channel (MHz) | 98.16 | 98.32 | 98.48 | 98.64 | 98.80 | 98.96 |
-| --- | --- | --- | --- | --- | --- | --- |
-| before (kJy) | 24.5 | 24.4 | 24.4 | 24.4 | 22.4 | 14.9 |
-| after (kJy) | 27.0 | 28.2 | 28.0 | 28.4 | 35.6 | 58.3 |
-| typical X gain of the table | 0.92 | 0.90 | 0.90 | 0.90 | 0.73 | 0.41 |
-
-At 97.28 MHz all six channels go from 23.5 to about 26 kJy (×1.08–1.11).
-So the two channels that the Cen A calibration left too faint come out far too bright: 98.96 MHz rises by a factor of 4, to more than twice the level of its neighbours.
-The final image adds all six channels, so these two channels raise the whole 98.56 MHz image.
-Without them the ratio of the two frequencies would be about 1.07 instead of 1.27.
-A full pipeline run with the two channels flagged in the Sun data gives 1.03 (B9).
-Why the polarisation solve overshoots in these channels instead of bringing them back to the level of the others is not confirmed.
+**As released.**
+With P-AIRCARS as released, the gains scattered much more at 98.56 MHz, mostly at 98.80 and 98.96 MHz, whose Cen A calibration had been computed from interference (B3.4).
+Before this step the Sun was too faint there (22.4 and 14.9 kJy, against 24.4 kJy in the other channels); after it, far too bright (35.6 and 58.3 kJy).
+So 98.56 MHz rose by ×1.22 (XX) instead of ×1.09.
+Why the solve overshoots in these two channels instead of bringing them back to the level of the others is not confirmed.
 
 ![B7.2](../figures/quiet2015/dec4_walkthrough/B7_2_normalisation.svg)
 
 *Figure B7.2. The round-0 polarisation gains.
-(a) In the complex plane: they scatter much more at 98.56 MHz.
+(a) In the complex plane: they scatter about equally at both frequencies.
 (b) Their amplitudes after rescaling: the median is below 1.
 (c) The resulting change in flux for each baseline.*
+
+![B7.2, as released](../figures/quiet2015/dec4_walkthrough/B7_2_normalisation_original.svg)
+
+*Figure B7.2b. The same with P-AIRCARS as released: the gains at 98.56 MHz scatter much more.*
 
 ### B7.3 An experiment: rescale by the median instead
 
@@ -795,8 +803,8 @@ The notebook shows rounds 1–7 from the files the pipeline kept.
 
 ![B7.4](../figures/quiet2015/dec4_walkthrough/B7_4_rounds.svg)
 
-*Figure B7.4. (a) The flux of each round: at 98.56 MHz it jumps from 25.2 to 35.0 kJy in round 1 and stays; the ratio goes from 0.99 to 1.26.
-(b) The measured leakage; after round 4 it is near zero.
+*Figure B7.4. (a) The flux of each round: at both frequencies it rises from 25.3 to about 28 kJy in round 1 and settles at 27.1 kJy by round 7; the ratio stays between 1.00 and 1.01.
+(b) The measured leakage in each round.
 (c) The typical gain of each round's table.*
 
 ## B8. Make the final image (paper §4.2, §6.2)
@@ -825,7 +833,7 @@ and the final polarisation table (B7).
 
 *Figure B8.2. (a) The three sets of tables.
 (b) The gains of a few tiles, interpolated between the snapshots.
-(c) The polarisation table raises the flux by 4–8 % at 97.28 MHz and by 31–35 % at 98.56 MHz.*
+(c) The polarisation table raises the flux by 4–8 % at 97.28 MHz and by 2–7 % at 98.56 MHz.*
 
 ### B8.3 Mark bad data for the final image (flagging) (paper §5)
 
@@ -846,8 +854,8 @@ The longest baselines are given gradually less weight.
 ![B8.4](../figures/quiet2015/dec4_walkthrough/B8_4_image.svg)
 
 *Figure B8.4. The final images, before the beam correction.
-98.56 MHz: peak 888 Jy/beam (1.24 MK), flux 34.1 kJy.
-97.28 MHz: peak 724 Jy/beam (1.01 MK), flux 26.9 kJy.
+98.56 MHz: peak 694 Jy/beam (0.97 MK), flux 26.6 kJy.
+97.28 MHz: peak 726 Jy/beam (1.01 MK), flux 26.9 kJy.
 Also shown: Q, U and V, the clean model and the residual.*
 
 ### B8.5 Correct for the primary beam
@@ -858,7 +866,7 @@ At the Sun the beam is 0.96 at both frequencies, so the ratio does not change.
 ![B8.5](../figures/quiet2015/dec4_walkthrough/B8_5_pbcor.svg)
 
 *Figure B8.5. The beam at the Sun: 0.958 and 0.957.
-The flux rises to 28.1 and 35.6 kJy; the ratio stays 1.27.
+The flux rises to 28.0 and 27.7 kJy; the ratio stays 0.99.
 The corrected images are shifted by one pixel from the uncorrected ones; we do not know which is right.*
 
 ### B8.6 Convert to solar coordinates
@@ -872,37 +880,42 @@ The image is converted from sky coordinates to arcseconds from the Sun's centre 
 
 ## B9. The flux ratio through the pipeline
 
-| After | 98.56 / 97.28 MHz |
-| --- | --- |
-| Cen A tables only | 1.06 |
-| Intensity self-calibration | 0.99 |
-| Polarisation self-calibration, round 0 | 0.99 |
-| Polarisation self-calibration, round 1 | 1.26 |
-| Final image (34.08 / 26.90 kJy) | 1.27 |
-| Final image, 24-channel run with polarisation self-calibration | 1.47 |
-| Final image, 24-channel run without it | 1.01 |
+| After | 98.56 / 97.28 MHz | as released |
+| --- | --- | --- |
+| Cen A tables only | 1.02 | 1.06 |
+| Intensity self-calibration | 1.01 | 0.99 |
+| Polarisation self-calibration, round 0 | 1.01 | 0.99 |
+| Polarisation self-calibration, round 1 | 1.01 | 1.26 |
+| Final image (26.55 / 26.85 kJy) | 0.99 | 1.27 |
 
-Most of the jump at 98.56 MHz comes from its two highest fine channels, which carry interference in Cen A (B7.2).
-To test this, we ran the whole pipeline again on calculon with the Sun's fine channels at 98.80 and 98.96 MHz flagged, and nothing else changed (15 Dec 2026):
+The notebook prints the same table from its own run.
+
+**How we found the cause.**
+With P-AIRCARS as released the ratio jumped in the first polarisation round, and most of the jump came from the fine channels at 98.80 and 98.96 MHz, which carry interference in Cen A (B7.2).
+We tested this with two full pipeline runs on calculon, each with one change and everything else the same:
 
 | Final image, flux within 2 R☉, beam-corrected | 97.28 MHz | 98.56 MHz | ratio |
 | --- | --- | --- | --- |
-| this run | 28.14 kJy | 35.63 kJy | 1.27 |
-| the two channels flagged in the Sun | 28.16 kJy | 29.07 kJy | 1.03 |
-| P-AIRCARS keeps our Cen A flags (17 Dec 2026) | 28.07 kJy | 27.78 kJy | 0.99 |
+| P-AIRCARS as released | 28.14 kJy | 35.63 kJy | 1.27 |
+| as released, the two channels flagged in the Sun (15 Dec 2026) | 28.16 kJy | 29.07 kJy | 1.03 |
+| fixed P-AIRCARS, which keeps our Cen A flags (17 Dec 2026) | 28.07 kJy | 27.78 kJy | 0.99 |
 
 97.28 MHz does not change; 98.56 MHz drops to the same level.
-The second run uses P-AIRCARS with one line changed, so that the first Cen A bandpass round keeps the existing flags (B3.4).
-In it, the Cen A bandpass has no solution at 98.80 and 98.96 MHz, as it should; in the original run it had solutions there for 127 and 13 tiles, computed from interference.
-So the brightening of 98.56 MHz is caused by the lost Cen A flags.
-The 24-channel run agrees with this run at 97.28 MHz but not at 98.56 MHz; we do not know why.
-Over all 24 channels, the polarisation self-calibration raises the flux most at 98.56 MHz (×1.56), by 7–12 % at 160 MHz, by 2–10 % at the other channels below 125 MHz, and by less than 7 % above.
-The notebook prints the same table from its own run.
+So the brightening of 98.56 MHz was caused by the lost Cen A flags.
+
+![Final images, as released and fixed](../figures/quiet2015/dec4_aia24/dec4_keepflag_compare.svg)
+
+*Figure B9a. The final images of both runs on the same colour scale. Top: P-AIRCARS as released. Bottom: fixed.*
+
+**All 24 channels.**
+Two earlier runs over all 24 coarse channels, with P-AIRCARS as released, gave a ratio of 1.47 with the polarisation self-calibration and 1.01 without it.
+Over all 24 channels, the polarisation self-calibration raised the flux most at 98.56 MHz (×1.56), by 7–12 % at 160 MHz, by 2–10 % at the other channels below 125 MHz, and by less than 7 % above.
+These runs are being redone with the fix (started 17 December 2026).
 
 ![B9](../figures/quiet2015/dec4_walkthrough/B9_two_frequencies.svg)
 
-*Figure B9. (a) The flux of both channels after each step, and their ratio.
-(b) The 24-channel runs with and without the polarisation self-calibration.*
+*Figure B9b. (a) The flux of both channels after each step, and their ratio (fixed run).
+(b) The 24-channel runs with and without the polarisation self-calibration (as released).*
 
 ---
 
@@ -910,11 +923,14 @@ The notebook prints the same table from its own run.
 
 - All flags of the Sun data are removed at the start, including those of the broken tiles (B2.5).
 - Broken tiles are flagged only in the rows where they are listed first (B3.2, B8.3).
-- The first bandpass round removes the hand-set interference flags (B3.4).
 - The Cen A cut-off at the ends is computed for 0.5 s steps, but Cen A has 4 s steps (B3.1).
 - The Cen A model may be computed for the wrong start time (B3.3).
 - The polarisation step may keep the round-1 table for the final image, not the round-2 table it applied.
 - The test for when the leakage has converged appears to be inverted.
+
+## Fixed in our P-AIRCARS
+
+- The first Cen A bandpass round removed all existing flags, including the hand-set interference flags and the broken tiles (B3.4). Confirmed by full runs (B9); fixed with one line; report to the developers drafted, not sent.
 
 ## Where the code differs from the paper
 
@@ -927,9 +943,9 @@ The notebook prints the same table from its own run.
 
 ## Open questions
 
-- Why does the polarisation solve make 98.80 and 98.96 MHz far too bright instead of correcting them (B7.2)?
+- With P-AIRCARS as released, why did the polarisation solve make 98.80 and 98.96 MHz far too bright instead of correcting them (B7.2)?
 - Does rescaling by the median remove the brightening on the real data (B7.3)?
-- Why does the 24-channel run give 1.47 and this run 1.27 (B9)?
+- Does the 24-channel rerun with the fix give a ratio near 1 at 98.56 MHz, and how much of the polarisation step's rise at the other channels remains (B9)?
 - Stokes Q looks negative over the disc in Figure A5 but positive in Figure B8.4.
 - The beam-corrected images are shifted by one pixel (B8.5).
 - The final image time is given as 03:52:26.5 in the header but 03:52:25.5 in the logged command.
@@ -940,7 +956,7 @@ The notebook prints the same table from its own run.
 
 ## Where it is in the code
 
-P-AIRCARS 3.0.7, commit fd52fd4ce, files under `paircars/` on calculon.
+P-AIRCARS 3.0.7, commit bb30cde59 (fd52fd4ce plus the fix of B3.4), files under `paircars/` on calculon.
 
 | Step | Code |
 | --- | --- |
@@ -952,6 +968,7 @@ P-AIRCARS 3.0.7, commit fd52fd4ce, files under `paircars/` on calculon.
 | Flag Cen A (B3.2) | `flows.py` 337–380, `utils/flagging.py:123`, `basic_cal.py:702` |
 | Cen A model (B3.3) | `import_model.py:51` |
 | Bandpass, cross-hand phase (B3.4, B3.5) | `basic_cal.py` 112–163, 296–482; `crossphasecal.py:168` |
+| The fix (B3.4) | `basic_cal.py:289`, `run_postcal_flag` calls `single_ms_flag(..., restore_flag=False)` |
 | Join, attenuation (B3.6) | `utils/calibration.py:154`, `:1089` |
 | Apply Cen A (B4.2) | `do_apply_basiccal.py:171`, `do_selfcal.py:226` |
 | Intensity self-calibration (B5, B6) | `do_selfcal.py` 73, 418–776; `selfcal_utils.py:199`, `:251`, `:1239` |

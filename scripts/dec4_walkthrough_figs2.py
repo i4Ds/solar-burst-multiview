@@ -20,8 +20,11 @@ from casacore.tables import table
 from solarburst.config import REPO_ROOT
 
 P = os.environ.get("PAIRCARS_P", str(REPO_ROOT.parent / "P-AIRCARS-data/walkthrough/paircars"))
-W = glob.glob(f"{P}/work/1133236216_ch76-77_keep/20151204/*_target")[0]
-OUT = f"{P}/out/1133236216_ch76-77_keep/20151204"
+# Pipeline run the figures are made from (WT_RUN): the fixed P-AIRCARS run that keeps the Cen A flags.
+# The original run with the flags lost is 1133236216_ch76-77_keep.
+RUN = os.environ.get("WT_RUN", "1133236216_ch76-77_cenaflag")
+W = glob.glob(f"{P}/work/{RUN}/20151204/*_target")[0]
+OUT = f"{P}/out/{RUN}/20151204"
 FIG = REPO_ROOT / "figures/quiet2015/dec4_walkthrough"
 
 

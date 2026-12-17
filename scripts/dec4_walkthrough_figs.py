@@ -18,8 +18,11 @@ from casacore.tables import table
 from solarburst.config import REPO_ROOT
 
 P = os.environ.get("PAIRCARS_P", str(REPO_ROOT.parent / "P-AIRCARS-data/walkthrough/paircars"))
+# Pipeline run the figures are made from (WT_RUN): the fixed P-AIRCARS run that keeps the Cen A flags.
+# The original run with the flags lost is 1133236216_ch76-77_keep.
+RUN = os.environ.get("WT_RUN", "1133236216_ch76-77_cenaflag")
 SUN = f"{P}/data/1133236216_ch76-77/1133236216_ch76-77.ms"
-OUT = f"{P}/out/1133236216_ch76-77_keep/20151204"
+OUT = f"{P}/out/{RUN}/20151204"
 FIG = REPO_ROOT / "figures/quiet2015/dec4_walkthrough"
 FIG.mkdir(parents=True, exist_ok=True)
 BAD = {"Tile034", "Tile075", "Tile102", "Tile107", "Tile121", "Tile142", "Tile144", "Tile153",
@@ -170,7 +173,7 @@ def cparam(path):
     t = table(path, ack=False); g = t.getcol("CPARAM"); f = t.getcol("FLAG"); a = t.getcol("ANTENNA1"); tm = t.getcol("TIME"); t.close()
     amp = np.abs(g).astype(float); amp[f] = np.nan
     return amp, a, tm
-W = glob.glob(f"{P}/work/1133236216_ch76-77_keep/20151204/*_target")[0]
+W = glob.glob(f"{P}/work/{RUN}/20151204/*_target")[0]
 fig, ax = plt.subplots(1, 3, figsize=(18, 5.6), constrained_layout=True, gridspec_kw={"width_ratios": [1, 1, 1.4]})
 for a, ch in zip(ax[:2], (76, 77)):
     amp, ants, _ = cparam(glob.glob(f"{W}/calibrator_1133236576_ch_{ch}_t_*_round_2.bcal")[0])

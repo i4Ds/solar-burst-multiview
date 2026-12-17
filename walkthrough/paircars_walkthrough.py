@@ -8,7 +8,9 @@
 # The explanations are in `docs/paircars-walkthrough-dec4.md`; the section numbers are the same.
 #
 # The two frequencies are followed side by side.
-# They should give the same flux, and they do until the polarisation self-calibration (B7), which makes 98.56 MHz 27 % brighter than 97.28 MHz.
+# They should give the same flux. With P-AIRCARS as released, 98.56 MHz came out 27 % brighter, because one flagging call removed our
+# hand-set Cen A interference flags (B3.4). This notebook uses the fixed call and compares with the fixed pipeline run
+# (folder 1133236216_ch76-77_cenaflag); the ratio of the two frequencies then stays between 0.99 and 1.02.
 #
 # To run it on the Mac, start `bash walkthrough/mac/jupyter.sh` and choose the kernel *P-AIRCARS walkthrough (paircars_nb)*.
 # The notebook never changes its input files.
@@ -63,8 +65,9 @@ SUN_META = f"{P}/data/1133236216_ch76-77/1133236216.metafits"
 CAL_SRC = f"{P}/data/1133236576_ch76-77_rfiflag/1133236576_ch76-77.ms"   # Cen A, interference channels flagged (read only)
 CAL_META = f"{P}/data/1133236576_ch76-77_rfiflag/1133236576.metafits"
 DATADIR = basic_utils.get_datadir()                                      # GGSM.txt, FEE beam files, sweet spots
-PIPE_W = glob.glob(f"{P}/work/1133236216_ch76-77_keep/20151204/*_target")[0]   # pipeline intermediates
-PIPE_O = f"{P}/out/1133236216_ch76-77_keep/20151204"                            # pipeline products
+RUN = os.environ.get("WT_RUN", "1133236216_ch76-77_cenaflag")   # pipeline run compared with: P-AIRCARS that keeps the Cen A flags
+PIPE_W = glob.glob(f"{P}/work/{RUN}/20151204/*_target")[0]   # pipeline intermediates
+PIPE_O = f"{P}/out/{RUN}/20151204"                            # pipeline products
 WT = f"{P}/walkthrough/1133236216_ch76-77"                                     # this notebook's work
 os.makedirs(WT, exist_ok=True)
 os.chdir(WT)   # udocker containers (wsclean, hyperdrive, QuartiCal) and the beam caches use the working directory
@@ -293,7 +296,8 @@ plt.tight_layout()
 # ### B3.4 Compute the bandpass, first round
 # The bandpass is the correction for each tile and fine channel.
 # This first round only serves to find more bad data.
-# Before flagging, however, P-AIRCARS removes all existing flags, including those we set by hand on the four interference channels.
+# The flags already set, on the broken tiles and on our four interference channels, are kept.
+# P-AIRCARS as released removed them here (document, B3.4); this notebook passes `restore_flag=False`, the one-line fix.
 #
 # The plot shows the flagged share per channel before and after this round, and the first bandpass.
 
@@ -311,7 +315,7 @@ for c in CHANS:
              applymode="", flagbackup=False)
     flags_before[c] = wt.ms_summary(ms)["flag_chan"]
     single_ms_flag(msname=ms, datacolumn="residual", use_rflag=True, force_flag=True, threshold=6.0,
-                   flag_backup=False, n_threads=NCPU)   # restore_flag=True by default: unflag everything first
+                   flag_backup=False, restore_flag=False, n_threads=NCPU)   # keep the flags already set (the fix, B3.4)
 fig, ax = plt.subplots(1, 2, figsize=(11, 3.2))
 for c in CHANS:
     s = wt.ms_summary(CAL[c])
@@ -332,9 +336,8 @@ plt.tight_layout()
 #
 # The plots show the bandpass, the cross-hand phase per channel, and the calibrated data divided by the model, which should be close to 1.
 #
-# **The two highest channels, 98.80 and 98.96 MHz, are bad.** They carry interference in Cen A, and the flags we set on them were removed in B3.4.
-# So their bandpass scatters, their cross-hand phase is far off, and calibrated data / model is well above 1 there.
-# This error follows the Sun through the whole pipeline and is the main reason 98.56 MHz ends up too bright (B7.2).
+# The interference channels 98.16, 98.80 and 98.96 MHz stay flagged and have no solution.
+# (With P-AIRCARS as released, 98.80 and 98.96 MHz were solved from interference; document, B3.4.)
 
 # %%
 BCAL2, KCROSS = {}, {}
@@ -372,7 +375,7 @@ plt.tight_layout()
 # Then every gain is multiplied by 0.224, which raises the Sun's data by a factor of 20: the Sun was observed with 13 dB more attenuation than Cen A.
 #
 # The cell prints the factor, and the plot shows the bandpass before and after.
-# At 98.96 MHz there is no channel above to fill from, so its value is extended from the two channels below, one of which (98.80 MHz) has interference. The result is unreliable.
+# The three flagged channels of channel 77 are filled in for all tiles; 98.80 and 98.96 MHz are extended from 98.48 and 98.64 MHz.
 
 # %%
 for c in CHANS:
@@ -626,7 +629,7 @@ print(f"After the intensity self-calibration, the flux at 98.56 MHz divided by t
 # %% [markdown]
 # ## B7. Polarisation self-calibration
 # This step aims to make Q, U and V correct, using the fact that the quiet Sun is almost unpolarised.
-# It is the step that makes 98.56 MHz too bright.
+# It raises the flux at both frequencies by about 10 %, equally (with P-AIRCARS as released it made 98.56 MHz too bright, B3.4).
 # The notebook redoes round 0 in full and shows rounds 1–7 from the pipeline's files.
 
 # %% [markdown]
@@ -706,9 +709,9 @@ plt.tight_layout()
 # The rescaling makes the gains right on average, but leaves their typical size below 1, and the more so the more they scatter.
 # Dividing the data by gains below 1 makes the Sun brighter (document, B7.2).
 #
-# Most of the effect sits in the two highest fine channels, 98.80 and 98.96 MHz, whose Cen A calibration is bad (B3.5).
-# Before this step the Sun is too faint there (22.4 and 14.9 kJy, against 24.4 kJy in the other channels); after it, far too bright (35.6 and 58.3 kJy).
-# Without these two channels the ratio of the two frequencies would be about 1.07 instead of 1.27.
+# The gains scatter about equally at both frequencies, so both rise by about ×1.09–1.10.
+# With P-AIRCARS as released, 98.80 and 98.96 MHz (Cen A calibration computed from interference) went from too faint
+# (22.4 and 14.9 kJy) to far too bright (35.6 and 58.3 kJy), and the whole 98.56 MHz image ended 27 % too bright.
 #
 # The cell prints the median gain after each stage and the change in flux when the table is applied.
 # The plot shows the gain amplitudes at each stage.

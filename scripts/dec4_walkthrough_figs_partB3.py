@@ -13,10 +13,10 @@ Makes, in figures/quiet2015/dec4_walkthrough/:
 Read only, from P-AIRCARS-data/walkthrough/paircars (override with PAIRCARS_P):
   data/1133236576_ch76-77_rfiflag/1133236576_ch76-77.ms (+ .metafits)   raw Cen A, interference flagged
   data/1133236216_ch76-77/1133236216.metafits                          Sun attenuation
-  work/1133236216_ch76-77_keep/20151204/*_target/calibrator_1133236576_ch_<c>_t_..._.ms
+  work/<RUN>/20151204/*_target/calibrator_1133236576_ch_<c>_t_..._.ms
         split Cen A MS as the pipeline left them (DATA, MODEL_DATA, CORRECTED_DATA after round 2)
   work/.../calibrator_..._round_{1,2}.bcal, _round_2.kcrosscal           per-round tables
-  out/1133236216_ch76-77_keep/20151204/calibrators/caltables/*.bcal, *.bcal.att14.0, *.kcrosscal
+  out/<RUN>/20151204/calibrators/caltables/*.bcal, *.bcal.att14.0, *.kcrosscal
   out/.../calibrators/flag_summary/*_{basicflag,calflag_1,calflag_2}.summary   CASA flag summaries
   out/.../calibrators/ms_flags/*.flagversions/flags.finalflag_1                final flags
 """
@@ -38,11 +38,14 @@ plt.rcParams["svg.fonttype"] = "none"
 plt.rcParams["font.size"] = 10
 
 P = os.environ.get("PAIRCARS_P", str(REPO_ROOT.parent / "P-AIRCARS-data/walkthrough/paircars"))
+# Pipeline run the figures are made from (WT_RUN): the fixed P-AIRCARS run that keeps the Cen A flags.
+# The original run with the flags lost is 1133236216_ch76-77_keep.
+RUN = os.environ.get("WT_RUN", "1133236216_ch76-77_cenaflag")
 CAL_SRC = f"{P}/data/1133236576_ch76-77_rfiflag/1133236576_ch76-77.ms"
 CAL_META = f"{P}/data/1133236576_ch76-77_rfiflag/1133236576.metafits"
 SUN_META = f"{P}/data/1133236216_ch76-77/1133236216.metafits"
-PIPE_W = glob.glob(f"{P}/work/1133236216_ch76-77_keep/20151204/*_target")[0]
-PIPE_O = f"{P}/out/1133236216_ch76-77_keep/20151204/calibrators"
+PIPE_W = glob.glob(f"{P}/work/{RUN}/20151204/*_target")[0]
+PIPE_O = f"{P}/out/{RUN}/20151204/calibrators"
 CALNAME = "calibrator_1133236576_ch_{c}_t_20151204035639_20151204035711"
 FIG = REPO_ROOT / "figures/quiet2015/dec4_walkthrough"
 PNG = os.environ.get("B3_PNG_DIR")          # optional PNG copies for inspection
@@ -353,7 +356,7 @@ def fig_bandpass1():
 
     # (b) total flags per stage
     axb = fig.add_subplot(gs[0, 1])
-    stages = ["input\n(kept part)", "after B3.2\nflagging", "after round-1\nunflag + rflag", "after round 2\n(final)"]
+    stages = ["input\n(kept part)", "after B3.2\nflagging", "after round-1\nflagging", "after round 2\n(final)"]
     vals = {c: [100 * fin[c].mean(), summary(c, "basicflag")[1], summary(c, "calflag_1")[1],
                 summary(c, "calflag_2")[1]] for c in CHANS}
     w = 0.38
@@ -377,8 +380,7 @@ def fig_bandpass1():
         axc.bar(fr + 0.035, 100 * ff, 0.065, color=COL[c], label=f"final, {CH[c]}")
         for f_, a_, b_ in zip(fr, fin[c], ff):
             if a_ > 0.5 and b_ > 0.5:
-                axc.text(f_, 102, f"{100 * a_:.0f} -> {100 * b_:.0f} %", ha="center" if f_ < 98.5 else "left",
-                         fontsize=8.5)
+                pass   # flagged in the input and at the end: the bars say it; labels would overlap
             elif a_ > 0.5:
                 axc.annotate(f"{f_:.2f} MHz: {100 * a_:.0f} % flagged in the input,\n{100 * b_:.0f} % at the end",
                              (f_ + 0.035, 100 * b_ + 1), (96.85, 70), fontsize=9, weight="bold",
@@ -401,7 +403,8 @@ def fig_bandpass1():
         res[c] = rr
         axd.plot(v["freq"], rr, "o-", color=COL[c], label=CH[c])
     i = 4
-    axd.annotate(f"98.80 MHz: residual {res[77][i]:.2f} x model\n(interference left in, only "
+    if not np.isnan(res[77][i]):   # original run only: 98.80 MHz unflagged after the flag removal
+      axd.annotate(f"98.80 MHz: residual {res[77][i]:.2f} x model\n(interference left in, only "
                  f"{100 * final_flags(77).mean(axis=(0, 2))[i]:.0f} % flagged)",
                  (read_ms(cal_ms(77), cols=())["freq"][i], res[77][i]), (97.0, 1.5), fontsize=9,
                  arrowprops=dict(arrowstyle="->"))
@@ -410,7 +413,7 @@ def fig_bandpass1():
     axd.set_ylabel("median |CORRECTED - MODEL| / |MODEL|, XX")
     axd.legend(fontsize=9, loc="center left")
     axd.set_title("(d) Residual after calibration (round-2 data, 112-3000 m, unflagged)", fontsize=10)
-    fig.suptitle("B3.4  Bandpass, first round, and the flag reset", fontsize=12, y=0.995)
+    fig.suptitle("B3.4  Bandpass, first round, and the flagging after it", fontsize=12, y=0.995)
     save(fig, "B3_4_bandpass1.svg")
     return dict(fin=fin, vals=vals, res=res, nflag=nflag)
 
@@ -443,6 +446,7 @@ def fig_bandpass2():
                  rasterized=True)
         k = read_cal(f"{PIPE_W}/{CALNAME.format(c=c)}_round_2.kcrosscal")
         ph = np.degrees(np.angle(k["g"][0, :, 0]))
+        ph = np.where(np.asarray(k["f"])[0, :, 0], np.nan, ph)   # flagged: no measurement (stored as 0 degrees)
         axk.plot(k["freq"], ph, "o-", color=COL[c], label=CH[c])
         out[c] = dict(kcross=ph, freq=k["freq"])
 
@@ -485,11 +489,14 @@ def fig_bandpass2():
     axk.set_ylabel("cross-hand phase (deg)"); axk.set_xlabel("frequency (MHz)")
     f77 = out[77]["freq"]
     kk = out[77]["kcross"]
-    axk.annotate("0°: channel fully flagged,\nno measurement", (f77[0], kk[0]), (96.9, 22), fontsize=9,
-                 arrowprops=dict(arrowstyle="->", lw=0.8))
-    axk.annotate(f"{kk[4]:.0f}°", (f77[4], kk[4]), (98.2, -24), fontsize=9, arrowprops=dict(arrowstyle="->", lw=0.8))
-    axk.annotate(f"{kk[5]:.0f}°, from the\n{100 * (1 - final_flags(77).mean(axis=(0, 2))[5]):.1f} % of data\nleft unflagged",
-                 (f77[5], kk[5]), (98.15, 55), fontsize=9, arrowprops=dict(arrowstyle="->", lw=0.8))
+    flagged = [f for f, x in zip(f77, kk) if np.isnan(x)]
+    if flagged:
+        axk.text(0.02, 0.05, "no point: channel fully flagged\n(" + ", ".join(f"{f + 1e-6:.2f}" for f in flagged) + " MHz)",
+                 transform=axk.transAxes, fontsize=9)
+    for i in (4, 5):   # only when a value exists (original run: measured from interference)
+        if not np.isnan(kk[i]):
+            axk.annotate(f"{kk[i]:.0f}°", (f77[i], kk[i]), (98.2, -24 if i == 4 else 55), fontsize=9,
+                         arrowprops=dict(arrowstyle="->", lw=0.8))
     axk.legend(fontsize=9, loc="upper left")
     axk.set_title("(c) Kcross: one phase per channel,\nthe same for all 128 tiles", fontsize=10)
     axd.axhline(0, color="k", lw=0.5)
