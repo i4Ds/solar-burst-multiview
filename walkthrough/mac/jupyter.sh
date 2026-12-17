@@ -13,6 +13,7 @@ TOKFILE="$DATA/walkthrough/.jupyter_token"     # kept outside the repo; stays th
 
 stop() {
   "${CTX[@]}" exec paircars pkill -u paircars -f "jupyter-lab.*$PORT" 2>/dev/null || true
+  "${CTX[@]}" exec paircars pkill -u paircars -f rosetta_nudge.sh 2>/dev/null || true
   pkill -f "ssh .*-L 127.0.0.1:$PORT:" 2>/dev/null || true
 }
 if [[ "${1:-}" == stop ]]; then stop; echo "stopped"; exit 0; fi
@@ -21,7 +22,7 @@ colima status paircars >/dev/null 2>&1 || colima start paircars
 "${CTX[@]}" start paircars >/dev/null
 mkdir -p "$DATA/walkthrough/nb"
 # the kernel imports wt.py and wt_figs.py from here, so keep them in step with the repo
-rsync -a "$HERE/../wt.py" "$HERE/../wt_figs.py" "$DATA/walkthrough/nb/"
+rsync -a "$HERE/../wt.py" "$HERE/../wt_figs.py" "$HERE/rosetta_nudge.sh" "$DATA/walkthrough/nb/"
 [[ -s "$TOKFILE" ]] || { openssl rand -hex 24 > "$TOKFILE"; chmod 600 "$TOKFILE"; }
 TOKEN="$(cat "$TOKFILE")"
 stop
@@ -30,6 +31,8 @@ stop
   paircars bash -lc "source /opt/miniforge3/etc/profile.d/conda.sh && conda activate paircars_nb && \
     cd /data/walkthrough/nb && exec jupyter-lab --no-browser --ip=0.0.0.0 --port=$PORT \
     --IdentityProvider.token=$TOKEN --ServerApp.root_dir=/data/walkthrough/nb > /data/walkthrough/nb/jupyter.log 2>&1"
+# Rosetta sometimes deadlocks the kernel; this wakes idle Python processes (see rosetta_nudge.sh)
+"${CTX[@]}" exec -d -u paircars paircars bash /data/walkthrough/nb/rosetta_nudge.sh
 IP="$("${CTX[@]}" inspect paircars --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')"
 # the container has no published ports: tunnel through the Colima VM to the container's address
 ssh -F "$SSHCFG" -f -N -o ExitOnForwardFailure=yes -L "127.0.0.1:$PORT:$IP:$PORT" lima-colima-paircars
