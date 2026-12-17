@@ -81,8 +81,7 @@ unless `--cpu_frac` and `--mem_frac` are set lower.
 ## 4. Calibrator flags
 
 Branch `upstream/keep-calibrator-flags`, based on upstream `ddd88cb` (master,
-6 Nov 2026). Commit `e71c4c8`. Not sent; it waits for André's review and for
-the result of calculon test 2 (below).
+6 Nov 2026). Commit `e71c4c8`. Not sent; it waits for André's review.
 
 **Title:** Keep existing calibrator flags in post-calibration flagging
 
@@ -107,8 +106,12 @@ first bandpass round they were unflagged again. The bandpass at 98.80 and
 98.96 MHz was then solved from interference, the Sun came out too faint in
 those channels, and the polarisation self-calibration made them far too
 bright. The final image at 98.56 MHz was 27 % brighter than at 97.28 MHz,
-where the quiet Sun should be equally bright. With the two channels flagged
-in the Sun data instead, the ratio is 1.03.
+where the quiet Sun should be equally bright.
+
+With this patch, and nothing else changed, the hand-set flags survive: the
+calibrator bandpass has no solution at 98.80 and 98.96 MHz (before: 127 and
+13 tiles, solved from interference). The ratio of the two final images is
+then 0.99 (27.78 / 28.07 kJy, flux within 2 solar radii), instead of 1.27.
 
 ## Left out
 
