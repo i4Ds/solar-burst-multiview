@@ -1,0 +1,557 @@
+# Tests of a P-AIRCARS calibration
+
+Written by `python -m solarburst.qa catalogue` from the test code; do not edit by hand.
+
+Each test measures one thing in a finished P-AIRCARS run and compares it with a limit in [configs/qa/limits.yaml](../configs/qa/limits.yaml). A **calibration** test finds a problem in the data or in its calibration; a **software** test finds a bug in the pipeline. The step is the section of the [P-AIRCARS walkthrough](paircars-walkthrough-dec4.md) that explains what is tested; the fix is the entry of the fix library that applies when the test fails.
+
+No test names a source, a day or a frequency. The calibrator, its position and size come from the calibrator metafits and [configs/qa/calibrators.yaml](../configs/qa/calibrators.yaml); the Sun's position and radius from the ephemeris at the image time; the channels, frequencies and time range from the run.
+
+Run on calculon (through `srun -M calc-cpu -n 1`, never on the login node):
+
+```bash
+python -m solarburst.qa run <TAG>
+```
+
+| Id | Kind | Step | Test | Fix |
+|---|---|---|---|---|
+| [D01](#d01) | calibration | B2.2 | Conversion made without AOFlagger | F14 |
+| [D02](#d02) | calibration | B2.2 | Time and channel resolution of the conversion |  |
+| [D03](#d03) | software | B2.4 | Requested time range inside the data | F1 |
+| [D04](#d04) | software | B2.5 | Tiles flagged in the metafits stay flagged |  |
+| [C01](#c01) | calibration | B3.3 | Calibrator identified |  |
+| [C02](#c02) | software | B3.4 | Calibrator flags kept in the bandpass | F11 |
+| [C03](#c03) | calibration | B3.2 | Interference in the calibrator data | F11 |
+| [C04](#c04) | calibration | B3.4 | Bandpass solutions flagged |  |
+| [C05](#c05) | calibration | B3.4 | Bandpass amplitude smooth across fine channels | F11 |
+| [C06](#c06) | calibration | B3.5 | Cross-hand phase smooth across fine channels |  |
+| [C07](#c07) | calibration | B3.7 | Calibrator imaged with its own solutions | F9 |
+| [S01](#s01) | software | B5 | Self-calibration finished |  |
+| [S02](#s02) | calibration | B9 | Pair flux ratio through the self-calibration | F11 |
+| [S03](#s03) | calibration | B7.2 | Flux change in the polarisation self-calibration | F11 |
+| [S04](#s04) | calibration | B7.4 | Solved leakage small and converged |  |
+| [I01](#i01) | calibration | B8.4 | Peak brightness temperature in the quiet-Sun range |  |
+| [I02](#i02) | calibration | B8.5 | Total flux against a quiet-Sun disk |  |
+| [I03](#i03) | calibration | B8.4 | Dynamic range |  |
+| [I04](#i04) | calibration | B8.4 | Polarisation leakage in the final maps |  |
+| [I05](#i05) | calibration | B9 | Flux ratio of the two channels of a pair | F11 |
+| [I06](#i06) | calibration | B9 | Same picture in the two channels of a pair |  |
+| [I07](#i07) | calibration | B8.6 | Emission centred on the Sun | F9 |
+| [I08](#i08) | software | B8.4 | Image time inside the requested time range |  |
+| [I09](#i09) | software | B8.4 | Image size as requested |  |
+| [I10](#i10) | software | B8.5 | Beam-corrected map aligned with the map |  |
+| [I11](#i11) | software | B8.6 | Solar radius in the solar-coordinate maps |  |
+
+## B2. The input data
+
+### D01
+
+**Conversion made without AOFlagger**  
+calibration test · walkthrough B2.2 · fix F14
+
+**What.** the HISTORY of every input measurement set (Sun and calibrator)
+shows that Birli ran with --no-rfi.
+
+**Why.** AOFlagger flags the bright, variable Sun as interference. Data
+converted with it lose real signal, and the quiet-Sun maps are then made from
+what the flagger left.
+
+**Passes when.** --no-rfi (or no_rfi=true) is in the HISTORY of each MS. If
+the HISTORY names AOFlagger, the test fails.
+
+**Walkthrough.** B2.2 (the data files), A8 (interference).
+
+Code: [src/solarburst/qa/tests/data.py:24](../src/solarburst/qa/tests/data.py#L24)
+
+### D02
+
+**Time and channel resolution of the conversion**  
+calibration test · walkthrough B2.2
+
+**What.** the integration time and fine-channel width of each input MS.
+
+**Why.** the recipe fixes one resolution for the Sun (and accepts a list for
+calibrators). A different conversion would change the time range, the
+smearing and the flags, so results would not be comparable between days.
+
+**Passes when.** the Sun data have data.integration_s and data.channel_kHz; the
+calibrator data have one of data.calibrator_resolutions (1 % tolerance).
+
+**Walkthrough.** B2.4 (averaging and the ends of the observation).
+
+Code: [src/solarburst/qa/tests/data.py:48](../src/solarburst/qa/tests/data.py#L48)
+
+### D03
+
+**Requested time range inside the data**  
+software test · walkthrough B2.4 · fix F1
+
+**What.** the --timerange given to P-AIRCARS against the first and last time
+stamps of the Sun data, after P-AIRCARS drops data.quack_s at each end.
+
+**Why.** a range that reaches past the ends makes the imaging stop with "Please
+provide valid time range", after the whole calibration has run.
+
+**Passes when.** the requested start and end both lie inside the usable data.
+
+**Walkthrough.** B2.4 (the ends of the observation).
+
+Code: [src/solarburst/qa/tests/data.py:76](../src/solarburst/qa/tests/data.py#L76)
+
+### D04
+
+**Tiles flagged in the metafits stay flagged**  
+software test · walkthrough B2.5
+
+**What.** in the calibrated Sun data the pipeline images, the share of
+flagged data of every tile the metafits marks as flagged.
+
+**Why.** the walkthrough found in the code that all flags of the Sun data are
+removed at the start, including those of the broken tiles, and that broken
+tiles are flagged again only in some rows (not confirmed by a test). A
+broken tile left in the data adds noise and errors to every map.
+
+**Passes when.** every tile flagged in the metafits has at least
+calibrator.channel_flagged_fraction of its data flagged.
+
+**Walkthrough.** B2.5 (all flags are removed at the start), B3.2, B8.3.
+
+Code: [src/solarburst/qa/tests/data.py:102](../src/solarburst/qa/tests/data.py#L102)
+
+## B3. The calibrator
+
+### C01
+
+**Calibrator identified**  
+calibration test · walkthrough B3.3
+
+**What.** the calibrator's name in its metafits is found in
+configs/qa/calibrators.yaml.
+
+**Why.** the calibrator tests need the source's position and size. A calibrator
+that is not in the list is never compared against anything, so this is
+reported first.
+
+**Passes when.** the name or one of its aliases matches an entry.
+
+**Walkthrough.** B3.3 (the sky model of the calibrator).
+
+Code: [src/solarburst/qa/tests/calibrator.py:20](../src/solarburst/qa/tests/calibrator.py#L20)
+
+### C02
+
+**Calibrator flags kept in the bandpass**  
+software test · walkthrough B3.4 · fix F11
+
+**What.** every fine channel that is flagged in the calibrator data given to
+P-AIRCARS must be flagged in the calibrator bandpass of every solving
+round (the round tables in the work folder).
+
+**Why.** P-AIRCARS as released removed the existing flags before the second
+bandpass round, including flags set on purpose (interference) and broken
+tiles. The bandpass of those channels was then computed from the
+interference and, after polarisation self-calibration, made 98.56 MHz 27 %
+brighter than its neighbour 97.28 MHz on 4 December 2015. This test finds
+that bug, or any later one that loses flags, without imaging anything.
+The final table in out/ cannot be used: P-AIRCARS fills its flagged
+channels from their neighbours, so it has no flags left.
+
+**Passes when.** in each round, each bandpass channel that falls inside a
+flagged input fine channel has at least calibrator.channel_flagged_fraction
+of its solutions flagged.
+
+**Walkthrough.** B3.4 (bandpass; the lost flags), B9.
+
+Code: [src/solarburst/qa/tests/calibrator.py:39](../src/solarburst/qa/tests/calibrator.py#L39)
+
+### C03
+
+**Interference in the calibrator data**  
+calibration test · walkthrough B3.2 · fix F11
+
+**What.** the median Stokes I amplitude of the calibrator per fine channel,
+over baselines of calibrator.baseline_m, against the median of its
+neighbouring channels (calibrator.interference_window_channels).
+
+**Why.** narrow-band interference (FM radio near 98 MHz, for example) adds
+power in a few fine channels. If those channels are not flagged, the
+calibrator bandpass is computed from the interference.
+
+**Passes when.** no unflagged fine channel lies more than
+calibrator.interference_sigma robust sigma from its neighbours.
+
+**Walkthrough.** B3.2 (mark bad calibrator data), A8 (interference).
+
+Code: [src/solarburst/qa/tests/calibrator.py:86](../src/solarburst/qa/tests/calibrator.py#L86)
+
+### C04
+
+**Bandpass solutions flagged**  
+calibration test · walkthrough B3.4
+
+**What.** the share of flagged solutions in the calibrator bandpass of each
+coarse channel, over the tiles that are not flagged altogether.
+
+**Why.** a bandpass with many flagged solutions leaves those tiles and channels
+uncalibrated on the Sun.
+
+**Passes when.** the share is at most calibrator.bandpass_flagged_fraction.
+
+**Walkthrough.** B3.4, B3.5.
+
+Code: [src/solarburst/qa/tests/calibrator.py:118](../src/solarburst/qa/tests/calibrator.py#L118)
+
+### C05
+
+**Bandpass amplitude smooth across fine channels**  
+calibration test · walkthrough B3.4 · fix F11
+
+**What.** the median bandpass amplitude over tiles, per fine channel, against
+the median of its neighbouring channels, as a fraction.
+
+**Why.** the instrument's bandpass changes slowly across a coarse channel. A
+channel that stands out was solved from bad data (interference, a lost
+flag) and passes that error to the Sun.
+
+**Passes when.** no channel differs from its neighbours by more than
+calibrator.bandpass_step.
+
+**Walkthrough.** B3.4, B3.5 (Figure B3.4: the last channels of 98.56 MHz).
+
+Code: [src/solarburst/qa/tests/calibrator.py:143](../src/solarburst/qa/tests/calibrator.py#L143)
+
+### C06
+
+**Cross-hand phase smooth across fine channels**  
+calibration test · walkthrough B3.5
+
+**What.** the phase between the X and Y feeds solved on the calibrator, per
+fine channel; the largest change between neighbouring channels.
+
+**Why.** the cross-hand phase is set by the instrument and varies smoothly with
+frequency. A jump means a bad solution, which then turns Stokes I into Q,
+U or V on the Sun.
+
+**Passes when.** no step exceeds calibrator.crossphase_step_deg, and no
+channel's solutions are all flagged.
+
+**Walkthrough.** B3.5 (the phase between the X and Y feeds).
+
+Code: [src/solarburst/qa/tests/calibrator.py:178](../src/solarburst/qa/tests/calibrator.py#L178)
+
+### C07
+
+**Calibrator imaged with its own solutions**  
+calibration test · walkthrough B3.7 · fix F9
+
+**What.** the calibrator imaged with the bandpass P-AIRCARS solved from it:
+where its brightest pixel lies, and the peak over the rms of the map.
+
+**Why.** if the bandpass is right, the calibrator appears where the catalogue
+puts it, and the map is clean. A wrong sky model moved Cen A by 256″ (and
+the Sun with it) on 1 December 2015. The image is centred on the
+catalogue position, not on the metafits delay centre, which can lie
+degrees away.
+
+**Passes when.** the brightest pixel lies within
+calibrator.peak_offset_extent x the source's extent_arcsec of its position,
+and peak/rms is at least calibrator.peak_to_rms.
+
+**Needs.** images in <out>/<date>/calibrators/selfcheck/*.fits (made by the
+calibrator self-check stage). Skipped when there are none.
+
+**Walkthrough.** B3.7 (check: an image of the calibrator).
+
+Code: [src/solarburst/qa/tests/calibrator.py:219](../src/solarburst/qa/tests/calibrator.py#L219)
+
+## B5–B7. Self-calibration on the Sun
+
+### S01
+
+**Self-calibration finished**  
+software test · walkthrough B5
+
+**What.** the marker files P-AIRCARS writes when the intensity (and, for full
+Stokes, the polarisation) self-calibration of a channel succeeded.
+
+**Why.** when self-calibration fails, P-AIRCARS goes on and images with the
+calibrator solutions only, and the run still ends "Successful". The map then
+looks plausible but is not self-calibrated.
+
+**Passes when.** every channel has its intensity marker, and its polarisation
+marker when the run asked for Stokes Q, U, V.
+
+**Walkthrough.** B5 (intensity self-calibration), B7 (polarisation).
+
+Code: [src/solarburst/qa/tests/selfcal.py:14](../src/solarburst/qa/tests/selfcal.py#L14)
+
+### S02
+
+**Pair flux ratio through the self-calibration**  
+calibration test · walkthrough B9 · fix F11
+
+**What.** the flux within quiet_sun.flux_radius_rsun of the Sun, for the two
+coarse channels of each pair, after every self-calibration round and in the
+final image; their ratio at each step.
+
+**Why.** the two channels are only 1.3 % apart, so the quiet Sun has almost the
+same flux in both, whatever the calibration does to the absolute scale.
+A step that changes one channel and not the other shows where the
+calibration goes wrong. On 4 December 2015 the ratio was 0.99-1.02 through
+every step with the fixed P-AIRCARS, and jumped from 0.99 to 1.26 in the
+first polarisation round as released.
+
+**Passes when.** the ratio never moves more than steps.ratio_change (fraction)
+from its value at the first step.
+
+**Walkthrough.** B9 (the flux ratio through the pipeline).
+
+Code: [src/solarburst/qa/tests/selfcal.py:46](../src/solarburst/qa/tests/selfcal.py#L46)
+
+### S03
+
+**Flux change in the polarisation self-calibration**  
+calibration test · walkthrough B7.2 · fix F11
+
+**What.** the flux of each channel in the last polarisation round against the
+first, as a fraction.
+
+**Why.** the polarisation self-calibration corrects leakage between the Stokes
+parameters; it should hardly change Stokes I. As released, P-AIRCARS raised
+the flux of one channel by 56 % in this step, through the rescaling of its
+solutions.
+
+**Passes when.** the change is at most steps.pol_flux_change.
+
+**Walkthrough.** B7.2 (why the rescaling makes the image brighter).
+
+Code: [src/solarburst/qa/tests/selfcal.py:83](../src/solarburst/qa/tests/selfcal.py#L83)
+
+### S04
+
+**Solved leakage small and converged**  
+calibration test · walkthrough B7.4
+
+**What.** the leakage of Stokes I into Q, U and V that P-AIRCARS measured in
+its last polarisation round (the .leakage table of the products).
+
+**Why.** after polarisation self-calibration the remaining leakage should be
+close to zero. A large value means the step did not converge, and the Q, U,
+V maps are not reliable.
+
+**Passes when.** the largest of |Q|, |U|, |V| leakage in the last round is at
+most polarisation.solved_leakage_fraction.
+
+**Walkthrough.** B7.1, B7.4 (rounds of polarisation self-calibration).
+
+Code: [src/solarburst/qa/tests/selfcal.py:112](../src/solarburst/qa/tests/selfcal.py#L112)
+
+## B8. The final images
+
+### I01
+
+**Peak brightness temperature in the quiet-Sun range**  
+calibration test · walkthrough B8.4
+
+**What.** the brightest pixel of Stokes I within the flux radius, converted to
+a brightness temperature (Rayleigh-Jeans, with the map's restoring beam).
+
+**Why.** the quiet Sun at metre wavelengths is about 0.5-1.5 million K. A peak
+far outside that range means a wrong flux scale (calibrator, attenuation)
+or a bad map, whatever the day and frequency.
+
+**Passes when.** the peak lies inside quiet_sun.tb_peak_K (warn and fail ranges).
+
+**Walkthrough.** A4 (units), B8.4 (make the image).
+
+Code: [src/solarburst/qa/tests/image.py:41](../src/solarburst/qa/tests/image.py#L41)
+
+### I02
+
+**Total flux against a quiet-Sun disk**  
+calibration test · walkthrough B8.5
+
+**What.** the flux density within quiet_sun.flux_radius_rsun of the Sun's
+centre, against a uniform disk of quiet_sun.disk_radius_rsun at the two
+temperatures of quiet_sun.disk_tb_K.
+
+**Why.** the peak can be right while the flux scale is wrong (or the reverse),
+for example if the attenuation of the calibrator scan was not corrected.
+
+**Passes when.** the measured flux lies between the two disk fluxes, widened
+by quiet_sun.flux_factor.
+
+**Walkthrough.** B3.6 (attenuation), B8.5 (primary beam).
+
+Code: [src/solarburst/qa/tests/image.py:68](../src/solarburst/qa/tests/image.py#L68)
+
+### I03
+
+**Dynamic range**  
+calibration test · walkthrough B8.4
+
+**What.** the Stokes I peak over the rms of the map outside
+dynamic_range.exclude_arcmin of the peak (as P-AIRCARS calc_solar_image_stat).
+
+**Why.** residual calibration errors spread the Sun's flux over the whole map.
+A dynamic range well below that of other channels at similar frequencies
+marks a badly calibrated channel (98.56 MHz had the lowest, 175, on
+4 December 2015 as released).
+
+**Passes when.** the value is at least the warn limit of its frequency band in
+dynamic_range.bands.
+
+**Walkthrough.** B5.3 (what happens in one round), B8.4.
+
+Code: [src/solarburst/qa/tests/image.py:98](../src/solarburst/qa/tests/image.py#L98)
+
+### I04
+
+**Polarisation leakage in the final maps**  
+calibration test · walkthrough B8.4
+
+**What.** the brightest |Q|, |U| and |V| pixel within the flux radius, over
+the Stokes I peak.
+
+**Why.** the quiet Sun is hardly polarised at these frequencies. Polarised
+signal at the level of a few per cent of Stokes I is leakage that the
+polarisation calibration did not remove.
+
+**Passes when.** the largest of the three is at most
+polarisation.leakage_fraction.
+
+**Walkthrough.** A5 (polarisation), B7.
+
+Code: [src/solarburst/qa/tests/image.py:124](../src/solarburst/qa/tests/image.py#L124)
+
+### I05
+
+**Flux ratio of the two channels of a pair**  
+calibration test · walkthrough B9 · fix F11
+
+**What.** the flux of the higher channel of a pair over the lower one, within
+the flux radius, in the final beam-corrected maps.
+
+**Why.** the two channels are 1.28 MHz apart. The quiet-Sun spectrum cannot
+change much over that, so their ratio is known in advance from the
+frequencies alone: (f_high / f_low) ** alpha with alpha in
+pair.spectral_index. A ratio outside that range is a calibration error in
+one of the two channels. This is how the lost calibrator flags were found
+(ratio 1.27 on 4 December 2015, 0.99 after the fix).
+
+**Passes when.** the ratio lies in the expected range widened by
+pair.ratio_tolerance.
+
+**Walkthrough.** B9.
+
+Code: [src/solarburst/qa/tests/image.py:161](../src/solarburst/qa/tests/image.py#L161)
+
+### I06
+
+**Same picture in the two channels of a pair**  
+calibration test · walkthrough B9
+
+**What.** the correlation of the two beam-corrected maps of a pair over the
+flux radius.
+
+**Why.** 1.28 MHz apart, the Sun looks the same. A low correlation means one
+channel shows a different picture (a calibration error that moves or
+distorts emission), even if the fluxes agree.
+
+**Passes when.** the correlation is at least pair.correlation.
+
+**Walkthrough.** B9.
+
+Code: [src/solarburst/qa/tests/image.py:195](../src/solarburst/qa/tests/image.py#L195)
+
+### I07
+
+**Emission centred on the Sun**  
+calibration test · walkthrough B8.6 · fix F9
+
+**What.** the distance between the centroid of the emission above half its
+peak and the Sun's centre from the ephemeris, in solar radii.
+
+**Why.** a phase error in the calibration shifts the whole map. Bright regions
+can pull the centroid off-centre a little, but a large offset means the
+position is wrong.
+
+**Passes when.** the offset is at most quiet_sun.centroid_offset_rsun.
+
+**Walkthrough.** B5.2 (position of the Sun), B8.6 (solar coordinates).
+
+Code: [src/solarburst/qa/tests/image.py:220](../src/solarburst/qa/tests/image.py#L220)
+
+### I08
+
+**Image time inside the requested time range**  
+software test · walkthrough B8.4
+
+**What.** the time in each final image header (DATE-OBS) against the
+--timerange given to P-AIRCARS.
+
+**Why.** the walkthrough found the final image time given as 03:52:26.5 in the
+header but 03:52:25.5 in the logged command. A label that is off places
+the map at the wrong time when it is compared with other instruments.
+
+**Passes when.** every header time lies inside the requested range.
+
+**Walkthrough.** B8.4, open questions.
+
+Code: [src/solarburst/qa/tests/image.py:242](../src/solarburst/qa/tests/image.py#L242)
+
+### I09
+
+**Image size as requested**  
+software test · walkthrough B8.4
+
+**What.** the pixel size of each final image against the -size given to
+WSClean in the imaging log of that channel.
+
+**Why.** the walkthrough found a final image with 290 pixels across where 294
+were asked for. A different grid changes the pixel scale assumed later
+(flux sums, helioprojective maps).
+
+**Passes when.** NAXIS1 and NAXIS2 equal the requested size.
+
+**Walkthrough.** B8.4, open questions.
+
+Code: [src/solarburst/qa/tests/image.py:267](../src/solarburst/qa/tests/image.py#L267)
+
+### I10
+
+**Beam-corrected map aligned with the map**  
+software test · walkthrough B8.5
+
+**What.** the centroid of the Sun (emission above half the peak) in each map
+and in its primary-beam corrected version, both with the same grid header;
+the difference in pixels.
+
+**Why.** correcting for the primary beam divides by a pattern that hardly
+changes across the Sun; it must not move anything. The walkthrough found
+the beam-corrected maps shifted by one pixel. A shift with an unchanged
+header misplaces the Sun by the pixel size (about an arcminute).
+
+**Passes when.** the two grids have the same reference pixel and position, and
+the centroids differ by at most software.pixel_shift pixels.
+
+**Walkthrough.** B8.5 (correct for the primary beam), open questions.
+
+Code: [src/solarburst/qa/tests/image.py:296](../src/solarburst/qa/tests/image.py#L296)
+
+### I11
+
+**Solar radius in the solar-coordinate maps**  
+software test · walkthrough B8.6
+
+**What.** the solar radius written in the helioprojective map headers
+(RSUN_OBS, arcsec) against the ephemeris at the map time.
+
+**Why.** the Sun's angular radius changes by 3 % over a year. Code that assumes
+a fixed value (958″ instead of 973″ on 4 December 2015) misplaces the limb
+and every radius-based measurement.
+
+**Passes when.** the two agree within software.rsun_fraction.
+
+**Walkthrough.** B8.6 (convert to solar coordinates), open questions.
+
+Code: [src/solarburst/qa/tests/image.py:334](../src/solarburst/qa/tests/image.py#L334)

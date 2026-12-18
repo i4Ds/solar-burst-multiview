@@ -1,0 +1,359 @@
+"""B8. The final images: brightness, flux, dynamic range, polarisation, the two
+channels of a pair, position, and the image files themselves.
+
+The beam-corrected RA/Dec images (pbcor_images) are measured; the Sun's centre
+and radius come from the ephemeris at the image time, so nothing depends on a
+particular day.
+"""
+from __future__ import annotations
+
+import re
+
+import numpy as np
+
+from solarburst.qa.core import FAIL, PASS, WARN, Result, Skip, check
+from solarburst.qa.measure import (centroid_offset_rsun, correlation_on_disk, disk_flux_jy, dynamic_range,
+                                   flux_within, read_map, sun_at, tb_kelvin)
+from solarburst.qa.run import requested_times
+
+
+def _time_key(p) -> str:
+    m = re.search(r"time_([\d.]+)", p.name)
+    return m.group(1) if m else p.name
+
+
+def _frames(run, ch):
+    """Beam-corrected images of a channel, one per time step."""
+    imgs = run.pbcor_images(ch)
+    if not imgs:
+        raise Skip("no beam-corrected images")
+    return imgs
+
+
+def _where(ch, p, n):
+    return f"ch {ch} {run_mhz(ch):.2f} MHz" + (f" {_time_key(p)}" if n > 1 else "")
+
+
+def run_mhz(ch):
+    return 1.28 * ch
+
+
+@check("I01", "Peak brightness temperature in the quiet-Sun range", step="B8.4", kind="calibration")
+def peak_tb(run, lim):
+    """What: the brightest pixel of Stokes I within the flux radius, converted to
+    a brightness temperature (Rayleigh-Jeans, with the map's restoring beam).
+
+    Why: the quiet Sun at metre wavelengths is about 0.5-1.5 million K. A peak
+    far outside that range means a wrong flux scale (calibrator, attenuation)
+    or a bad map, whatever the day and frequency.
+
+    Passes when: the peak lies inside quiet_sun.tb_peak_K (warn and fail ranges).
+
+    Walkthrough: A4 (units), B8.4 (make the image)."""
+    from solarburst.qa.measure import disk_mask
+    c = lim["quiet_sun"]["tb_peak_K"]
+    out = []
+    for ch in run.channels:
+        frames = _frames(run, ch)
+        for p in frames:
+            m = read_map(p)
+            d = np.nan_to_num(m.data) * disk_mask(m, lim, lim["quiet_sun"]["flux_radius_rsun"])
+            t = tb_kelvin(float(d.max()), m)
+            out.append(Result.compare_range(t / 1e6, tuple(x / 1e6 for x in c["warn"]),
+                                            tuple(x / 1e6 for x in c["fail"]), _where(ch, p, len(frames)), "MK",
+                                            "{:.2f}"))
+    return out
+
+
+@check("I02", "Total flux against a quiet-Sun disk", step="B8.5", kind="calibration")
+def disk_flux(run, lim):
+    """What: the flux density within quiet_sun.flux_radius_rsun of the Sun's
+    centre, against a uniform disk of quiet_sun.disk_radius_rsun at the two
+    temperatures of quiet_sun.disk_tb_K.
+
+    Why: the peak can be right while the flux scale is wrong (or the reverse),
+    for example if the attenuation of the calibrator scan was not corrected.
+
+    Passes when: the measured flux lies between the two disk fluxes, widened
+    by quiet_sun.flux_factor.
+
+    Walkthrough: B3.6 (attenuation), B8.5 (primary beam)."""
+    q = lim["quiet_sun"]
+    out = []
+    for ch in run.channels:
+        frames = _frames(run, ch)
+        for p in frames:
+            m = read_map(p)
+            s = flux_within(m, lim, q["flux_radius_rsun"])
+            _, _, rsun = sun_at(m.time, lim["site"], lim["sun"]["radius_km"])
+            lo, hi = (disk_flux_jy(t, q["disk_radius_rsun"] * rsun, m.freq_hz) for t in q["disk_tb_K"])
+            fw, ff = q["flux_factor"]["warn"], q["flux_factor"]["fail"]
+            out.append(Result.compare_range(s / 1e3, (lo / fw / 1e3, hi * fw / 1e3), (lo / ff / 1e3, hi * ff / 1e3),
+                                            _where(ch, p, len(frames)), "kJy", "{:.1f}",
+                                            f"disk at {q['disk_tb_K'][0] / 1e6:g}-{q['disk_tb_K'][1] / 1e6:g} MK:"
+                                            f" {lo / 1e3:.1f}-{hi / 1e3:.1f} kJy"))
+    return out
+
+
+@check("I03", "Dynamic range", step="B8.4", kind="calibration")
+def dyn_range(run, lim):
+    """What: the Stokes I peak over the rms of the map outside
+    dynamic_range.exclude_arcmin of the peak (as P-AIRCARS calc_solar_image_stat).
+
+    Why: residual calibration errors spread the Sun's flux over the whole map.
+    A dynamic range well below that of other channels at similar frequencies
+    marks a badly calibrated channel (98.56 MHz had the lowest, 175, on
+    4 December 2015 as released).
+
+    Passes when: the value is at least the warn limit of its frequency band in
+    dynamic_range.bands.
+
+    Walkthrough: B5.3 (what happens in one round), B8.4."""
+    dr = lim["dynamic_range"]
+    out = []
+    for ch in run.channels:
+        band = next(b for b in dr["bands"] if b["f_min_MHz"] <= run_mhz(ch) < b["f_max_MHz"])
+        frames = _frames(run, ch)
+        for p in frames:
+            v = dynamic_range(read_map(p), dr["exclude_arcmin"])
+            out.append(Result.compare_min(v, band["warn_below"], band["fail_below"], _where(ch, p, len(frames)),
+                                          "", "{:.0f}"))
+    return out
+
+
+@check("I04", "Polarisation leakage in the final maps", step="B8.4", kind="calibration")
+def map_leakage(run, lim):
+    """What: the brightest |Q|, |U| and |V| pixel within the flux radius, over
+    the Stokes I peak.
+
+    Why: the quiet Sun is hardly polarised at these frequencies. Polarised
+    signal at the level of a few per cent of Stokes I is leakage that the
+    polarisation calibration did not remove.
+
+    Passes when: the largest of the three is at most
+    polarisation.leakage_fraction.
+
+    Walkthrough: A5 (polarisation), B7."""
+    from solarburst.qa.measure import disk_mask
+    if "Q" not in str(run.option("--pol", "I")).upper():
+        raise Skip("Stokes I run")
+    c = lim["polarisation"]["leakage_fraction"]
+    out = []
+    for ch in run.channels:
+        frames = _frames(run, ch)
+        for p in frames:
+            mi = read_map(p, "I")
+            msk = disk_mask(mi, lim, lim["quiet_sun"]["flux_radius_rsun"])
+            peak = float(np.nanmax(mi.data[msk]))
+            frac = {s: float(np.nanmax(np.abs(read_map(p, s).data[msk]))) / peak for s in "QUV"}
+            k = max(frac, key=frac.get)
+            out.append(Result.compare_max(frac[k], c["warn"], c["fail"], _where(ch, p, len(frames)), "", "{:.3f}",
+                                          " ".join(f"{s} {v:.1%}" for s, v in frac.items())))
+    return out
+
+
+def _pair_maps(run, a, b):
+    fa = {_time_key(p): p for p in run.pbcor_images(a)}
+    fb = {_time_key(p): p for p in run.pbcor_images(b)}
+    return [(k, fa[k], fb[k]) for k in sorted(fa) if k in fb]
+
+
+@check("I05", "Flux ratio of the two channels of a pair", step="B9", kind="calibration", fix="F11")
+def pair_ratio(run, lim):
+    """What: the flux of the higher channel of a pair over the lower one, within
+    the flux radius, in the final beam-corrected maps.
+
+    Why: the two channels are 1.28 MHz apart. The quiet-Sun spectrum cannot
+    change much over that, so their ratio is known in advance from the
+    frequencies alone: (f_high / f_low) ** alpha with alpha in
+    pair.spectral_index. A ratio outside that range is a calibration error in
+    one of the two channels. This is how the lost calibrator flags were found
+    (ratio 1.27 on 4 December 2015, 0.99 after the fix).
+
+    Passes when: the ratio lies in the expected range widened by
+    pair.ratio_tolerance.
+
+    Walkthrough: B9."""
+    p = lim["pair"]
+    if not run.pairs:
+        raise Skip("no pair of neighbouring coarse channels")
+    out = []
+    for a, b in run.pairs:
+        x = run_mhz(b) / run_mhz(a)
+        lo, hi = sorted(x ** s for s in p["spectral_index"])
+        tw, tf = p["ratio_tolerance"]["warn"], p["ratio_tolerance"]["fail"]
+        maps = _pair_maps(run, a, b)
+        for k, pa, pb in maps:
+            r = flux_within(read_map(pb), lim, lim["quiet_sun"]["flux_radius_rsun"]) / \
+                flux_within(read_map(pa), lim, lim["quiet_sun"]["flux_radius_rsun"])
+            out.append(Result.compare_range(r, (lo - tw, hi + tw), (lo - tf, hi + tf),
+                                            f"pair {a}-{b}" + (f" {k}" if len(maps) > 1 else ""), "", "{:.3f}",
+                                            f"expected {lo:.3f}-{hi:.3f} from the frequencies"))
+    return out
+
+
+@check("I06", "Same picture in the two channels of a pair", step="B9", kind="calibration")
+def pair_correlation(run, lim):
+    """What: the correlation of the two beam-corrected maps of a pair over the
+    flux radius.
+
+    Why: 1.28 MHz apart, the Sun looks the same. A low correlation means one
+    channel shows a different picture (a calibration error that moves or
+    distorts emission), even if the fluxes agree.
+
+    Passes when: the correlation is at least pair.correlation.
+
+    Walkthrough: B9."""
+    c = lim["pair"]["correlation"]
+    if not run.pairs:
+        raise Skip("no pair of neighbouring coarse channels")
+    out = []
+    for a, b in run.pairs:
+        maps = _pair_maps(run, a, b)
+        for k, pa, pb in maps:
+            v = correlation_on_disk(read_map(pa), read_map(pb), lim)
+            out.append(Result.compare_min(v, c["warn"], c["fail"],
+                                          f"pair {a}-{b}" + (f" {k}" if len(maps) > 1 else ""), "", "{:.3f}"))
+    return out
+
+
+@check("I07", "Emission centred on the Sun", step="B8.6", kind="calibration", fix="F9")
+def centroid(run, lim):
+    """What: the distance between the centroid of the emission above half its
+    peak and the Sun's centre from the ephemeris, in solar radii.
+
+    Why: a phase error in the calibration shifts the whole map. Bright regions
+    can pull the centroid off-centre a little, but a large offset means the
+    position is wrong.
+
+    Passes when: the offset is at most quiet_sun.centroid_offset_rsun.
+
+    Walkthrough: B5.2 (position of the Sun), B8.6 (solar coordinates)."""
+    c = lim["quiet_sun"]["centroid_offset_rsun"]
+    out = []
+    for ch in run.channels:
+        frames = _frames(run, ch)
+        for p in frames:
+            v = centroid_offset_rsun(read_map(p), lim)
+            out.append(Result.compare_max(v, c["warn"], c["fail"], _where(ch, p, len(frames)), "R_sun", "{:.2f}"))
+    return out
+
+
+@check("I08", "Image time inside the requested time range", step="B8.4", kind="software")
+def image_time(run, lim):
+    """What: the time in each final image header (DATE-OBS) against the
+    --timerange given to P-AIRCARS.
+
+    Why: the walkthrough found the final image time given as 03:52:26.5 in the
+    header but 03:52:25.5 in the logged command. A label that is off places
+    the map at the wrong time when it is compared with other instruments.
+
+    Passes when: every header time lies inside the requested range.
+
+    Walkthrough: B8.4, open questions."""
+    req = requested_times(run)
+    if req is None:
+        raise Skip("no --timerange given")
+    out = []
+    for ch in run.channels:
+        for p in run.images(ch):
+            t = read_map(p).time
+            ok = req[0] <= t <= req[1]
+            out.append(Result(PASS if ok else FAIL, f"ch {ch} {p.name}", t.isot[11:22],
+                              f"{req[0].isot[11:19]}–{req[1].isot[11:19]}"))
+    return out
+
+
+@check("I09", "Image size as requested", step="B8.4", kind="software")
+def image_size(run, lim):
+    """What: the pixel size of each final image against the -size given to
+    WSClean in the imaging log of that channel.
+
+    Why: the walkthrough found a final image with 290 pixels across where 294
+    were asked for. A different grid changes the pixel scale assumed later
+    (flux sums, helioprojective maps).
+
+    Passes when: NAXIS1 and NAXIS2 equal the requested size.
+
+    Walkthrough: B8.4, open questions."""
+    out = []
+    for ch in run.channels:
+        log = run.logs / f"imaging_{run.sun_obsid}_ch_{ch}.log"
+        if not log.exists():
+            continue
+        m = re.findall(r"wsclean .*?-size (\d+) (\d+)", log.read_text(errors="replace"))
+        if not m:
+            continue
+        want = tuple(int(x) for x in m[-1])
+        for p in run.images(ch):
+            h = read_map(p).header
+            got = (int(h["NAXIS1"]), int(h["NAXIS2"]))
+            out.append(Result(PASS if got == want else FAIL, f"ch {ch} {p.name}", f"{got[0]}×{got[1]}",
+                              f"{want[0]}×{want[1]}"))
+    return out
+
+
+@check("I10", "Beam-corrected map aligned with the map", step="B8.5", kind="software")
+def pbcor_aligned(run, lim):
+    """What: the centroid of the Sun (emission above half the peak) in each map
+    and in its primary-beam corrected version, both with the same grid header;
+    the difference in pixels.
+
+    Why: correcting for the primary beam divides by a pattern that hardly
+    changes across the Sun; it must not move anything. The walkthrough found
+    the beam-corrected maps shifted by one pixel. A shift with an unchanged
+    header misplaces the Sun by the pixel size (about an arcminute).
+
+    Passes when: the two grids have the same reference pixel and position, and
+    the centroids differ by at most software.pixel_shift pixels.
+
+    Walkthrough: B8.5 (correct for the primary beam), open questions."""
+    from solarburst.qa.measure import centroid_pixels
+    tol = lim["software"]["pixel_shift"]
+    out = []
+    for ch in run.channels:
+        im = {_time_key(p): p for p in run.images(ch)}
+        for p in run.pbcor_images(ch):
+            k = _time_key(p)
+            if k not in im:
+                continue
+            a, b = read_map(im[k]), read_map(p)
+            where = f"ch {ch}" + (f" {k}" if len(im) > 1 else "")
+            same = all(abs(((a.header[key] - b.header[key]) + 180) % 360 - 180) < 1e-4
+                       for key in ("CRPIX1", "CRPIX2", "CRVAL1", "CRVAL2"))
+            if not same or a.data.shape != b.data.shape:
+                out.append(Result(WARN, where, "", "same grid", "", "different grid headers: compared on the sky by I07"))
+                continue
+            (xa, ya), (xb, yb) = centroid_pixels(a, lim), centroid_pixels(b, lim)
+            d = float(np.hypot(xb - xa, yb - ya))
+            out.append(Result(PASS if d <= tol else FAIL, where, round(d, 2), f"≤ {tol}", "pixels",
+                              f"shift x {xb - xa:+.2f}, y {yb - ya:+.2f} pixels"))
+    return out
+
+
+@check("I11", "Solar radius in the solar-coordinate maps", step="B8.6", kind="software")
+def rsun_header(run, lim):
+    """What: the solar radius written in the helioprojective map headers
+    (RSUN_OBS, arcsec) against the ephemeris at the map time.
+
+    Why: the Sun's angular radius changes by 3 % over a year. Code that assumes
+    a fixed value (958″ instead of 973″ on 4 December 2015) misplaces the limb
+    and every radius-based measurement.
+
+    Passes when: the two agree within software.rsun_fraction.
+
+    Walkthrough: B8.6 (convert to solar coordinates), open questions."""
+    out = []
+    for ch in run.channels:
+        for p in run.hpc_images(ch):
+            h = read_map(p).header
+            if "RSUN_OBS" not in h:
+                out.append(Result(WARN, f"ch {ch} {p.name}", None, "", "", "no RSUN_OBS in the header"))
+                continue
+            from astropy.time import Time
+            _, _, r = sun_at(Time(h["DATE-OBS"]), lim["site"], lim["sun"]["radius_km"])
+            v = float(h["RSUN_OBS"]) / (r * 3600) - 1
+            out.append(Result.compare_max(abs(v), lim["software"]["rsun_fraction"], lim["software"]["rsun_fraction"],
+                                          f"ch {ch}", "", "{:.4f}",
+                                          f"header {float(h['RSUN_OBS']):.1f}″, ephemeris {r * 3600:.1f}″"))
+    return out

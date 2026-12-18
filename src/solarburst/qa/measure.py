@@ -1,0 +1,240 @@
+"""Measurements shared by the tests. Each function does one thing and says how.
+
+Conventions
+- Frequencies in Hz inside the code, MHz in messages.
+- Brightness temperatures in kelvin; messages show MK.
+- Angles in degrees unless the name says otherwise.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+K_B = 1.380649e-23        # J/K
+C = 299792458.0           # m/s
+JY = 1e-26                # W m^-2 Hz^-1
+
+
+# ------------------------------------------------------------------ the Sun
+def sun_at(time, site: dict, radius_km: float):
+    """Apparent (topocentric GCRS) RA/Dec of the Sun and its angular radius.
+
+    GCRS, not ICRS: ICRS is centred on the solar-system barycentre, which puts
+    the Sun several arcseconds off. Returns (ra_deg, dec_deg, radius_deg)."""
+    import astropy.units as u
+    from astropy.coordinates import EarthLocation, get_body
+    loc = EarthLocation(lon=site["lon_deg"] * u.deg, lat=site["lat_deg"] * u.deg, height=site["height_m"] * u.m)
+    s = get_body("sun", time, location=loc)
+    r = np.degrees(np.arcsin(radius_km / s.distance.to(u.km).value))
+    return float(s.ra.deg), float(s.dec.deg), float(r)
+
+
+# ------------------------------------------------------------------- images
+@dataclass
+class Map:
+    """One plane of a FITS image, with what the tests need to know about it."""
+    path: Path
+    data: np.ndarray          # 2-D, Jy/beam
+    header: dict
+    wcs: object               # celestial astropy WCS (None for helioprojective maps)
+    freq_hz: float
+    time: object              # astropy Time of DATE-OBS
+    bmaj_deg: float
+    bmin_deg: float
+    pix_deg: float
+
+    @property
+    def beam_pixels(self) -> float:
+        """Area of the restoring beam in pixels (Gaussian: pi bmaj bmin / 4 ln 2)."""
+        return np.pi * self.bmaj_deg * self.bmin_deg / (4 * np.log(2)) / self.pix_deg ** 2
+
+    @property
+    def beam_sr(self) -> float:
+        return np.pi * np.radians(self.bmaj_deg) * np.radians(self.bmin_deg) / (4 * np.log(2))
+
+
+STOKES = {"I": 1, "Q": 2, "U": 3, "V": 4}
+
+
+def read_map(path: Path, stokes: str = "I") -> Map:
+    """Read one Stokes plane of a WSClean/P-AIRCARS FITS image."""
+    from astropy.io import fits
+    from astropy.time import Time
+    from astropy.wcs import WCS
+    with fits.open(path) as h:
+        hd = h[0].header
+        data = np.asarray(h[0].data, dtype=float)
+    plane = 0
+    for ax in range(1, hd["NAXIS"] + 1):
+        if hd.get(f"CTYPE{ax}", "").upper() == "STOKES":
+            v0, dv, p0 = hd[f"CRVAL{ax}"], hd.get(f"CDELT{ax}", 1), hd.get(f"CRPIX{ax}", 1)
+            plane = int(round((STOKES[stokes] - v0) / dv + p0 - 1))
+            if not 0 <= plane < hd[f"NAXIS{ax}"]:
+                raise ValueError(f"{path.name} has no Stokes {stokes}")
+    d = data.reshape(-1, data.shape[-2], data.shape[-1])
+    d = d[plane] if d.shape[0] > 1 else d[0]
+    freq = next((hd[f"CRVAL{a}"] for a in range(1, hd["NAXIS"] + 1)
+                 if hd.get(f"CTYPE{a}", "").upper().startswith("FREQ")), hd.get("RESTFRQ", np.nan))
+    try:
+        wcs = WCS(hd).celestial if "RA" in hd.get("CTYPE1", "") else None
+    except Exception:  # noqa: BLE001
+        wcs = None
+    return Map(Path(path), d, dict(hd), wcs, float(freq), Time(hd["DATE-OBS"]),
+               float(hd["BMAJ"]), float(hd["BMIN"]), abs(float(hd["CDELT1"])))
+
+
+def sun_pixels(m: Map, lim: dict):
+    """Pixel position (x, y) of the Sun's centre in an RA/Dec map and its radius in pixels."""
+    ra, dec, r = sun_at(m.time, lim["site"], lim["sun"]["radius_km"])
+    x, y = m.wcs.world_to_pixel_values(ra, dec)
+    return float(x), float(y), r / m.pix_deg
+
+
+def disk_mask(m: Map, lim: dict, radius_rsun: float) -> np.ndarray:
+    x0, y0, rpix = sun_pixels(m, lim)
+    yy, xx = np.indices(m.data.shape)
+    return (xx - x0) ** 2 + (yy - y0) ** 2 <= (radius_rsun * rpix) ** 2
+
+
+def flux_within(m: Map, lim: dict, radius_rsun: float) -> float:
+    """Flux density (Jy) within `radius_rsun` of the Sun's centre: the sum of the
+    map (Jy/beam) over those pixels divided by the beam area in pixels."""
+    d = np.nan_to_num(m.data)
+    return float(d[disk_mask(m, lim, radius_rsun)].sum() / m.beam_pixels)
+
+
+def tb_kelvin(jy_per_beam: float, m: Map) -> float:
+    """Rayleigh-Jeans brightness temperature of a value in Jy/beam:
+    T = S c^2 / (2 k f^2 Omega_beam)."""
+    return jy_per_beam * JY * C ** 2 / (2 * K_B * m.freq_hz ** 2 * m.beam_sr)
+
+
+def disk_flux_jy(tb_k: float, radius_deg: float, freq_hz: float) -> float:
+    """Flux density of a uniform disk of brightness temperature tb_k (Rayleigh-Jeans)."""
+    omega = np.pi * np.radians(radius_deg) ** 2
+    return 2 * K_B * tb_k * freq_hz ** 2 / C ** 2 * omega / JY
+
+
+def dynamic_range(m: Map, exclude_arcmin: float) -> float:
+    """Peak over the rms of the pixels farther than `exclude_arcmin` from the peak
+    (the definition of P-AIRCARS calc_solar_image_stat)."""
+    d = np.nan_to_num(m.data)
+    py, px = np.unravel_index(np.argmax(d), d.shape)
+    yy, xx = np.indices(d.shape)
+    far = np.hypot(xx - px, yy - py) * m.pix_deg * 60 > exclude_arcmin
+    rms = np.sqrt(np.mean(d[far] ** 2)) if far.any() else np.nan
+    return float(d.max() / rms)
+
+
+def centroid_offset_rsun(m: Map, lim: dict, level: float = 0.5) -> float:
+    """Distance of the centroid of the emission above `level` x peak (within the
+    flux radius) from the Sun's centre, in solar radii."""
+    x0, y0, rpix = sun_pixels(m, lim)
+    d = np.nan_to_num(m.data) * disk_mask(m, lim, lim["quiet_sun"]["flux_radius_rsun"])
+    sel = d >= level * d.max()
+    yy, xx = np.indices(d.shape)
+    w = d[sel]
+    return float(np.hypot((xx[sel] * w).sum() / w.sum() - x0, (yy[sel] * w).sum() / w.sum() - y0) / rpix)
+
+
+def resample_onto(b: Map, a: Map) -> np.ndarray:
+    """Map b sampled at the sky positions of a's pixels (bilinear), so two maps
+    on different grids can be compared pixel by pixel."""
+    from scipy.ndimage import map_coordinates
+    yy, xx = np.indices(a.data.shape)
+    ra, dec = a.wcs.pixel_to_world_values(xx, yy)
+    bx, by = b.wcs.world_to_pixel_values(ra, dec)
+    return map_coordinates(np.nan_to_num(b.data), [by, bx], order=1, cval=np.nan)
+
+
+def correlation_on_disk(a: Map, b: Map, lim: dict) -> float:
+    """Pearson correlation of two maps over the flux radius, b resampled onto a's grid."""
+    msk = disk_mask(a, lim, lim["quiet_sun"]["flux_radius_rsun"])
+    bb = resample_onto(b, a)
+    ok = msk & np.isfinite(bb)
+    return float(np.corrcoef(np.nan_to_num(a.data[ok]), bb[ok])[0, 1])
+
+
+def centroid_pixels(m: Map, lim: dict, level: float = 0.5) -> tuple[float, float]:
+    """Pixel position (x, y) of the centroid of the emission above level x peak,
+    within the flux radius of the Sun."""
+    d = np.nan_to_num(m.data) * disk_mask(m, lim, lim["quiet_sun"]["flux_radius_rsun"])
+    sel = d >= level * d.max()
+    yy, xx = np.indices(d.shape)
+    w = d[sel]
+    return float((xx[sel] * w).sum() / w.sum()), float((yy[sel] * w).sum() / w.sum())
+
+
+# ------------------------------------------------------------------- tables
+def read_caltable(path: Path, col: str = "CPARAM"):
+    """Solutions of a CASA calibration table: (values, flags, antenna, channel frequencies)
+    with values shaped (row, channel, correlation)."""
+    from casacore.tables import table
+    with table(str(path), ack=False) as t:
+        v = t.getcol(col)
+        f = t.getcol("FLAG")
+        ant = t.getcol("ANTENNA1")
+    with table(str(path) + "/SPECTRAL_WINDOW", ack=False) as s:
+        freq = s.getcol("CHAN_FREQ")[0]
+    return v, f, ant, freq
+
+
+def ms_channel_flags(ms: Path, nmax: int = 2_000_000):
+    """Flagged fraction per fine channel of an MS, and the channel frequencies."""
+    from casacore.tables import table
+    with table(str(ms), ack=False) as t:
+        n = min(t.nrows(), nmax)
+        fl = t.getcol("FLAG", 0, n)
+    with table(str(ms) + "/SPECTRAL_WINDOW", ack=False) as s:
+        freq = s.getcol("CHAN_FREQ")[0]
+    return fl.mean(axis=(0, 2)), freq
+
+
+def ms_amplitude_spectrum(ms: Path, baseline_m: tuple, nmax: int = 2_000_000):
+    """Median Stokes I amplitude ((XX+YY)/2) per fine channel over baselines whose
+    length lies in `baseline_m`, unflagged data only."""
+    from casacore.tables import table
+    with table(str(ms), ack=False) as t:
+        n = min(t.nrows(), nmax)
+        uvw = t.getcol("UVW", 0, n)
+        d = t.getcol("DATA", 0, n)
+        fl = t.getcol("FLAG", 0, n)
+    with table(str(ms) + "/SPECTRAL_WINDOW", ack=False) as s:
+        freq = s.getcol("CHAN_FREQ")[0]
+    blen = np.hypot(uvw[:, 0], uvw[:, 1])
+    sel = (blen >= baseline_m[0]) & (blen <= baseline_m[1])
+    i = 0.5 * (d[sel, :, 0] + d[sel, :, -1])
+    bad = fl[sel, :, 0] | fl[sel, :, -1]
+    a = np.where(bad, np.nan, np.abs(i))
+    return np.nanmedian(a, axis=0), freq
+
+
+def robust_sigma(x: np.ndarray) -> float:
+    x = x[np.isfinite(x)]
+    return float(1.4826 * np.median(np.abs(x - np.median(x)))) if x.size else float("nan")
+
+
+def local_outliers(y: np.ndarray, window: int) -> np.ndarray:
+    """How far each value lies from the median of its neighbours (itself excluded),
+    in robust sigma of those differences."""
+    n = len(y)
+    ref = np.full(n, np.nan)
+    h = window // 2
+    for i in range(n):
+        nb = [y[j] for j in range(max(0, i - h), min(n, i + h + 1)) if j != i and np.isfinite(y[j])]
+        ref[i] = np.median(nb) if nb else np.nan
+    diff = y - ref
+    s = robust_sigma(diff)
+    return np.abs(diff) / s if s and s == s else np.zeros(n)
+
+
+def metafits_flagged_tiles(path: Path) -> list[str]:
+    """Names of the tiles flagged in a metafits (TILEDATA Flag column)."""
+    from astropy.io import fits
+    with fits.open(path) as h:
+        td = h["TILEDATA"].data
+        names = td["TileName"]
+        flag = td["Flag"]
+    return sorted({str(n) for n, f in zip(names, flag) if f})

@@ -1,0 +1,96 @@
+# Limits of the tests (solarburst.qa). Every number a test compares against is
+# here, with its unit in the key name. Nothing in the test code names a source,
+# a date or a frequency.
+#
+# A limit has a `warn` and a `fail` value: past `warn` the result is shown as a
+# warning, past `fail` as a failure. "set from" says where the first value came
+# from; values marked provisional are to be fixed at the gate.
+
+site:                      # MWA, for the Sun's position and size
+  lon_deg: 116.670815
+  lat_deg: -26.703319
+  height_m: 377.83
+
+sun:
+  radius_km: 695700.0      # IAU nominal solar radius
+
+quiet_sun:
+  # Peak brightness temperature of a quiet-Sun map, Rayleigh-Jeans with the
+  # restoring beam. set from: 1 and 4 Dec 2015, 0.9-1.6 MK in all 24 channels.
+  tb_peak_K: {warn: [6.0e+5, 1.8e+6], fail: [3.0e+5, 3.0e+6]}
+  # Flux density is summed within this radius (solar radii) of the Sun's centre.
+  flux_radius_rsun: 2.0
+  # Expected flux: a uniform disk of this radius at these temperatures; the
+  # measured flux may be off by `factor` (warn / fail) before it counts as wrong.
+  disk_radius_rsun: 1.1
+  disk_tb_K: [5.0e+5, 1.0e+6]
+  flux_factor: {warn: 1.5, fail: 2.5}
+  # Centroid of the emission above half the peak, distance from the Sun's centre.
+  centroid_offset_rsun: {warn: 0.3, fail: 0.6}
+
+dynamic_range:
+  # Peak over the rms outside `exclude_arcmin` of the peak (P-AIRCARS
+  # calc_solar_image_stat). One row per frequency band; provisional, set from
+  # 4 Dec 2015 (175-286 below 100 MHz, 475-739 at 107-197, 291-461 above 200).
+  exclude_arcmin: 50.0
+  bands:
+    - {f_min_MHz: 0,   f_max_MHz: 100,  warn_below: 150, fail_below: 50}
+    - {f_min_MHz: 100, f_max_MHz: 200,  warn_below: 400, fail_below: 100}
+    - {f_min_MHz: 200, f_max_MHz: 1000, warn_below: 250, fail_below: 80}
+
+polarisation:
+  # Brightest |Q|, |U|, |V| pixel over the Stokes I peak. set from: 4 Dec 2015,
+  # at most 3 % in every channel.
+  leakage_fraction: {warn: 0.03, fail: 0.10}
+  # Polarisation self-calibration leakage solved per round (P-AIRCARS .leakage).
+  solved_leakage_fraction: {warn: 0.05, fail: 0.20}
+
+pair:
+  # The two coarse channels of a pair are 1.28 MHz apart. Their quiet-Sun flux
+  # ratio must lie in the range a spectral index in `spectral_index` allows,
+  # widened by the tolerance. set from: 4 Dec 2015, 0.99 with the fixed
+  # P-AIRCARS, 1.27 as released.
+  spectral_index: [0.0, 2.5]
+  ratio_tolerance: {warn: 0.05, fail: 0.10}
+  # Correlation of the two maps over the disk (within flux_radius_rsun).
+  correlation: {warn: 0.95, fail: 0.85}
+
+steps:
+  # The pair ratio may change from one pipeline step to the next by at most
+  # this fraction. set from: 4 Dec 2015, 0.99-1.02 through every step with the
+  # fix; 0.99 -> 1.26 in polarisation round 1 as released.
+  ratio_change: {warn: 0.05, fail: 0.10}
+  # Flux change of one channel across the polarisation self-calibration
+  # (first to last round). set from: 4 Dec 2015 as released, +56 % at
+  # 98.56 MHz, +2-12 % elsewhere.
+  pol_flux_change: {warn: 0.15, fail: 0.30}
+
+calibrator:
+  # A fine channel counts as flagged when at least this fraction of its data is.
+  channel_flagged_fraction: 0.99
+  # Bandpass solutions flagged, per coarse channel.
+  bandpass_flagged_fraction: {warn: 0.20, fail: 0.40}
+  # Interference search in the calibrator data: median amplitude per fine
+  # channel against the median of its neighbours (window), in robust sigma.
+  interference_window_channels: 5
+  interference_sigma: {warn: 6.0, fail: 12.0}
+  # Baselines used for the amplitude spectrum (metres).
+  baseline_m: [112.0, 3000.0]
+  # Bandpass amplitude of a fine channel against its neighbours (fraction).
+  bandpass_step: {warn: 0.05, fail: 0.15}
+  # Cross-hand phase change between neighbouring fine channels (degrees).
+  crossphase_step_deg: {warn: 10.0, fail: 30.0}
+  # Brightest pixel of the calibrator image, distance from the source in units
+  # of the source's extent_arcsec (calibrators.yaml).
+  peak_offset_extent: {warn: 1.0, fail: 2.0}
+  peak_to_rms: {warn: 200.0, fail: 50.0}
+
+data:
+  quack_s: 4.0             # P-AIRCARS drops this much at each end of the scan
+  integration_s: 0.5       # expected conversion of the target
+  channel_kHz: 40.0
+  calibrator_resolutions: [[0.5, 40.0], [4.0, 160.0]]
+
+software:
+  rsun_fraction: 0.01      # solar radius in the map header against the ephemeris
+  pixel_shift: 0.5         # beam-corrected map against the map, pixels

@@ -1,0 +1,44 @@
+# Calibrator sources known to the tests (solarburst.qa).
+#
+# Each entry is looked up by the name in the observation's metafits (OBSNAME
+# or the catalogue cal_name), compared without case, spaces and punctuation,
+# against the key and its aliases.
+#
+#   position   J2000 position used as the reference (the host galaxy or the
+#              brightest component, whatever the catalogue lists).
+#   extent_arcsec
+#              how far from `position` the brightest image pixel may lie and
+#              still count as "on the source". Extended sources (radio lobes)
+#              need more than a point source. The value comes from the size of
+#              the source, not from our results.
+#
+# Positions are those in configs/quiet/recipe.yaml (calibrators).
+CenA:
+  aliases: [Centaurus A, NGC5128, Cen A, CenA]
+  position: "13h25m27.62s -43d01m08.8s"
+  # Inner lobes about 5 arcmin either side of the nucleus.
+  extent_arcsec: 400
+HydA:
+  aliases: [Hydra A, 3C218, HydraA]
+  position: "09h18m05.65s -12d05m43.9s"
+  extent_arcsec: 300
+PicA:
+  aliases: [Pictor A, PictorA]
+  position: "05h19m49.73s -45d46m43.9s"
+  extent_arcsec: 300
+HerA:
+  aliases: [Hercules A, 3C348, HerculesA]
+  position: "16h51m08.15s +04d59m33.3s"
+  extent_arcsec: 200
+3C444:
+  aliases: [3C 444]
+  position: "22h14m25.75s -17d01m36.3s"
+  extent_arcsec: 200
+PKS2356:
+  aliases: [PKS2356-61, PKS 2356-61]
+  position: "23h59m04.36s -60d54m59.4s"
+  extent_arcsec: 200
+VirA:
+  aliases: [Virgo A, M87, 3C274]
+  position: "12h30m49.42s +12d23m28.0s"
+  extent_arcsec: 300
