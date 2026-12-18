@@ -9,7 +9,7 @@
 # controller marks products of an older version stale and does not mix
 # versions on a page.
 
-version: 1
+version: 2      # v2 (18 Dec 2026): P-AIRCARS only, 4 December 2015 recipe, tests (solarburst.qa)
 status: gate   # gate: only the reference days run. continuous: the whole catalogue.
 
 data:
@@ -47,91 +47,40 @@ calibrators:
 
 refant_order: [Tile011, Tile012, Tile013, Tile014, Tile015, Tile016]
 
-casa:
-  enabled: true
-  bandpass:
-    # model: point  = CASA default (1 Jy point source at the phase centre)
-    #        ggsm   = MODEL_DATA from hyperdrive (GGSM, MWA FEE beam), as P-AIRCARS
-    # Decided at the gate (point-source maps were offset ~256" on Cen A).
-    model: ggsm
-    solint: inf
-    combine: scan
-    minblperant: 4
-    minsnr: 3.0
-    bandtype: B
-    phase_only: true      # |g| forced to 1; flux comes from Haslam + Mohan
-  applycal:
-    applymode: calonly
-    calwt: false
-    interp: nearest,linear
-  frames:                 # Sharma & Oberoi 2020 Figure 4 imaging
-    datacolumn: corrected
-    weighting: superuniform
-    npixels: 0
-    deconvolver: hogbom
-    gain: 0.1
-    niter: 8000
-    imsize: 1024
-    cell_arcsec: 50
-    stokes: I
-    int_s: 0.5
-  flux:
-    sky: haslam           # Oberoi 2017 r_N with Haslam 1982 at the actual pointing
-    column: DATA
-  mean:
-    nsig: 5               # Mohan & Oberoi 2017 frame selection
-    crop_px: 100
-  selfcheck:              # calibrator imaged with its own bandpass
-    weighting: briggs
-    robust: 0.0
-    cell_arcsec: 40
-    imsize: 1536
-    niter: 3000
+selfcheck:                # calibrator imaged with the P-AIRCARS bandpass (test C07)
+  weighting: briggs
+  robust: 0.0
+  cell_arcsec: 40
+  imsize: 1536
+  niter: 3000
 
 paircars:
   enabled: true
+  # The 4 December 2015 recipe (runs *_full10s_iquv_kf): full Stokes with
+  # polarisation calibration, 10 s images over the interior scan. P-AIRCARS is
+  # the calculon default (calculon-new), which keeps the calibrator flags.
+  # --keep_calibrated_ms: the tests read the calibrated Sun data (D04); removed
+  # at clean-up. mem_frac 0.10 and wall 23:59 from F2.
   options: >-
-    --do_forcereset_weightflag --pol I --no_polcal
+    --do_forcereset_weightflag --pol IQUV
     --cpu_frac 0.05 --mem_frac 0.10 --cluster --partition cpu-daily
-    --max_worker 1 --walltime 12:00:00
-  image_timeres: scan    # one map over the whole interior time range
+    --max_worker 1 --walltime 23:59:00 --keep_calibrated_ms
+  image_timeres: 10       # seconds; "scan" would give one map over the interior time range
   quack_s: 4.0            # P-AIRCARS drops 4 s at each end when it splits; TRANGE stays inside
   trange_margin_s: 1.5    # measured: the 1 Dec 2015 split lost 5.25 s at each end
-  noself_extra: --no_selfcal
   no_calibrator_extra: --no_basic_cal
   silent_min: 120         # watchdog: cancel and retry once if the log is silent
   cube:
     half_arcsec: 2000
     cell_arcsec: 20
 
-rapthor:
-  enabled: true
-  # Input: the raw visibilities (extracted Birli MS, DATA), one coarse channel
-  # per run, cut to TRANGE and phase-shifted to the Sun with DP3. No P-AIRCARS
-  # or CASA product is used.
-  strategy: strategy_sun_phaseonly.py
-  nmiter_fixed: false     # decided at the gate (runs A, A2, A3)
-  skip_final_major_iteration: false
-  min_uv_lambda: 0.0
-  robust: 0.0
-  multiscale: true
-  average_visibilities: false
-  field_deg: 2.0
-  # Imaging cell scales with frequency: cell = cell_ref * f_ref / f, rounded to 5".
-  cell_ref_arcsec: 40.0
-  f_ref_mhz: 107.5
-  start_model:
-    field_deg: 16.0
-    min_beam: 0.2
-  resources: {cpus: 64, mem: 120G, time: "12:00:00"}
-
 quality:
-  # A band beyond any of these is marked poor (shown on the page with the reason),
-  # never fixed by hand.
-  bandpass_flagged_max: 0.40
-  bandpass_phase_sd_max_deg: 30.0
-  mohan_kept_min_fraction: 0.5
-  peak_over_rms_min: 5.0
+  # The tests (python -m solarburst.qa; limits in configs/qa/limits.yaml) run
+  # after every pair. A band with a failed test is marked poor, with the test
+  # and its measured value on the page; it is never fixed by hand. Tests listed
+  # here are reported but do not mark a band poor on their own (known software
+  # issues that affect every day the same way, see the fix library).
+  not_poor: [D04, I09, I10]
 
 figures:
   dpi: 140

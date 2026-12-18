@@ -30,6 +30,7 @@ limits:
 slurm:
   cluster: calc-cpu
   partition: cpu-daily
+  max_time: "23:59:00"     # cpu-daily allows 1 day
   account: null
 
 # Resources per stage (sbatch -c / --mem / --time).
@@ -39,14 +40,9 @@ resources:
   download:   {cpus: 2,  mem: 4G,   time: "23:59:00"}
   extract:    {cpus: 2,  mem: 4G,   time: "06:00:00"}
   derive:     {cpus: 2,  mem: 8G,   time: "01:00:00"}
-  casa_cal:   {cpus: 4,  mem: 32G,  time: "04:00:00"}
-  casa_check: {cpus: 4,  mem: 16G,  time: "03:00:00"}
-  casa_frames: {cpus: 8, mem: 48G,  time: "23:59:00"}
-  casa_mean:  {cpus: 4,  mem: 16G,  time: "02:00:00"}
   pc_run:     {cpus: 1,  mem: 4G,   time: "23:59:00"}   # driver only; P-AIRCARS submits its own workers
   pc_check:   {cpus: 4,  mem: 16G,  time: "03:00:00"}
-  pc_cube:    {cpus: 2,  mem: 8G,   time: "00:30:00"}
-  rapthor:    {cpus: 64, mem: 120G, time: "12:00:00"}
+  pc_qa:      {cpus: 4,  mem: 32G,  time: "02:00:00"}   # the tests read the calibrated MS (D04)
   figs:       {cpus: 2,  mem: 16G,  time: "01:00:00"}
   cleanup:    {cpus: 1,  mem: 2G,   time: "02:00:00"}
 

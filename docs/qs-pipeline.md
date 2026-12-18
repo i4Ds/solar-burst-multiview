@@ -1,0 +1,45 @@
+# Quiet-Sun archive pipeline (calculon)
+
+The same steps for every observation in `configs/quiet/quiet_noon_2013_2015.csv`.
+P-AIRCARS is the only method (decided 10 December 2026).
+
+## Steps per observation
+
+1. **locate**: find the data on the NAS. ASVO only if nothing is there, at most
+   3 ASVO jobs on the account at once.
+2. **extract**, **derive**: unpack; read time range, Sun position and reference
+   tile from the data. Data converted with AOFlagger on are rejected.
+3. **pc_self**, per channel pair: P-AIRCARS with the calibrator, polarisation
+   calibration, self-calibration, full Stokes, 10 s maps over the scan
+   (the 4 December 2015 recipe, `configs/quiet/recipe.yaml`).
+4. **pc_check**, per pair: the calibrator imaged with its own solutions
+   (test C07). Skipped without a calibrator.
+5. **pc_qa**, per pair: the 26 tests of `docs/qa-tests.md`. A failed test
+   marks the pair `poor`, except the known ones in `quality.not_poor`
+   (D04 broken tiles, I09, I10).
+6. **figs**, **cleanup**: figures for the page; visibilities removed.
+
+## Fix library
+
+`configs/quiet/fixes.yaml` lists every problem solved by hand so far (F1–F20),
+with its symptom and what the pipeline does about it.
+
+- A failed stage is retried only if a library entry says a retry helps
+  (out of memory: twice the memory; node failure or cancel; database timeout).
+- A failure no entry matches is not retried. It appears under "New problems"
+  in `~/qs/fixes.md`, written every controller tick.
+- After the tests, the entries the failed tests point to are listed on the page.
+
+A problem fixed by hand gets an entry before the next run.
+
+## Files
+
+| What | Where |
+|---|---|
+| Recipe | `configs/quiet/recipe.yaml` |
+| Limits, resources, day list (`gate`) | `configs/quiet/controller.yaml` |
+| Fix library | `configs/quiet/fixes.yaml`, `scripts/calculon/qs/fixes.py` |
+| Tests | `src/solarburst/qa/`, `configs/qa/` |
+| Controller | `scripts/calculon/qs/` (install: `bash scripts/calculon/qs/install.sh`) |
+| Status on calculon | `~/qs/status.md`, `~/qs/fixes.md` |
+| Page (Mac) | `scripts/qs_pull.py`, `scripts/qs_compare.py`, `scripts/qs_page.py` |

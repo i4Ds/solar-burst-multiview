@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from qs import fixes  # noqa: E402
 from qs.columns import all_stages  # noqa: E402
 from qs.common import (  # noqa: E402
     FINAL, Day, State, controller_cfg, load_catalogue, pair_channels, read_json, recipe, recipe_hash, write_json,
@@ -88,7 +89,11 @@ class Controller:
         return ids, cpus
 
     def sbatch(self, obsid: str, key: str, res_key: str, cmd: list[str]) -> str | None:
-        res = self.cfg["resources"][res_key]
+        res = dict(self.cfg["resources"][res_key])
+        ov = read_json(State(self.root, obsid).dir / f"{key}.override.json") or {}
+        if ov.get("mem"):        # fix library (F2): more memory on the retry
+            n = int(re.match(r"\d+", res["mem"]).group()) * ov["mem"]
+            res["mem"] = f"{n}{res['mem'].lstrip('0123456789')}"
         if self.cpus_used + res["cpus"] > self.cfg["limits"]["cpus"]:
             return None
         log = self.cfg["logs"] / f"{obsid}_{key.replace('@', '_')}_%j.log"
@@ -133,8 +138,23 @@ class Controller:
             return None
         if s == "fail" and st.attempts(key) <= self.cfg["limits"]["retries"] \
                 and not st.text(key, "fail").split(" ", 1)[-1].startswith("mismatch"):
-            return None
+            # Fix library (configs/quiet/fixes.yaml): retried only if an entry says a
+            # retry can help; a failure no entry matches is a new problem, not retried.
+            rec = fixes.on_fail(st, key, self.paircars_work(obsid, key), dry=self.dry)
+            last = rec.get("last") or {}
+            if rec.get("fresh"):
+                what = ", ".join(m["id"] for m in last.get("matched", [])) or "no library entry (new problem)"
+                self.note(f"{obsid} {key} failed: {what}; " + ("retry" if rec["retry"] else "not retried"))
+            if rec.get("retry"):
+                return None
         return s
+
+    def paircars_work(self, obsid: str, key: str) -> Path | None:
+        """P-AIRCARS work folder of a pc_ stage (its main log is read by the fix library)."""
+        if not key.startswith("pc_") or "@" not in key:
+            return None
+        from qs.steps import P, pc_tag
+        return P / "work" / pc_tag(obsid, key.split("@")[1], "self")
 
     def stale_check(self, obsid: str) -> None:
         """Processing products of another recipe version are marked stale (re-run), data stages kept."""
@@ -513,6 +533,10 @@ class Controller:
         rows += ["", "## This tick", ""]
         rows += [f"- {line}" for line in self.lines] or ["- nothing new"]
         (sd / "status.md").write_text("\n".join(rows) + "\n")
+        try:
+            fixes.write_report(self.root, sd / "fixes.md")
+        except Exception as e:  # noqa: BLE001
+            self.note(f"fixes.md not written: {type(e).__name__}: {e}")
         with open(sd / "controller.log", "a") as f:
             for line in self.lines:
                 f.write(line + "\n")

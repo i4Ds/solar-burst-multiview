@@ -20,7 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
-from . import casa, paircars, rapthor  # noqa: E402  (registered below)
+from . import paircars  # noqa: E402  (registered below)
 
 
 @dataclass
@@ -33,7 +33,7 @@ class Stage:
     command: Callable
 
 
-COLUMNS = [casa, paircars, rapthor]
+COLUMNS = [paircars]   # P-AIRCARS only (André, 10 December 2026); CASA and Rapthor are in git history
 
 
 def all_stages() -> list[Stage]:

@@ -6,9 +6,8 @@
 # Layout on calculon (~/mwa/qs/bin is what every stage job runs):
 #   ~/mwa/qs/bin/qs/                  this package
 #   ~/mwa/qs/bin/solarburst/          src/solarburst
-#   ~/mwa/qs/bin/*.py, *.sh, *.sbatch the reused scripts (CASA frames, flux, mean,
-#                                     burst_series.sh, make_cube.py, rapthor-quiet.sbatch, ...)
-#   ~/mwa/qs/bin/configs/             configs/quiet, configs/rapthor
+#   ~/mwa/qs/bin/*.py, *.sh           the reused scripts (burst_series.sh, make_cube.py, montage.py)
+#   ~/mwa/qs/bin/configs/             configs/quiet, configs/qa
 #   ~/mwa/qs/bin/COMMIT               git commit of the installed code (provenance)
 #   ~/qs/                             status.md, status.json, controller.log, logs/
 set -euo pipefail
@@ -22,11 +21,10 @@ cp -a "$REPO/scripts/calculon/qs" "$B/qs"
 rm -rf "$B/qs/__pycache__" "$B/qs/columns/__pycache__"
 cp -a "$REPO/src/solarburst" "$B/solarburst"
 rm -rf "$B/solarburst/__pycache__"
-for f in quiet_noon_casa_snap.py quiet_noon_mean_tb.py sharma2020_oberoi_flux.py rapthor-quiet.sbatch \
-         rapthor_filter_skymodel.py overnight/burst_series.sh overnight/make_cube.py overnight/montage.py; do
+for f in overnight/burst_series.sh overnight/make_cube.py overnight/montage.py; do
   cp "$REPO/scripts/calculon/$f" "$B/"
 done
-cp -a "$REPO/configs/quiet" "$REPO/configs/rapthor" "$B/configs/"
+cp -a "$REPO/configs/quiet" "$REPO/configs/qa" "$B/configs/"
 git -C "$REPO" rev-parse --short HEAD > "$B/COMMIT"
 git -C "$REPO" diff --quiet HEAD -- scripts/calculon src configs || echo "$(cat "$B/COMMIT")+dirty" > "$B/COMMIT"
 chmod +x "$B"/*.sh "$B"/*.sbatch "$B"/qs/*.sbatch

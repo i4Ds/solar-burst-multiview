@@ -5,11 +5,12 @@ day page is built here, the same way for every observation, in the 1 December
 order:
 
   heading, facts
-  CASA, P-AIRCARS and Rapthor, with AIA 193 Å   (compare.png, caption from compare.json)
-  CASA / P-AIRCARS / Rapthor                     (each column's map, caption from metrics.json)
-  Calibrator                                     (calibrator imaged with each column's solutions)
+  P-AIRCARS with AIA 193 Å   (compare.svg: every channel's contours over AIA, from compare.json)
+  P-AIRCARS maps             (mean of the 10 s maps per pair, caption from metrics.json)
+  Tests                      (solarburst.qa results per pair, qa/<pair>/qa.json; poor bands and why)
+  Calibrator                 (calibrator imaged with its own P-AIRCARS solutions, test C07)
   pointing (added by the caller)
-  Steps                                          (every step figure, with its lede)
+  Steps                      (every step figure, with its lede)
 
 Captions state facts from the metrics only; bands below the recipe's quality
 thresholds are labelled with the measured reason. No obsid appears in this code.
@@ -46,7 +47,7 @@ def copy_media(media_dir: Path) -> dict[str, str]:
             continue
         dest = media_dir / "qs" / d.name
         dest.mkdir(parents=True, exist_ok=True)
-        for png in list((d / "figs").glob("*.png")) + list(d.glob("compare.png")):
+        for png in list((d / "figs").glob("*.png")) + list(d.glob("compare.svg")) + list(d.glob("compare.png")):
             shutil.copy2(png, dest / png.name)
             out[f"qs/{d.name}/{png.name}"] = f"media/qs/{d.name}/{png.name}"
     return out
@@ -64,6 +65,65 @@ def _pairs(m, col):
     return sorted(m.get(col, {}), key=lambda p: int(str(p).split("-")[0]))
 
 
+QA_CSS = ("<style>table.qa{border-collapse:collapse;font-size:0.85em}table.qa td,table.qa th{border:1px solid #ccc;"
+          "padding:2px 6px;text-align:center}table.qa td:first-child{text-align:left}.qa-fail,.qa-error"
+          "{background:#f6d5d8}.qa-warn{background:#fbecc8}.qa-pass{background:#dcefdc}</style>")
+STATUS_MARK = {"pass": "✓", "warn": "!", "fail": "✗", "error": "✗", "skip": "–", "info": "·"}
+
+
+def tests_table(base: Path, qa: dict) -> str:
+    """One row per test, one column per pair: the worst result of that test in that pair.
+    Failed results give their value and limit in the cell's tooltip. Below the table: the
+    verdict per pair and the fix-library entries the failed tests point to."""
+    rows: dict[str, dict] = {}
+    titles: dict[str, str] = {}
+    pairs = sorted(qa, key=lambda p: int(str(p).split("-")[0]))
+    order = ["error", "fail", "warn", "pass", "info", "skip"]
+    for p in pairs:
+        f = base / "qa" / p / "qa.json"
+        if not f.exists():
+            continue
+        for r in json.loads(f.read_text())["results"]:
+            titles[r["id"]] = r["title"]
+            cur = rows.setdefault(r["id"], {}).get(p)
+            if cur is None or order.index(r["status"]) < order.index(cur["status"]):
+                rows[r["id"]][p] = r
+    if not rows:
+        return ""
+    def _sort_key(tid):   # pipeline order D, C, S, I (as solarburst.qa)
+        return ("DCSI".find(tid[0]) % 99, int("".join(c for c in tid[1:] if c.isdigit()) or 0))
+    h = [QA_CSS + '<table class="qa"><tr><th>Test</th>' + "".join(f"<th>{_e(p)}</th>" for p in pairs) + "</tr>"]
+    for tid in sorted(rows, key=_sort_key):
+        cells = []
+        for p in pairs:
+            r = rows[tid].get(p)
+            if r is None:
+                cells.append("<td></td>")
+                continue
+            tip = " ".join(x for x in (r.get("where", ""), str(r["value"]) if r.get("value") is not None else "",
+                                       f"limit {r['expected']}" if r.get("expected") else "", r.get("message", ""))
+                           if x)
+            cells.append(f'<td class="qa-{r["status"]}" title="{_e(tip)}">{STATUS_MARK.get(r["status"], "?")}</td>')
+        h.append(f'<tr><td>{_e(tid)} {_e(titles[tid])}</td>' + "".join(cells) + "</tr>")
+    h.append("</table>\n")
+    lines = []
+    for p in pairs:
+        v = qa[p]
+        c = v.get("counts", {})
+        s = f"{p}: {v.get('verdict', '?')} ({', '.join(f'{n} {k}' for k, n in sorted(c.items()))})"
+        if v.get("poor_reasons"):
+            s += ". Poor because: " + "; ".join(v["poor_reasons"])
+        if v.get("known_issues"):
+            s += ". Known, not counted: " + "; ".join(v["known_issues"])
+        fx = [f"{x['id']} {x['title']}" for x in v.get("fixes", [])]
+        if fx:
+            s += ". Fix library: " + ", ".join(fx)
+        lines.append(f"<li>{_e(s)}.</li>")
+    cap = ('<p class="caption">✓ pass, ! warning, ✗ fail, – not applicable. Hover a cell for the value and '
+           'the limit. The tests are described in docs/qa-tests.md.</p>\n')
+    return "".join(h) + cap + "<ul>" + "".join(lines) + "</ul>\n"
+
+
 def body(d: dict, head_block: str, media: dict[str, str], pointing_html: str, prefix: str = "../") -> str | None:
     o = d["obsid"]
     if not available(o):
@@ -75,42 +135,21 @@ def body(d: dict, head_block: str, media: dict[str, str], pointing_html: str, pr
     cmp_ = json.loads((base / "compare.json").read_text()) if (base / "compare.json").exists() else {}
     out = [head_block]
 
-    # comparison
+    # P-AIRCARS over AIA 193 Å
     if cmp_:
-        rows = []
-        for p, v in cmp_["peaks"].items():
-            parts = [f"{c} {v[c]:.2f}" for c in ("CASA", "P-AIRCARS", "Rapthor") if c in v]
-            rows.append(f"{v['mhz']:.0f} MHz: " + ", ".join(parts) + " MK")
-        ratios = [f"{v['mhz']:.0f} MHz {v['CASA/P-AIRCARS']:.2f}" for v in cmp_["peaks"].values() if "CASA/P-AIRCARS" in v]
-        cap = ("Rows: coarse-channel pairs. Columns: CASA (Mohan &amp; Oberoi 2017 mean, rotated to solar north), "
-               "P-AIRCARS (self-calibrated, one map over the scan), Rapthor (last self-calibration round, first "
-               "channel of the pair), AIA 193 Å with the 50 % (dashed) and 80 % radio contours. Each radio panel "
-               "has its own colour scale. Peaks: " + "; ".join(rows) + ".")
-        if ratios:
-            cap += " CASA / P-AIRCARS peak ratio: " + ", ".join(ratios) + "."
-        out.append('<h2 class="section">CASA, P-AIRCARS and Rapthor, with AIA 193 Å</h2>\n')
-        out.append(_fig(media, f"qs/{o}/compare.png", f"{d['heading']}, three pipelines and AIA 193 Å", cap, prefix))
-
-    # CASA
-    casa = m.get("casa", {})
-    if any("peak_mk" in v for v in casa.values()):
-        bits, poor = [], []
-        for p in _pairs(m, "casa"):
-            v = casa[p]
-            if "peak_mk" not in v:
-                continue
-            bits.append(f"{v['mhz']:.0f} MHz: peak {v['peak_mk']:.2f} MK, S☉ {v['s_odot_sfu']:.2f} sfu, "
-                        f"{v['frames_kept']} of {v['frames_total']} frames kept")
-            if v.get("poor"):
-                poor.append(f"{v['mhz']:.0f} MHz ({'; '.join(v['poor'])})")
-        cap = (f"CASA, phase-only bandpass from {_e(d.get('cal_name') or '')} {_e(d.get('cal_obsid') or '')}, "
-               "SuperUniform 0.5 s frames, Haslam 1982 at this pointing. " + "; ".join(bits) + ".")
+        pk = cmp_["peaks"]
+        vals = [v["peak_mk"] for v in pk.values()]
+        poor = [f"{f} MHz ({', '.join(v['poor'])})" for f, v in pk.items() if v.get("poor")]
+        cap = (f"P-AIRCARS Stokes I, one panel per channel ({len(pk)}), contours at 50 % (dashed) and 80 % "
+               f"of each channel's peak over AIA 193 Å. Peak brightness temperatures {min(vals):.2f} to "
+               f"{max(vals):.2f} MK.")
         if poor:
-            cap += " Below the recipe's quality limits: " + "; ".join(poor) + "."
-        out.append('<h2 class="section">CASA</h2>\n')
-        out.append(_fig(media, f"qs/{o}/13_casa_mean.png", "CASA mean T_B", cap, prefix))
+            cap += " Marked poor by the tests: " + "; ".join(poor) + "."
+        key = f"qs/{o}/compare.svg" if f"qs/{o}/compare.svg" in media else f"qs/{o}/compare.png"
+        out.append('<h2 class="section">P-AIRCARS with AIA 193 Å</h2>\n')
+        out.append(_fig(media, key, f"{d['heading']}, P-AIRCARS and AIA 193 Å", cap, prefix))
 
-    # P-AIRCARS
+    # P-AIRCARS maps
     pc = m.get("paircars", {})
     if pc:
         bits = []
@@ -120,17 +159,18 @@ def body(d: dict, head_block: str, media: dict[str, str], pointing_html: str, pr
                 bits.append(f"{v['mhz']:.1f} MHz {v['peak_mk']:.2f} MK (beam {v['beam_arcsec'][0]:.0f}″ × "
                             f"{v['beam_arcsec'][1]:.0f}″)")
         failed = [p for p in _pairs(m, "paircars") if "Successful" not in pc[p].get("self", {}).get("result", "")]
-        cap = "P-AIRCARS, Stokes I, Briggs 0, one map over the interior scan, Rayleigh–Jeans. Peaks " + "; ".join(bits) + "."
+        cap = ("P-AIRCARS full-Stokes run, Stokes I, Briggs 0, mean of the 10 s maps over the interior scan, "
+               "Rayleigh–Jeans. Peaks " + "; ".join(bits) + ".")
         if failed:
             cap += f" No map for pairs {', '.join(failed)}."
-        out.append('<h2 class="section">P-AIRCARS</h2>\n')
+        out.append('<h2 class="section">P-AIRCARS maps</h2>\n')
         out.append(_fig(media, f"qs/{o}/24_pc_self.png", "P-AIRCARS maps", cap, prefix))
 
-    # Rapthor
-    if f"30_rapthor.png" in figs:
-        out.append('<h2 class="section">Rapthor</h2>\n')
-        out.append(_fig(media, f"qs/{o}/30_rapthor.png", "Rapthor rounds", figs["30_rapthor.png"]["lede"], prefix))
-
+    # tests
+    qa = m.get("qa", {})
+    if qa:
+        out.append('<h2 class="section">Tests</h2>\n')
+        out.append(tests_table(base, qa))
     # calibrator
     sc = m.get("selfcheck", {})
     if sc:
@@ -139,7 +179,7 @@ def body(d: dict, head_block: str, media: dict[str, str], pointing_html: str, pr
         out.append(f'<p class="note">Calibrator {_e(d.get("cal_name") or "")} {_e(d.get("cal_obsid") or "")}'
                    + (f", {abs(float(dt)):.1f} h {'before' if float(dt) < 0 else 'after'} the Sun scan" if dt not in (None, "") else "")
                    + ".</p>\n")
-        for f, solver in (("11_casa_selfcheck.png", "casa"), ("21_pc_selfcheck.png", "paircars")):
+        for f, solver in (("21_pc_selfcheck.png", "paircars"),):
             if f in figs:
                 pk = [f"{p}: {sc[p][solver]['peak_over_rms']:.0f}" for p in sorted(sc) if solver in sc[p]
                       and sc[p][solver].get("peak_over_rms")]

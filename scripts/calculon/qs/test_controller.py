@@ -3,9 +3,10 @@
     cd scripts/calculon && python -m qs.test_controller
 
 Scenarios: one day through every stage; a day without calibrator; a stuck ASVO
-job does not hold up other days; the disk floor stops new data; a failed stage
-is retried once and then blocks only its own successors; a recipe change marks
-products stale.
+job does not hold up other days; a failed stage is retried once when the fix
+library says so, and then blocks only its own successors; an unknown failure is
+not retried; out of memory gets more memory; a recipe change marks products
+stale; at most 3 ASVO jobs run on the account.
 """
 from __future__ import annotations
 
@@ -67,56 +68,49 @@ def main() -> int:
     c, rep = run(tmp, only=[sun])
     assert [s[s.index("--") - 1] for s in c.submitted] == ["extract", "extract"]
 
-    # 3. derive ok -> CASA cal and both P-AIRCARS runs per pair, and Rapthor per
-    #    channel straight from the raw visibilities (it waits for no other column)
+    # 3. derive ok -> P-AIRCARS per pair (the only column); check and tests wait for it
     for o in (sun, cal):
         mark(root, o, "extract")
         mark(root, o, "derive")
         fake_derive(root, o, pairs)
     c, rep = run(tmp, only=[sun])
     got = sorted(s[s.index("--") - 1] for s in c.submitted)
-    want = sorted(f"{st}@{p}" for st in ("casa_cal", "pc_self", "pc_noself") for p in pairs)
-    want_r = sorted(f"rapthor@{c}" for p in pairs for c in p.split("-"))
-    assert got == sorted(want + want_r), got
+    want = sorted(f"pc_self@{p}" for p in pairs)
+    assert got == want, got
+    assert not any(k.startswith(("casa", "rapthor")) for k in rep[sun]["stages"]), rep[sun]["stages"]
 
-    # 4. a job that vanished without a result -> fail, retried once
-    jid = State(root, sun).jobid("casa_cal@84-85")
-    c, rep = run(tmp, only=[sun], squeue=[State(root, sun).jobid(k) for k in want if k != "casa_cal@84-85"])
-    assert any("casa_cal@84-85" in s for s in c.submitted), "retry expected"
-    assert State(root, sun).jobid("casa_cal@84-85") != jid
-    c, rep = run(tmp, only=[sun], squeue=[State(root, sun).jobid(k) for k in want if k != "casa_cal@84-85"])
-    assert State(root, sun).get("casa_cal@84-85") == "fail"
-    assert rep[sun]["stages"]["casa_frames@84-85"] == "skip", rep[sun]["stages"]
+    # 4. a job that vanished without a result -> fail; fix library F19 says retry, once
+    k4 = "pc_self@84-85"
+    jid = State(root, sun).jobid(k4)
+    c, rep = run(tmp, only=[sun], squeue=[State(root, sun).jobid(k) for k in want if k != k4])
+    assert any(k4 in s for s in c.submitted), "retry expected"
+    assert any("F19" in l and "retry" in l for l in c.lines), c.lines
+    assert State(root, sun).jobid(k4) != jid
+    c, rep = run(tmp, only=[sun], squeue=[State(root, sun).jobid(k) for k in want if k != k4])
+    assert State(root, sun).get(k4) == "fail"
+    assert rep[sun]["stages"]["pc_qa@84-85"] == "skip", rep[sun]["stages"]
 
-    # 5. the other pair continues; poor counts as done
-    mark(root, sun, "casa_cal@125-126")
-    for p in pairs:
-        mark(root, sun, f"pc_self@{p}")
-        mark(root, sun, f"pc_noself@{p}", "poor" if p == "125-126" else "ok")
+    # 5. the other pair: P-AIRCARS ok -> calibrator check, then the tests; poor counts as done
+    mark(root, sun, "pc_self@125-126")
     c, rep = run(tmp, only=[sun])
-    got = sorted(s[s.index("--") - 1] for s in c.submitted)
-    assert "casa_frames@125-126" in got and "casa_check@125-126" in got, got
+    assert any("pc_check@125-126" in s for s in c.submitted), c.submitted
+    mark(root, sun, "pc_check@125-126", "poor")
+    c, rep = run(tmp, only=[sun])
+    assert any("pc_qa@125-126" in s for s in c.submitted), c.submitted
     assert State(root, sun).get("figs") is not None, "figures should have been requested by now"
 
     # 6. everything final -> clean-up after the figures
     st = State(root, sun)
-    for k, v in st.all().items():
-        if v == "running":
-            mark(root, sun, k)
-    c, rep = run(tmp, only=[sun])
-    for k, v in st.all().items():
-        if v == "running":
-            mark(root, sun, k)
-    c, rep = run(tmp, only=[sun])
-    got = [s[s.index("--") - 1] for s in c.submitted]
-    for k, v in st.all().items():
-        if v == "running":
-            mark(root, sun, k)
-    c, rep = run(tmp, only=[sun])
-    got += [s[s.index("--") - 1] for s in c.submitted]
+    got = []
+    for _ in range(3):
+        for k, v in st.all().items():
+            if v == "running":
+                mark(root, sun, k)
+        c, rep = run(tmp, only=[sun])
+        got += [s[s.index("--") - 1] for s in c.submitted]
     assert "cleanup" in got, (got, st.all())
 
-    # 7. a day without calibrator: CASA skipped, P-AIRCARS self only, Rapthor from the raw data
+    # 7. a day without calibrator: self-calibration only, no calibrator check
     nocal = next(o for o, d in days.items() if d.cal is None and d.year == 2013)
     mark(root, nocal, "locate")
     mark(root, nocal, "extract")
@@ -124,8 +118,7 @@ def main() -> int:
     fake_derive(root, nocal, ["62-63"])
     c, rep = run(tmp, only=[nocal])
     s = rep[nocal]["stages"]
-    assert s["casa_cal@62-63"] == "skip" and s["pc_noself@62-63"] == "skip" and s["pc_self@62-63"] == "running", s
-    assert s["rapthor@62"] == "running" and s["rapthor@63"] == "running", s
+    assert s["pc_check@62-63"] == "skip" and s["pc_self@62-63"] == "running" and s["pc_qa@62-63"] == "waiting", s
 
     # 8. stuck ASVO for one day does not hold another
     a, b = "1133236216", "1133149192"
@@ -177,6 +170,32 @@ def main() -> int:
     (tmp / "asvo.json").write_text(json.dumps(others))
     c, rep = run(tmp, only=[n])
     assert (root / n / "asvo.json").exists(), "2 running: one new request allowed"
+
+    # 12. a failure no library entry matches: not retried, listed as a new problem
+    st7 = State(root, nocal)
+    st7.set("pc_self@62-63", "fail", "job 4242 rc 1 3.0 min log /nonexistent/x_%j.log")
+    (st7.dir / "pc_self@62-63.jobid").unlink(missing_ok=True)
+    c, rep = run(tmp, only=[nocal])
+    assert not any("pc_self@62-63" in s for s in c.submitted), "unknown failure must not be retried"
+    assert rep[nocal]["stages"]["pc_self@62-63"] == "fail"
+    fx = (Path(c.cfg["status_dir"]) / "fixes.md").read_text()
+    assert "## New problems" in fx and nocal in fx, fx
+
+    # 13. out of memory (F2): retried once with twice the memory, and P-AIRCARS --mem_frac 0.20
+    o13 = next(o for o, d in days.items() if d.cal is None and d.year == 2013 and o != nocal)
+    for k in ("locate", "extract", "derive"):
+        mark(root, o13, k)
+    fake_derive(root, o13, ["62-63"])
+    log = tmp / "logs" / "oom_%j.log"
+    (tmp / "logs" / "oom_77.log").write_text("slurmstepd: error: Detected 1 oom-kill event(s)")
+    st13 = State(root, o13)
+    st13.set("pc_self@62-63", "fail", f"job 77 rc 1 9.0 min log {log}")
+    st13.bump("pc_self@62-63")
+    c, rep = run(tmp, only=[o13])
+    sub = [s for s in c.submitted if "pc_self@62-63" in s]
+    assert sub and "--mem=8G" in sub[0], sub
+    from qs.steps import _pc_options
+    assert "--mem_frac 0.2" in _pc_options(root, o13, "pc_self@62-63"), _pc_options(root, o13, "pc_self@62-63")
 
     print(f"ALL CONTROLLER TESTS PASSED ({tmp})")
     return 0

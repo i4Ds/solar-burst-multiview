@@ -4,8 +4,8 @@
     python scripts/qs_pull.py [OBSID ...]
 
 Copies ~/qs/status.json and, for every observation in processing or done (or the
-ones named): figs/, metrics.json, provenance.json, derive.json, the CASA mean maps,
-the P-AIRCARS cubes and the Rapthor final images. Nothing large (no visibilities).
+ones named): figs/, qa/ (test results), metrics.json, provenance.json,
+derive.json and the P-AIRCARS cubes. Nothing large (no visibilities).
 Then run scripts/qs_compare.py and scripts/quiet_sun_site.py.
 """
 from __future__ import annotations
@@ -35,14 +35,10 @@ def main() -> int:
     for o in ids:
         d = DEST / o
         root = f"/scratch/{user}/qs/{o}/"
-        rsync(root, d, "--include=figs/***", "--include=metrics.json", "--include=provenance.json",
-              "--include=derive.json", "--include=casa/", "--include=casa/*/", "--include=casa/*/mean_tb.npz",
-              "--include=casa/*/flux.json", "--exclude=*")
+        rsync(root, d, "--include=figs/***", "--include=qa/", "--include=qa/*/", "--include=qa/*/qa.json",
+              "--include=qa/*/qa.md", "--include=metrics.json", "--include=provenance.json",
+              "--include=derive.json", "--exclude=*")
         rsync(f"/scratch/{user}/overnight/analysis/qs{v}_{o}_ch*.npz", d / "paircars")
-        m = json.loads((d / "metrics.json").read_text()) if (d / "metrics.json").exists() else {}
-        for chan, r in m.get("rapthor", {}).items():
-            if r.get("final_image"):
-                rsync(r["final_image"], d / "rapthor" / f"ch{chan}")
         print(f"pulled {o}")
     return 0
 

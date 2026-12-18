@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from qs.common import (  # noqa: E402
     accepted_resolutions, resolution_ok,
     load_catalogue, merge_metrics, pair_channels, pair_label, pair_mhz, provenance, read_json,
-    recipe, user, write_json,
+    State, recipe, user, write_json,
 )
 
 BIN = Path(__file__).resolve().parents[1]          # ~/mwa/qs/bin
@@ -167,67 +167,11 @@ def derive(root: Path, obsid: str) -> int:
 
 # ------------------------------------------------------------------ CASA
 
-def casa_frames(root: Path, obsid: str, pair: str) -> int:
-    d = read_json(root / obsid / "derive.json")
-    fr = recipe()["casa"]["frames"]
-    out = root / obsid / "casa" / pair / "frames"
-    tmp = out / "tmp"
-    tmp.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, TMPDIR=str(tmp), TMP=str(tmp), TEMP=str(tmp), OPENBLAS_NUM_THREADS="1",
-               PYTHONPATH=str(BIN))
-    sh(["python", str(BIN / "quiet_noon_casa_snap.py"), str(root / obsid / "casa" / pair / f"{obsid}_ch{pair}.ms"),
-        str(out / f"{pair_label(pair)}MHz"), "--metafits", d["metafits"], "--all-frames",
-        "--int-s", str(fr["int_s"]), "--datacolumn", fr["datacolumn"], "--niter", str(fr["niter"])],
-       env=env, cwd=out)
-    shutil.rmtree(tmp, ignore_errors=True)
-    n = len(list(out.glob("*.fits")))
-    merge_metrics(root, obsid, ["casa", pair], {"frames": n})
-    print(f"CASA_FRAMES_OK {obsid} {pair} {n}")
-    return 0 if n else 1
-
-
-def casa_mean(root: Path, obsid: str, pair: str) -> int:
-    d = read_json(root / obsid / "derive.json")
-    q = recipe()["quality"]
-    base = root / obsid / "casa" / pair
-    js = base / "flux.json"
-    haslam = Path.home() / "mwa/data/haslam/lambda_haslam408_nofilt.fits"
-    env = dict(os.environ, PYTHONPATH=str(BIN))
-    sh(["python", str(BIN / "sharma2020_oberoi_flux.py"), str(root / obsid / "raw" / f"{obsid}_ch{pair}.ms"),
-        str(js), "--column", recipe()["casa"]["flux"]["column"], "--sky", "haslam", "--time", d["mid"][:19],
-        "--haslam", str(haslam)], env=env)
-    s_jy = float(json.loads(js.read_text())["s_odot_sfu"]) * 1e4
-    npz = base / "mean_tb.npz"
-    sh(["python", str(BIN / "quiet_noon_mean_tb.py"), str(base / "frames" / f"{pair_label(pair)}MHz_*.fits"),
-        str(npz), "--s-odot-jy", str(s_jy)], env=env)
-    z = np.load(npz)
-    n_all = len(list((base / "frames").glob("*.fits")))
-    kept = int(z["n"]) if "n" in z.files else None
-    m = {"s_odot_sfu": s_jy / 1e4, "frames_kept": kept, "frames_total": n_all,
-         "peak_mk": float(np.nanmax(z["tb"]) / 1e6), "mhz": pair_mhz(pair)}
-    for k in ("f_nu_mean", "f_nu_std"):
-        if k in z.files:
-            m[k] = float(z[k])
-    bp = read_json(root / obsid / "metrics.json").get("casa", {}).get(pair, {}).get("bandpass", {})
-    reasons = []
-    if kept is not None and n_all and kept / n_all < q["mohan_kept_min_fraction"]:
-        reasons.append(f"Mohan 5σ kept {kept} of {n_all} frames")
-    if bp.get("flagged", 0) > q["bandpass_flagged_max"]:
-        reasons.append(f"{bp['flagged'] * 100:.0f} % of bandpass solutions flagged")
-    if bp.get("phase_sd_chan_deg", 0) > q["bandpass_phase_sd_max_deg"]:
-        reasons.append(f"bandpass phase scatter {bp['phase_sd_chan_deg']:.0f}°")
-    m["poor"] = reasons
-    merge_metrics(root, obsid, ["casa", pair], m)
-    provenance(root, obsid, f"casa_mean@{pair}", {"s_odot_sfu": s_jy / 1e4})
-    print(f"CASA_MEAN_OK {obsid} {pair} peak {m['peak_mk']:.2f} MK poor={reasons}")
-    return POOR if reasons else 0
-
-
 # ------------------------------------------------------------------ P-AIRCARS
 
 def pc_tag(obsid: str, pair: str, label: str) -> str:
     v = recipe()["version"]
-    return f"qs{v}_{obsid}_ch{pair}" + ("_noself" if label == "noself" else "")
+    return f"qs{v}_{obsid}_ch{pair}"
 
 
 def pc_target_dir(obsid: str, pair: str, label: str, datedir: str) -> Path:
@@ -240,6 +184,17 @@ def rj_tb(jy_beam: np.ndarray, mhz: float, bmaj_as: float, bmin_as: float) -> np
     return jy_beam * 1e-26 * lam ** 2 / (2 * 1.380649e-23 * omega)
 
 
+def _pc_options(root: Path, obsid: str, key: str) -> str:
+    """recipe paircars.options, with the fix library's override for a retry
+    (<state>/<key>.override.json: mem_frac, walltime)."""
+    opts = " ".join(recipe()["paircars"]["options"].split())
+    ov = read_json(State(root, obsid).dir / f"{key}.override.json") or {}
+    for k in ("mem_frac", "walltime"):
+        if k in ov:
+            opts = re.sub(rf"--{k} \S+", f"--{k} {ov[k]}", opts)
+    return opts
+
+
 def pc_run(root: Path, obsid: str, pair: str, label: str) -> int:
     r = recipe()["paircars"]
     day = day_of(obsid)
@@ -248,12 +203,11 @@ def pc_run(root: Path, obsid: str, pair: str, label: str) -> int:
     tag = pc_tag(obsid, pair, label)
     env = dict(os.environ, NO_NOTIFY="1",
                SUN=obsid, SRC_MS=str(root / obsid / "raw" / f"{obsid}_ch{pair}.ms"),
-               METAFITS=d["metafits"], TAG=tag, LABEL="qs" if label == "self" else "noself",
+               METAFITS=d["metafits"], TAG=tag, LABEL="qs",
                TRANGE=pv["trange"], TRES=str(pv["tres_s"] if r["image_timeres"] == "scan" else r["image_timeres"]),
-               DATEDIR=d["datedir"], PC_OPTIONS=r["options"], SILENT_MIN=str(r["silent_min"]))
+               DATEDIR=d["datedir"], PC_OPTIONS=_pc_options(root, obsid, f"pc_{label}@{pair}"),
+               SILENT_MIN=str(r["silent_min"]))
     extra = []
-    if label == "noself":
-        extra.append(r["noself_extra"])
     if day.cal:
         caldir = P / "data" / f"qs_{day.cal}_ch{pair}"
         cms = root / day.cal / "raw" / f"{day.cal}_ch{pair}.ms"
@@ -270,7 +224,8 @@ def pc_run(root: Path, obsid: str, pair: str, label: str) -> int:
     res = re.findall(r"P-AIRCARS: (.*)", st)
     ok = bool(res) and "Successful" in res[-1]
     img = sorted(pc_target_dir(obsid, pair, label, d["datedir"]).glob(f"imagedir_*_{env['LABEL']}"))
-    fits_ = sorted(img[-1].glob("pbcor_hpcs/*.fits")) if img else []
+    # helioprojective maps: final_hpcs/ in P-AIRCARS since ddd88cb, pbcor_hpcs/ before
+    fits_ = (sorted(img[-1].glob("final_hpcs/*.fits")) or sorted(img[-1].glob("pbcor_hpcs/*.fits"))) if img else []
     npz = Path(f"/scratch/{user()}/overnight/analysis/{tag}_{env['LABEL']}.npz")
     m = {"result": res[-1] if res else "no result line", "images": len(fits_), "tag": tag,
          "image_dir": str(img[-1]) if img else None, "cube": str(npz) if npz.exists() else None}
@@ -296,91 +251,62 @@ def pc_check(root: Path, obsid: str, pair: str) -> int:
     ct = P / "out" / pc_tag(obsid, pair, "self") / d["datedir"] / "calibrators" / "caltables"
     sh(["python", str(BIN / "qs" / "cal_selfcheck.py"), str(root), obsid, day.cal, day.cal_name, pair,
         "paircars", str(ct)])
+    img = root / obsid / "selfcheck" / f"{pair}_paircars.fits"
+    if not img.exists():
+        print(f"PC_CHECK {obsid} {pair}: no self-check image")
+        return 1
+    sc = ct.parent / "selfcheck"           # where test C07 of solarburst.qa reads it
+    sc.mkdir(exist_ok=True)
+    shutil.copy(img, sc / img.name)
     return 0
 
 
-# ------------------------------------------------------------------ Rapthor
-
-def _rapthor_input(root: Path, obsid: str, chan: str, d: dict, work: Path) -> Path:
-    """One coarse channel of the raw Birli MS (DATA, no calibration applied), cut to
-    the derived TRANGE and phase-shifted to the Sun at mid-scan, made with DP3 from
-    the Rapthor image. The raw MS itself is not modified."""
-    pair = next(p for p in d["pairs"] if int(chan) in pair_channels(p))
-    info = d["pairs"][pair]
-    raw = Path(info["ms"])
-    if not raw.exists():
-        raise SystemExit(f"raw MS {raw} missing (extract again)")
-    lo, hi = 1.28 * int(chan) - 0.64, 1.28 * int(chan) + 0.64
-    idx = [i for i, f in enumerate(info["freq_mhz"]) if lo <= f < hi]
-    if not idx or idx != list(range(idx[0], idx[-1] + 1)):
-        raise SystemExit(f"channel {chan}: no contiguous fine channels in {lo:.3f}-{hi:.3f} MHz in {raw}")
-    t0, t1 = info["trange"].split("~")
-    out = work / "input" / f"{obsid}_ch{int(chan)}_raw.ms"
-    if (out / "table.dat").exists():
-        return out
-    out.parent.mkdir(parents=True, exist_ok=True)
-    sun = d["sun"]
-    cmd = ["singularity", "exec", "--env", "OPENBLAS_NUM_THREADS=1", "--bind", "/scratch,/mnt/nas05",
-           os.environ["RAPTHOR_SIF"], "DP3",
-           f"msin={raw}", "msin.datacolumn=DATA", f"msin.startchan={idx[0]}", f"msin.nchan={len(idx)}",
-           f"msin.starttime={t0}", f"msin.endtime={t1}",
-           f"msout={out}", "msout.overwrite=true", "msout.antennacompression=false", "msout.uvwcompression=false",
-           "msout.scalarflags=false", "steps=[shift]", "shift.type=phaseshift",
-           f"shift.phasecenter=[{sun['ra_deg']:.6f}deg,{sun['dec_deg']:.6f}deg]"]
-    print("RAPTHOR_INPUT", " ".join(cmd), flush=True)
-    if subprocess.run(cmd).returncode != 0 or not (out / "table.dat").exists():
-        shutil.rmtree(out, ignore_errors=True)
-        raise SystemExit(f"DP3 failed for {raw} channel {chan}")
-    return out
-
-
-def rapthor(root: Path, obsid: str, chan: str) -> int:
-    """Rapthor from the raw visibilities: no P-AIRCARS or CASA product is used."""
-    rr = recipe()["rapthor"]
+def pc_qa(root: Path, obsid: str, pair: str) -> int:
+    """The tests of solarburst.qa on one finished P-AIRCARS run (docs/qa-tests.md).
+    Writes <root>/<obsid>/qa/<pair>/qa.json and qa.md; the summary goes to
+    metrics.json. Exit 0 = band good, 3 = band poor (a failed test not in
+    recipe quality.not_poor), 1 = the tests could not run."""
     d = read_json(root / obsid / "derive.json")
-    v = recipe()["version"]
-    run = f"qs{v}_{obsid}_ch{chan}"
-    work = Path(f"/scratch/{user()}/rapthor/{run}")
-    src = _rapthor_input(root, obsid, chan, d, work)
-    conf = root / obsid / "rapthor" / f"ch{chan}" / "conf"
-    conf.mkdir(parents=True, exist_ok=True)
-    mhz = 1.28 * int(chan)
-    cell = max(5.0, round(rr["cell_ref_arcsec"] * rr["f_ref_mhz"] / mhz / 5) * 5)
-    sky_size = int(round(rr["start_model"]["field_deg"] * 3600 / cell))
-    tpl = (BIN / "configs" / "rapthor" / "quiet.parset.in").read_text()
-    parset = tpl.format(
-        dir_working=work, input_ms=src, strategy=work / rr["strategy"],
-        cellsize=cell, robust=rr["robust"], min_uv=rr["min_uv_lambda"],
-        multiscale=str(rr["multiscale"]), average=str(rr["average_visibilities"]),
-        skip_final=str(rr["skip_final_major_iteration"]),
-        ra=d["sun"]["ra_deg"], dec=d["sun"]["dec_deg"], width=rr["field_deg"],
-        cores=rr["resources"]["cpus"], mem=int(str(rr["resources"]["mem"]).rstrip("G")) - 10,
-        header=f"Generated by qs.steps.rapthor, recipe v{v}, {obsid} channel {chan} ({mhz:.2f} MHz)")
-    (conf / f"quiet_{run}.parset").write_text(parset)
-    shutil.copy(BIN / "configs" / "rapthor" / rr["strategy"], conf / rr["strategy"])
-    env = dict(os.environ, RUN=run, SRC_MS=str(src), CONF=str(conf),
-               FILTER=str(BIN / "rapthor_filter_skymodel.py"),
-               NMITER_FIXED="1" if rr["nmiter_fixed"] else "0",
-               SKY_SCALE=f"{cell:g}asec", SKY_SIZE=str(sky_size))
-    rc = subprocess.run(["bash", str(BIN / "rapthor-quiet.sbatch")], env=env).returncode
-    imgs = sorted(work.glob("images/image_*/field-MFS-image-pb.fits*"))
-    m = {"run": run, "returncode": rc, "rounds": len(imgs), "final_image": str(imgs[-1]) if imgs else None,
-         "cell_arcsec": cell, "mhz": mhz, "input_ms": str(src)}
-    merge_metrics(root, obsid, ["rapthor", str(chan)], m)
-    provenance(root, obsid, f"rapthor@{chan}", {"run": run, "strategy": rr["strategy"],
-                                                "nmiter_fixed": rr["nmiter_fixed"]})
-    return 0 if rc == 0 and imgs else 1
+    tag = pc_tag(obsid, pair, "self")
+    out = root / obsid / "qa"
+    env = dict(os.environ, QA_CONFIGS=str(BIN / "configs" / "qa"), PYTHONPATH=str(BIN))
+    rc = subprocess.run(["python", "-m", "solarburst.qa", "run", tag, "--base", str(P), "--out", str(out)],
+                        env=env, check=False).returncode
+    js = out / tag / "qa.json"
+    if not js.exists():
+        print(f"PC_QA {obsid} {pair}: no qa.json (exit {rc})")
+        return 1
+    (out / pair).mkdir(parents=True, exist_ok=True)
+    for f in ("qa.json", "qa.md"):
+        shutil.copy(out / tag / f, out / pair / f)
+    rows = read_json(js)["results"]
+    from qs import fixes
+    hits = fixes.on_tests(State(root, obsid), f"pc_qa@{pair}", rows)
+    not_poor = set(recipe()["quality"]["not_poor"])
+    bad = [r for r in rows if r["status"] in ("fail", "error") and r["id"] not in not_poor]
+    known = sorted({r["id"] for r in rows if r["status"] == "fail" and r["id"] in not_poor})
+    count = {}
+    for r in rows:
+        count[r["status"]] = count.get(r["status"], 0) + 1
+    m = {"counts": count, "known_issues": known,
+         "poor_reasons": [f"{r['id']} {r['title']}: {r['where']} {r['value']} {r['unit']} (expected {r['expected']})"
+                          .replace("  ", " ") for r in bad],
+         "verdict": "poor" if bad else "good", "datedir": d["datedir"],
+         "fixes": [{"id": h["id"], "title": h["title"], "why": h["why"]} for h in hits]}
+    merge_metrics(root, obsid, ["qa", pair], m)
+    provenance(root, obsid, f"pc_qa@{pair}", {"tag": tag})
+    print(f"PC_QA {obsid} {pair}: {m['verdict']} {count}")
+    return 3 if bad else 0
 
-
-# ------------------------------------------------------------------ clean-up
 
 def cleanup(root: Path, obsid: str) -> int:
     """Delete scratch copies of the visibilities once every column is final. Tars stay on the NAS."""
     v = recipe()["version"]
     freed = 0
-    paths = (list((root / obsid / "raw").glob("*.ms")) + list((root / obsid / "casa").glob("*/*.ms"))
+    # the calibrated Sun MSs kept for the tests (--keep_calibrated_ms) go too; images stay
+    paths = (list((root / obsid / "raw").glob("*.ms"))
              + list((P / "data").glob(f"qs{v}_{obsid}_ch*")) + list((P / "work").glob(f"qs{v}_{obsid}_ch*"))
-             + list(Path(f"/scratch/{user()}/rapthor").glob(f"qs{v}_{obsid}_ch*/input")))
+             + list((P / "out").glob(f"qs{v}_{obsid}_ch*/*/{obsid}_target/calibrated_ms")))
     for p in paths:
         freed += sum(f.stat().st_size for f in p.rglob("*") if f.is_file())
         shutil.rmtree(p, ignore_errors=True)
@@ -389,8 +315,7 @@ def cleanup(root: Path, obsid: str) -> int:
     return 0
 
 
-STEPS = {f.__name__: f for f in (locate, download, extract, derive, casa_frames, casa_mean,
-                                  pc_run, pc_check, rapthor, cleanup)}
+STEPS = {f.__name__: f for f in (locate, download, extract, derive, pc_run, pc_check, pc_qa, cleanup)}
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
-"""Calibrator imaged with its own solutions (CASA step C2, P-AIRCARS step P3).
+"""Calibrator imaged with its own P-AIRCARS solutions (test C07).
 
-    python cal_selfcheck.py <root> <sun_obsid> <cal_obsid> <cal_name> <pair> casa|paircars [<paircars_caltables_dir>]
+    python cal_selfcheck.py <root> <sun_obsid> <cal_obsid> <cal_name> <pair> paircars <paircars_caltables_dir>
 
-casa:      the phase-only bandpass <root>/<sun>/casa/<pair>/cal.p (|g| = 1, so the
-           scale is uncalibrated).
 paircars:  P-AIRCARS calibrator_<cal>_ch_<c>.bcal (amplitude and phase). Each table
            covers some channels of the pair MS; those are split out per coarse
            channel, corrected separately, then imaged together.
 
-Image: recipe casa.selfcheck (Briggs 0, 40" cells, 1536 px, Hogbom niter 3000),
+Image: recipe selfcheck (Briggs 0, 40" cells, 1536 px, Hogbom niter 3000),
 centred on the calibrator position from recipe.calibrators. Output
 <root>/<sun>/selfcheck/<pair>_<solver>.fits; peak, rms and the peak offset from
 the catalogue position go to metrics.json.
@@ -67,20 +65,13 @@ def main(argv: list[str] | None = None) -> int:
     a = argv or sys.argv[1:]
     root, sun, cal, cal_name, pair, solver = Path(a[0]), *a[1:6]
     r = recipe()
-    sc = r["casa"]["selfcheck"]
+    sc = r["selfcheck"]
     centre = r["calibrators"][cal_name]
     out = root / sun / "selfcheck"
     out.mkdir(parents=True, exist_ok=True)
     src = root / cal / "raw" / f"{cal}_ch{pair}.ms"
     vis: list[str] = []
-    if solver == "casa":
-        ms = out / f"{pair}_casa.ms"
-        fresh_copy(src, ms)
-        ac = r["casa"]["applycal"]
-        applycal(vis=str(ms), gaintable=[str(root / sun / "casa" / pair / "cal.p")], applymode=ac["applymode"],
-                 calwt=False, interp=[ac["interp"]], flagbackup=False)
-        vis.append(str(ms))
-    elif solver == "paircars":
+    if solver == "paircars":
         ctdir = Path(a[6])
         fms = freqs(str(src))
         ctabs = sorted(ctdir.glob(f"calibrator_{cal}_ch_*.bcal"))

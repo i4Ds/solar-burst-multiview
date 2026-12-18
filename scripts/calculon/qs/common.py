@@ -9,7 +9,7 @@ Layout on calculon (root = /scratch/$USER/qs):
     <root>/<obsid>/state/<stage>[@<key>].{jobid,ok,poor,fail,skip,stale}
     <root>/<obsid>/raw/<obsid>_ch<a>-<b>.ms, <obsid>.metafits
     <root>/<obsid>/derive.json
-    <root>/<obsid>/casa/ paircars/ rapthor/ figs/
+    <root>/<obsid>/selfcheck/ qa/ figs/
     <root>/<obsid>/metrics.json  provenance.json
 
 Calibrators are entities of their own (<root>/<cal_obsid>/...); a target day
@@ -39,7 +39,6 @@ CONTROLLER_PATH = CONFIGS / "quiet" / "controller.yaml"
 CATALOGUE_PATH = CONFIGS / "quiet" / "quiet_noon_2013_2015.csv"
 # Reference scans outside the noon list (the Figure 4 scan), same columns.
 REFERENCE_PATH = CONFIGS / "quiet" / "reference_days.csv"
-RAPTHOR_CONF = CONFIGS / "rapthor"
 
 STATES = ("ok", "poor", "fail", "skip", "stale")
 FINAL = ("ok", "poor", "skip")

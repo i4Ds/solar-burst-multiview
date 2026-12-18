@@ -113,37 +113,6 @@ def fig_dynspec(root, day, d, out):
             f"before calibration; AOFlagger off ({recipe()['data']['time_res_s']} s, {recipe()['data']['freq_res_khz']:g} kHz).")
 
 
-def fig_casa_bandpass(root, day, d, out):
-    from casacore.tables import table
-    pairs = [p for p in _pairs(d) if (root / day.obsid / "casa" / p / "cal.p").exists()]
-    if not pairs:
-        return None
-    m = read_json(root / day.obsid / "metrics.json").get("casa", {})
-    fig, axs = _grid(len(pairs), 3.0, 2.4)
-    for ax, p in zip(axs, pairs):
-        t = table(str(root / day.obsid / "casa" / p / "cal.p"), ack=False)
-        g, fl = t.getcol("CPARAM"), t.getcol("FLAG")   # (row=ant, chan, pol)
-        t.close()
-        ph = np.degrees(np.angle(g[..., 0]))
-        ph[fl[..., 0]] = np.nan
-        for row in ph:
-            ax.plot(row, lw=0.5, color=fs.C1, alpha=0.4)
-        bp = m.get(p, {}).get("bandpass", {})
-        ax.set_title(f"{pair_mhz(p):.1f} MHz")
-        ax.set_xlabel("channel")
-        ax.set_ylabel("phase (deg)")
-        ax.set_ylim(-180, 180)
-        fs.note(ax, f"flagged {bp.get('flagged', float('nan')) * 100:.0f} %, "
-                    f"scatter {bp.get('phase_sd_chan_deg', float('nan')):.1f}°")
-    fs.suptitle(fig, f"{_heading(day, d)}: CASA phase-only bandpass from {day.cal_name} {day.cal}, XX phase per tile")
-    fig.savefig(out, dpi=recipe()["figures"]["dpi"])
-    plt.close(fig)
-    bp = recipe()["casa"]["bandpass"]
-    return ("CASA", "Calibrator bandpass",
-            f"CASA bandpass on {day.cal_name} {day.cal} ({bp['model']} model, solint {bp['solint']}, "
-            f"SNR ≥ {bp['minsnr']}), amplitudes set to 1. One line per tile.")
-
-
 def _selfcheck(root, day, d, out, solver, column):
     pairs = [p for p in _pairs(d) if (root / day.obsid / "selfcheck" / f"{p}_{solver}.fits").exists()]
     if not pairs:
@@ -173,61 +142,10 @@ def _selfcheck(root, day, d, out, solver, column):
                      f"(calibrator for {_heading(day, d)})")
     fig.savefig(out, dpi=recipe()["figures"]["dpi"])
     plt.close(fig)
-    sc = recipe()["casa"]["selfcheck"]
+    sc = recipe()["selfcheck"]
     return (column, "Calibrator imaged with its own solutions",
             f"{day.cal_name} {day.cal} with the {column} solutions applied to itself; Briggs {sc['robust']}, "
             f"{sc['cell_arcsec']}″ cells, Hogbom niter {sc['niter']}. Cyan cross: catalogue position.")
-
-
-def fig_casa_frame(root, day, d, out):
-    from astropy.io import fits
-    pairs = [p for p in _pairs(d) if list((root / day.obsid / "casa" / p / "frames").glob("*.fits"))]
-    if not pairs:
-        return None
-    fig, axs = _grid(len(pairs), 3.0, 3.0)
-    for ax, p in zip(axs, pairs):
-        fr = sorted((root / day.obsid / "casa" / p / "frames").glob("*.fits"))
-        f = fr[len(fr) // 2]
-        with fits.open(f) as h:
-            img = np.squeeze(h[0].data)
-            cell = abs(h[0].header["CDELT1"]) * 3600
-        n = img.shape[0]
-        half = n * cell / 2
-        fs.image_axes(ax)
-        im = ax.imshow(img, origin="lower", cmap="inferno", extent=[-half, half, -half, half])
-        ax.set_xlim(-3 * 3600, 3 * 3600)
-        ax.set_ylim(-3 * 3600, 3 * 3600)
-        ax.set_title(f"{pair_mhz(p):.1f} MHz, frame {fr.index(f)} of {len(fr)}")
-        ax.set_xlabel("offset from pointing (″)")
-        plt.colorbar(im, ax=ax, shrink=0.8, label="Jy/beam")
-    fs.suptitle(fig, f"{_heading(day, d)}: one CASA SuperUniform 0.5 s frame per band (Jy/beam, mid-scan)")
-    fig.savefig(out, dpi=recipe()["figures"]["dpi"])
-    plt.close(fig)
-    fr = recipe()["casa"]["frames"]
-    return ("CASA", "One 0.5 s frame",
-            f"CASA SuperUniform, Hogbom niter {fr['niter']}, {fr['imsize']}², {fr['cell_arcsec']}″, from "
-            "CORRECTED_DATA, at mid-scan. Before flux scaling.")
-
-
-def fig_casa_mean(root, day, d, out):
-    pairs = [p for p in _pairs(d) if (root / day.obsid / "casa" / p / "mean_tb.npz").exists()]
-    if not pairs:
-        return None
-    m = read_json(root / day.obsid / "metrics.json").get("casa", {})
-    fig, axs = _grid(len(pairs), 3.3, 3.0)
-    for ax, p in zip(axs, pairs):
-        z = np.load(root / day.obsid / "casa" / p / "mean_tb.npz")
-        tb = _rotate(z["tb"], d["sun"]["p_angle_deg"])
-        _tb_panel(ax, tb, list(z["extent"]), f"{pair_mhz(p):.1f} MHz", d["sun"]["radius_arcsec"])
-        mm = m.get(p, {})
-        fs.note(ax, f"kept {mm.get('frames_kept')}/{mm.get('frames_total')}, S☉ {mm.get('s_odot_sfu', float('nan')):.2f} sfu")
-    fs.suptitle(fig, f"{_heading(day, d)}: CASA mean brightness temperature, Mohan 5σ, Haslam at this pointing")
-    fig.savefig(out, dpi=recipe()["figures"]["dpi"])
-    plt.close(fig)
-    return ("CASA", "Mean brightness temperature",
-            "Mohan & Oberoi 2017 F(ν) per frame with S☉ from Oberoi 2017 and Haslam 1982 at this pointing; "
-            "frames kept at 5σ, averaged, rotated by the P-angle to solar north. Values below 12 % of the "
-            "peak masked; contours 50 % (dashed) and 80 %; circles at 1 and 2 R☉.")
 
 
 def _pc_caltab(day, d, p):
@@ -280,8 +198,7 @@ def fig_pc_solutions(root, day, d, out, kind):
 def fig_pc_maps(root, day, d, out, label):
     pairs = []
     for p in _pairs(d):
-        npz = Path(f"/scratch/{user()}/overnight/analysis/{pc_tag(day.obsid, p, label)}_"
-                   f"{'qs' if label == 'self' else 'noself'}.npz")
+        npz = Path(f"/scratch/{user()}/overnight/analysis/{pc_tag(day.obsid, p, label)}_qs.npz")
         if npz.exists():
             pairs.append((p, npz))
     if not pairs:
@@ -293,55 +210,22 @@ def fig_pc_maps(root, day, d, out, label):
         b = z["beams"][j]
         tb = rj_tb(np.nanmean(z["data"][:, j], axis=0), float(z["freqs"][j]), b[0], b[1])
         _tb_panel(ax, tb, list(z["extent"]), f"{float(z['freqs'][j]):.2f} MHz", d["sun"]["radius_arcsec"])
-    what = "with self-calibration" if label == "self" else "calibrator solutions only"
-    fs.suptitle(fig, f"{_heading(day, d)}: P-AIRCARS, {what}, Rayleigh–Jeans brightness temperature")
+    what = "with self-calibration"
+    fs.suptitle(fig, f"{_heading(day, d)}: P-AIRCARS, mean of the 10 s maps, Rayleigh–Jeans brightness temperature")
     fig.savefig(out, dpi=recipe()["figures"]["dpi"])
     plt.close(fig)
     return ("P-AIRCARS", "Maps " + what,
-            "P-AIRCARS Stokes I, Briggs 0, one map over the interior scan, primary-beam corrected, helioprojective; "
+            "P-AIRCARS Stokes I (full-Stokes run), Briggs 0, mean of the 10 s maps over the interior scan, "
+            "primary-beam corrected, helioprojective; "
             "Rayleigh–Jeans T_B with each map's restoring beam.")
-
-
-def fig_rapthor(root, day, d, out):
-    m = read_json(root / day.obsid / "metrics.json").get("rapthor", {})
-    chans = sorted((c for c, v in m.items() if v.get("final_image")), key=int)
-    if not chans:
-        return None
-    from astropy.io import fits
-    fig, axs = plt.subplots(2, len(chans), figsize=(3.0 * len(chans), 5.8), constrained_layout=True, squeeze=False)
-    for j, c in enumerate(chans):
-        imgs = sorted(Path(m[c]["final_image"]).parents[1].glob("image_*/field-MFS-image-pb.fits*"))
-        for i, f in enumerate([imgs[0], imgs[-1]]):
-            with fits.open(f) as h:
-                hdu = h[1] if len(h) > 1 and h[0].data is None else h[0]
-                img = np.squeeze(hdu.data)
-            ax = axs[i, j]
-            fs.image_axes(ax)
-            ax.imshow(img, origin="lower", cmap="inferno")
-            ax.set_title(f"{float(m[c]['mhz']):.2f} MHz, {f.parent.name}")
-            ax.set_xticks([])
-            ax.set_yticks([])
-    fs.suptitle(fig, f"{_heading(day, d)}: Rapthor, first and last self-calibration round (RA/Dec, Jy/beam)")
-    fig.savefig(out, dpi=recipe()["figures"]["dpi"])
-    plt.close(fig)
-    rr = recipe()["rapthor"]
-    return ("Rapthor", "Self-calibration rounds",
-            f"Rapthor phase-only self-calibration in one direction ({rr['strategy']}), one run per coarse channel, "
-            "starting from the raw visibilities (Birli DATA, no calibrator solutions applied). Top: first round; bottom: last round.")
 
 
 FIGS = [
     ("00_data_dynspec", fig_dynspec),
-    ("10_casa_bandpass", fig_casa_bandpass),
-    ("11_casa_selfcheck", lambda r, day, d, o: _selfcheck(r, day, d, o, "casa", "CASA")),
-    ("12_casa_frame", fig_casa_frame),
-    ("13_casa_mean", fig_casa_mean),
     ("20_pc_bcal", lambda r, day, d, o: fig_pc_solutions(r, day, d, o, "bcal")),
     ("21_pc_selfcheck", lambda r, day, d, o: _selfcheck(r, day, d, o, "paircars", "P-AIRCARS")),
     ("22_pc_gcal", lambda r, day, d, o: fig_pc_solutions(r, day, d, o, "gcal")),
-    ("23_pc_noself", lambda r, day, d, o: fig_pc_maps(r, day, d, o, "noself")),
     ("24_pc_self", lambda r, day, d, o: fig_pc_maps(r, day, d, o, "self")),
-    ("30_rapthor", fig_rapthor),
 ]
 
 

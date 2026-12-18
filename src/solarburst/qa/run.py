@@ -188,7 +188,7 @@ class Run:
     # ---------------------------------------------------------------- images
     @cached_property
     def image_dir(self) -> Path:
-        d = sorted(self.target_out.glob("imagedir_*"))
+        d = sorted(p for p in self.target_out.glob("imagedir_*") if "_prev_" not in p.name)   # set aside by reruns
         if not d:
             raise FileNotFoundError(f"no imagedir_* in {self.target_out}")
         return d[-1]

@@ -1,6 +1,15 @@
-"""P-AIRCARS column: calibrator bandpass and gains, intensity self-calibration,
-one Stokes I map over the interior scan per pair; plus a run without
-self-calibration (calibrator solutions only) for comparison."""
+"""P-AIRCARS column, the only column (André, 10 December 2026).
+
+Per coarse-channel pair:
+  pc_self   P-AIRCARS with the 4 December 2015 recipe: calibrator bandpass with
+            polarisation calibration, intensity and polarisation
+            self-calibration on the Sun, 10 s full-Stokes images over the
+            interior scan (recipe paircars.options). Without a calibrator:
+            self-calibration only.
+  pc_check  the calibrator imaged with its own P-AIRCARS bandpass (test C07).
+  pc_qa     the tests of solarburst.qa on the finished run; a failed test marks
+            the band poor (recipe quality.not_poor lists the exceptions).
+"""
 from __future__ import annotations
 
 COLUMN = "P-AIRCARS"
@@ -19,12 +28,6 @@ def _base(ctx, pair):
     return deps
 
 
-def _noself_needs(ctx, pair):
-    if not ctx.day.cal:
-        return "no calibrator: the self-calibrated run is the only P-AIRCARS run"
-    return _base(ctx, pair)
-
-
 def _check_needs(ctx, pair):
     if not ctx.day.cal:
         return "no calibrator"
@@ -32,13 +35,22 @@ def _check_needs(ctx, pair):
     return b if isinstance(b, str) else [(ctx.day.obsid, f"pc_self@{pair}")]
 
 
+def _qa_needs(ctx, pair):
+    b = _base(ctx, pair)
+    if isinstance(b, str):
+        return b
+    deps = [(ctx.day.obsid, f"pc_self@{pair}")]
+    if ctx.day.cal:
+        deps.append((ctx.day.obsid, f"pc_check@{pair}"))
+    return deps
+
+
 def stages(Stage):
-    def run(label):
-        return lambda ctx, pair: ["python", "-m", "qs.steps", "pc_run", str(ctx.root), ctx.day.obsid, pair, label]
+    def step(name, *extra):
+        return lambda ctx, pair: ["python", "-m", "qs.steps", name, str(ctx.root), ctx.day.obsid, pair, *extra]
 
     return [
-        Stage("pc_self", COLUMN, "pair", _base, "pc_run", run("self")),
-        Stage("pc_noself", COLUMN, "pair", _noself_needs, "pc_run", run("noself")),
-        Stage("pc_check", COLUMN, "pair", _check_needs, "pc_check",
-              lambda ctx, pair: ["python", "-m", "qs.steps", "pc_check", str(ctx.root), ctx.day.obsid, pair]),
+        Stage("pc_self", COLUMN, "pair", _base, "pc_run", step("pc_run", "self")),
+        Stage("pc_check", COLUMN, "pair", _check_needs, "pc_check", step("pc_check")),
+        Stage("pc_qa", COLUMN, "pair", _qa_needs, "pc_qa", step("pc_qa")),
     ]

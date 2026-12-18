@@ -1,0 +1,228 @@
+# Fix library of the quiet-Sun pipeline (André, 11 December 2026).
+#
+# Every problem solved by hand on 1, 3 and 4 December 2015 (and in earlier
+# P-AIRCARS runs) is an entry here, so the pipeline treats it the same way on
+# every observation. Read by scripts/calculon/qs/fixes.py.
+#
+# kind
+#   preventive  always part of the recipe; listed so the page can say so
+#   reactive    acted on when its symptom is seen
+#   check       its symptom is reported (page, fixes.md); no automatic action
+#   inactive    from a method no longer in the pipeline, or not yet testable
+# symptom (any one matches)
+#   log         regular expressions searched in the stage log and, for
+#               P-AIRCARS stages, the P-AIRCARS main log
+#   slurm       Slurm end states of the stage job (sacct): OUT_OF_MEMORY, TIMEOUT, ...
+#   tests       test ids of solarburst.qa (docs/qa-tests.md) that failed
+# action (reactive entries)
+#   retry       resubmit the stage once more, unchanged
+#   more        resubmit with more resources: mem and time factors for the
+#               stage job; mem_frac and walltime for P-AIRCARS's own jobs
+#   none        record only
+# limit         times the action may be applied to one stage of one day
+#
+# A failed stage that matches no entry is not retried: it is listed under
+# "New problems" in ~/qs/fixes.md for André.
+# Adding or changing an entry that changes the data needs a new recipe version.
+
+- id: F1
+  title: Time range inside the data
+  source: 1 and 4 Dec 2015, hand-set ranges past the ends of the MS
+  kind: preventive
+  symptom:
+    log: ['Please provide valid time range']
+    tests: [D03]
+  cause: confirmed; P-AIRCARS drops 4 s at each end when it splits the data
+  remedy: TRANGE is the MS interior minus the 4 s quack and a 1.5 s margin, derived per day (derive.py)
+  action: none
+
+- id: F2
+  title: Out of memory
+  source: 0.25 s burst runs (flagging workers killed at --mem_frac 0.05)
+  kind: reactive
+  symptom:
+    slurm: [OUT_OF_MEMORY]
+    log: ['oom-kill', 'Out Of Memory', 'OUT_OF_MEMORY', 'KilledWorker']
+  cause: confirmed
+  remedy: rerun once with the stage job's memory doubled and P-AIRCARS --mem_frac 0.20
+  action: more
+  more: {mem: 2, mem_frac: 0.20}
+  limit: 1
+
+- id: F20
+  title: Wall time reached
+  source: 4 Dec 2015 full Stokes runs (up to 23:59 asked)
+  kind: check
+  symptom:
+    slurm: [TIMEOUT]
+    log: ['DUE TO TIME LIMIT']
+  cause: the run needs more than the 24 h the cpu-daily partition allows
+  remedy: not retried (more time is not possible); split the scan or the pair by hand
+  action: none
+
+- id: F3
+  title: Prefect database timeouts
+  source: 9 Oct 2026
+  kind: preventive
+  symptom:
+    log: ['asyncpg\S*TimeoutError', '500 Internal Server Error']
+  cause: confirmed; default database timeouts too short for the shared Postgres
+  remedy: Prefect DB connect 60 s, query 120 s (~/paircars/env.sh); a run that still hits it is retried once
+  action: retry
+  limit: 1
+
+- id: F4
+  title: Postgres hung
+  source: 15-20 Oct 2026 (BeeGFS I/O error)
+  kind: check
+  symptom:
+    log: ['httpx.ReadTimeout']
+  cause: confirmed on 20 Oct; Recv-Q full on port 5260
+  remedy: restart the Prefect server, then resubmit (by hand; docs/calculon-paircars.md)
+  action: none
+
+- id: F5
+  title: calculon sinfo wrapper
+  source: 7 Oct 2026
+  kind: preventive
+  symptom:
+    log: ['Invalid job format specification']
+  cause: confirmed; P-AIRCARS calls sinfo without the cluster flag
+  remedy: ~/paircars/bin/sinfo first on PATH (env.sh)
+  action: none
+
+- id: F6
+  title: Patched P-AIRCARS
+  source: Oct and Dec 2026
+  kind: preventive
+  symptom: {}
+  cause: confirmed; upstream needed fixes on calculon (Prefect config path, CPU accounting, selfcal_leakage, crossphase tables on rerun, calibrator flags kept, time ranges built once)
+  remedy: calculon-new install (ddd88cb + 5 patches); version recorded per run
+  action: none
+
+- id: F7
+  title: False primary-beam failure
+  source: Oct 2026
+  kind: reactive
+  symptom:
+    log: ['Primary beam correction is failed']
+  cause: confirmed; the GIF step fails after the corrected FITS are written
+  remedy: the run is accepted when the helioprojective FITS exist (pc_run counts them)
+  action: none
+
+- id: F8
+  title: Hung P-AIRCARS run
+  source: 24 Oct 2026 (Dask worker segfault in "Spliting target")
+  kind: reactive
+  symptom:
+    log: ['P-AIRCARS log silent for']
+  cause: confirmed; worker segfault, then P-AIRCARS waits until the wall time
+  remedy: watchdog in burst_series.sh cancels and restarts P-AIRCARS once; if that also hangs, the stage is retried once
+  action: retry
+  limit: 1
+
+- id: F9
+  title: Calibrator sky model
+  source: 1 and 4 Dec 2015 (point-source model moved Cen A by 256 arcsec)
+  kind: preventive
+  symptom:
+    tests: [C07, I07]
+  cause: confirmed
+  remedy: sky model from GGSM through hyperdrive (P-AIRCARS default); C07 checks the calibrator position
+  action: none
+
+- id: F10
+  title: Calibrator delay centre
+  source: 1, 3, 4 Dec 2015 (delay centre 2.7 deg from NGC 5128)
+  kind: preventive
+  symptom: {}
+  cause: confirmed
+  remedy: the calibrator self-check image is centred on the catalogue position (cal_selfcheck.py)
+  action: none
+
+- id: F11
+  title: Calibrator flags lost
+  source: 4 Dec 2015, 98.56 MHz 1.27 times 97.28 MHz
+  kind: check
+  symptom:
+    tests: [C02, C03, C05, S02, S03, I05]
+  cause: confirmed for C02 (P-AIRCARS reset the flags before bandpass round 2; kept since patch bb30cde). C03 (interference not flagged) not confirmed on other days
+  remedy: band marked poor with the test values; flagging new interference in a calibrator copy and rerunning is by hand for now
+  action: none
+
+- id: F12
+  title: Noisy 10 s frames
+  source: 4 Dec 2015, 131.84 MHz first two frames
+  kind: inactive
+  symptom: {}
+  cause: not confirmed
+  remedy: needs the frame test (K7), not written yet
+  action: none
+
+- id: F13
+  title: Distant calibrator
+  source: 12 July 2014 (5.4 h)
+  kind: check
+  symptom: {}
+  cause: the instrument may change between calibrator and Sun
+  remedy: the time to the calibrator (catalogue cal_dt_h) is shown on the page
+  action: none
+
+- id: F14
+  title: AOFlagger in the conversion
+  source: 2 Dec 2026 ASVO jobs
+  kind: preventive
+  symptom:
+    tests: [D01]
+  cause: confirmed
+  remedy: data without --no-rfi are rejected (derive); a NAS tar is never re-requested
+  action: none
+
+- id: F15
+  title: 3C444 solve divergence (DP3)
+  source: 3 Dec 2015, Rapthor path
+  kind: inactive
+  symptom: {}
+  cause: not confirmed
+  remedy: min uv 300 lambda; only if C07 shows it in P-AIRCARS
+  action: none
+
+- id: F16
+  title: Attenuation scaling
+  source: 3 Dec 2015, Rapthor raw path
+  kind: inactive
+  symptom: {}
+  cause: confirmed for the raw path; P-AIRCARS applies it (I02 would show it)
+  remedy: none needed in P-AIRCARS
+  action: none
+
+- id: F17
+  title: Rapthor-specific
+  source: 1 Dec 2015
+  kind: inactive
+  symptom: {}
+  cause: Rapthor is no longer in the pipeline
+  remedy: none
+  action: none
+
+- id: F18
+  title: Broken tiles half flagged
+  source: 4 Dec 2015, test D04 (18 Dec 2026)
+  kind: check
+  symptom:
+    tests: [D04]
+  cause: confirmed; flag_badants flags a tile only where it is ANTENNA1
+  remedy: patch ready (branch calculon-badants, 8315e5adf), not installed; André decides. Not a reason to mark a band poor (recipe quality.not_poor)
+  action: none
+
+- id: F19
+  title: Job ended without a result
+  source: controller, Nov 2026 (node failure, cancel)
+  kind: reactive
+  symptom:
+    log: ['ended without a result', 'NODE_FAIL', 'CANCELLED']
+    slurm: [NODE_FAIL, CANCELLED]
+  cause: node failure or a cancel
+  remedy: retried once
+  action: retry
+  limit: 1
