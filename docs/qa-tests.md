@@ -105,10 +105,12 @@ software test · walkthrough B2.5
 **What.** in the calibrated Sun data the pipeline images, the share of
 flagged data of every tile the metafits marks as flagged.
 
-**Why.** the walkthrough found in the code that all flags of the Sun data are
-removed at the start, including those of the broken tiles, and that broken
-tiles are flagged again only in some rows (not confirmed by a test). A
-broken tile left in the data adds noise and errors to every map.
+**Why.** a broken tile left in the data adds noise and errors to every map.
+P-AIRCARS (flag_badants in paircars/utils/flagging.py, at ddd88cb and
+f49ba16) flags a broken tile only in the rows where it is the first
+antenna of the baseline (ANTENNA1), not where it is the second. A tile
+with index i out of n is then flagged in about (n - i) / n of its data.
+Found by this test on 4 December 2015: 10 broken tiles, flagged 14-87 %.
 
 **Passes when.** every tile flagged in the metafits has at least
 calibrator.channel_flagged_fraction of its data flagged.

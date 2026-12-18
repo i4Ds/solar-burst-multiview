@@ -29,9 +29,30 @@ These do not depend on the patch.
 | Test | Result | What it means |
 |---|---|---|
 | D02 resolution | Sun data 0.5 s / 160 kHz | These test runs used data averaged to 160 kHz; the archive recipe asks for 40 kHz. Not a bug. |
-| D04 broken tiles flagged | the 10 tiles the metafits marks as broken are flagged in only 14–87 % of the calibrated Sun data | Broken tiles go into the Sun images. This supports the walkthrough's B2.5 suspicion; the code line responsible is not confirmed. |
+| D04 broken tiles flagged | the 10 tiles the metafits marks as broken are flagged in only 14–87 % of the calibrated Sun data | A P-AIRCARS bug, confirmed: see below. |
 | I09 image size | 97.28 MHz map is 290 × 290 pixels; the log asks for 294 × 294 | Known from the walkthrough; cause not confirmed. |
 | I10 beam-corrected map shifted | the Sun moves by 1.0–2.2 pixels (about 1–2′) between a map and its beam-corrected version, with the same grid header | Known from the walkthrough (one pixel); now measured. Cause not confirmed. |
+
+## D04: why broken tiles are only partly flagged
+
+P-AIRCARS reads the broken tiles from the metafits correctly (the log lists all 10, and 11 for the calibrator observation). It then flags them with `flag_badants` (`paircars/utils/flagging.py:156-158`), which sets the flag only in rows where the tile is the first antenna of the baseline (`ANTENNA1 == tile`). In rows where it is the second antenna, it stays unflagged.
+
+A baseline is stored once, with the lower tile index first. A tile with index i out of 128 is the first antenna in 128 − i of its rows. So tiles early in the list are almost fully flagged, tiles late in the list hardly at all. The calibrated Sun data, 98.56 MHz:
+
+| Tile | Index | Flagged where first antenna | Flagged where second antenna | All its data (predicted by (128 − i)/128) |
+|---|---|---|---|---|
+| Tile034 | 19 | 100 % | 9 % | 87 % (85 %) |
+| Tile075 | 52 | 100 % | 8 % | 63 % (59 %) |
+| Tile121 | 88 | 100 % | 10 % | 38 % (31 %) |
+| Tile166 | 125 | 100 % | 12 % | 14 % (2 %) |
+
+The ~10 % flagged as second antenna comes from the other flagging (interference search, quack). The same function runs on the calibrator: its bandpass has solutions for all broken tiles (none flagged); the self-calibration gains flag 40 % of them.
+
+Before P-AIRCARS, the input data have no flags on these tiles (Sun and calibrator, as converted with Birli and AOFlagger off), so P-AIRCARS is the only place they are flagged.
+
+What it does to the maps is not measured: that needs a rerun with the tiles fully flagged, and 4 December is not rerun. The gains of the broken tiles look ordinary (bandpass 0.75 against 0.72, self-cal 0.94 against 1.00), so the effect may be small. Not confirmed.
+
+The fix is one line: flag rows where `ANTENNA1 == tile` or `ANTENNA2 == tile`. It would be a 6th patch to P-AIRCARS; upstream changes go through André.
 
 ## Passed in both runs
 
