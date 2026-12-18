@@ -18,7 +18,8 @@ done_elsewhere:
   - 1133236216   # 4 December 2015 (CASA session)
 
 limits:
-  asvo_outstanding: 0       # conversion jobs submitted and not yet downloaded (0: no new ASVO requests)
+  asvo_running: 3           # ASVO jobs on the account not yet finished, any origin (André, 18 Dec 2026)
+  asvo_outstanding: 3       # controller's jobs submitted and not yet downloaded
   downloads: 3
   days_active: 3            # days between extraction and clean-up
   cpus: 768                 # all qs jobs together (P-AIRCARS workers not counted)

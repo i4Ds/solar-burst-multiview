@@ -167,15 +167,32 @@ class Controller:
             self.note(f"disk floor: scratch {s:.1f} TB, NAS {n:.1f} TB free; no new data")
         return ok
 
-    def asvo_list(self) -> dict:
+    def asvo_list(self) -> dict | None:
+        """All jobs of the ASVO account (giant-squid list), or None if the list
+        could not be read. Read once per tick."""
         if self.asvo is None:
             f = os.environ.get("QS_FAKE_ASVO")
             if self.dry or f:
-                self.asvo = json.loads(Path(f).read_text()) if f and Path(f).exists() else {}
+                txt = Path(f).read_text() if f and Path(f).exists() else "{}"
+                self.asvo = False if txt.strip() == "UNREADABLE" else json.loads(txt)   # tests
             else:
                 raw = self._giant_squid(["list", "--json"])
-                self.asvo = json.loads(raw[raw.index("{"):]) if "{" in raw else {}
-        return self.asvo
+                try:   # the JSON is followed by Singularity log lines
+                    self.asvo = json.JSONDecoder().raw_decode(raw[raw.index("{"):])[0]
+                except ValueError:
+                    self.note(f"ASVO job list not readable: {raw.strip()[-200:]}")
+                    self.asvo = False
+        return self.asvo if self.asvo is not False else None
+
+    ASVO_DONE = ("Ready", "Error", "Expired", "Cancelled")
+
+    def asvo_running(self) -> int | None:
+        """Jobs on the ASVO account not yet finished (queued or being converted),
+        whoever submitted them. None if the account list could not be read."""
+        jobs = self.asvo_list()
+        if jobs is None:
+            return None
+        return sum(1 for v in jobs.values() if str(v.get("jobState")) not in self.ASVO_DONE)
 
     def _giant_squid(self, args: list[str]) -> str:
         env = dict(os.environ, MWA_ASVO_API_KEY=(Path.home() / ".config/mwa_asvo/api_key").read_text().strip())
@@ -211,6 +228,12 @@ class Controller:
             # Rule (André, 3 December 2026): data already on the NAS are never requested again.
             if not self.dry and self.on_nas(obsid):
                 return "on_nas"
+            # Rule (André, 18 December 2026): at most limits.asvo_running jobs on ASVO
+            # at the same time, counted on the account itself; nothing is submitted
+            # when the account cannot be read.
+            running = self.asvo_running()
+            if running is None or running >= self.cfg["limits"]["asvo_running"]:
+                return "waiting"
             if self.asvo_outstanding() >= self.cfg["limits"]["asvo_outstanding"] or not self.disk_ok():
                 return "waiting"
             params = self.r["data"]["asvo_params"]
@@ -228,12 +251,15 @@ class Controller:
                 job = m[-1]
             write_json(p, {"job": job, "params": params, "state": "submitted",
                            "submitted": time.strftime("%Y-%m-%dT%H:%M:%S")})
+            if self.asvo:   # count it at once, so one tick cannot pass the limit
+                self.asvo[str(job)] = {"jobId": job, "obsid": obsid, "jobState": "Queued"}
             self.note(f"ASVO job {job} submitted for {obsid}")
             return "waiting"
         if a.get("state") == "downloaded":
             return "ready"
-        j = self.asvo_list().get(str(a["job"])) or next(
-            (v for v in self.asvo_list().values() if str(v.get("jobId")) == str(a["job"])), None)
+        jobs = self.asvo_list() or {}      # unreadable this tick: keep waiting
+        j = jobs.get(str(a["job"])) or next(
+            (v for v in jobs.values() if str(v.get("jobId")) == str(a["job"])), None)
         if j is None:
             return "waiting"
         a["state"] = j["jobState"]
@@ -445,6 +471,20 @@ class Controller:
                         shutil.rmtree(ms, ignore_errors=True)
                     self.note(f"calibrator {cal}: scratch MSs removed")
 
+    def asvo_line(self) -> str:
+        """One line on the ASVO account for status.md, read every tick."""
+        jobs = self.asvo_list()
+        lim = self.cfg["limits"]["asvo_running"]
+        if jobs is None:
+            return "ASVO: job list not readable this tick; nothing submitted."
+        run = {k: v for k, v in jobs.items() if str(v.get("jobState")) not in self.ASVO_DONE}
+        line = f"ASVO: {len(run)} job(s) running (limit {lim})"
+        if run:
+            line += ": " + ", ".join(f"{k} {v.get('obsid', '')} {v.get('jobState')}" for k, v in sorted(run.items()))
+        if len(run) > lim:
+            line += f". **Over the limit of {lim}**: jobs not submitted by the controller? No new requests until below."
+        return line + "."
+
     def write_status(self, report: dict) -> None:
         sd = self.cfg["status_dir"]
         write_json(sd / "status.json", {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "recipe": self.r["version"],
@@ -468,7 +508,9 @@ class Controller:
         n = {}
         for rep in report.values():
             n[rep["phase"]] = n.get(rep["phase"], 0) + 1
-        rows += ["", "Totals: " + ", ".join(f"{k} {v}" for k, v in sorted(n.items())), "", "## This tick", ""]
+        rows += ["", "Totals: " + ", ".join(f"{k} {v}" for k, v in sorted(n.items()))]
+        rows += ["", self.asvo_line()]
+        rows += ["", "## This tick", ""]
         rows += [f"- {line}" for line in self.lines] or ["- nothing new"]
         (sd / "status.md").write_text("\n".join(rows) + "\n")
         with open(sd / "controller.log", "a") as f:

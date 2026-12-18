@@ -33,6 +33,7 @@ def run(tmp: Path, only=None, squeue=()):
     os.environ["QS_FAKE_SQUEUE"] = str(tmp / "squeue")
     c = Controller(dry=True, only=only)
     c.cfg["limits"]["asvo_outstanding"] = 3     # test the logic, not the live (possibly paused) limit
+    c.cfg["limits"]["asvo_running"] = 3
     rep = c.tick()
     return c, rep
 
@@ -155,6 +156,27 @@ def main() -> int:
     c, rep = run(tmp, only=[h])
     assert not (root / h / "asvo.json").exists(), "held day must not go to ASVO"
     assert not any(h in " ".join(x) for x in c.submitted), c.submitted
+
+    # 11. at most 3 ASVO jobs running on the account, whoever submitted them;
+    #     nothing submitted when the account list cannot be read
+    n = next(o for o, d in days.items() if d.year == 2015 and d.cal and o not in (a, b, sun)
+             and not (root / o / "asvo.json").exists())
+    for o in (n, days[n].cal):
+        mark(root, o, "locate")
+        (root / o / "source.json").write_text(json.dumps({"tar": None}))
+    others = {str(900 + i): {"jobId": 900 + i, "obsid": 1, "jobState": st, "files": []}
+              for i, st in enumerate(["Queued", "Processing", "Preprocessing", "Ready", "Error"])}
+    (tmp / "asvo.json").write_text(json.dumps(others))
+    c, rep = run(tmp, only=[n])
+    assert not (root / n / "asvo.json").exists(), "3 jobs running: no new ASVO request"
+    assert any("3 job(s) running (limit 3)" in l for l in (Path(c.cfg["status_dir"]) / "status.md").read_text().splitlines())
+    (tmp / "asvo.json").write_text("UNREADABLE")
+    c, rep = run(tmp, only=[n])
+    assert not (root / n / "asvo.json").exists(), "account unreadable: no new ASVO request"
+    del others["900"]
+    (tmp / "asvo.json").write_text(json.dumps(others))
+    c, rep = run(tmp, only=[n])
+    assert (root / n / "asvo.json").exists(), "2 running: one new request allowed"
 
     print(f"ALL CONTROLLER TESTS PASSED ({tmp})")
     return 0
