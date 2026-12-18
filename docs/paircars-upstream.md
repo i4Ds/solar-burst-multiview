@@ -1,6 +1,6 @@
 # P-AIRCARS pull requests (draft)
 
-Not sent. Four local branches in `~/Projects/P-AIRCARS`. Branches 1–3 are based on
+Not sent. Five local branches in `~/Projects/P-AIRCARS`. Branches 1–3 are based on
 upstream `fa4aa91` (master, 1 Oct 2026). Nothing has been pushed.
 
 Copy one title and one body into GitHub when you open that pull request.
@@ -113,19 +113,36 @@ calibrator bandpass has no solution at 98.80 and 98.96 MHz (before: 127 and
 13 tiles, solved from interference). The ratio of the two final images is
 then 0.99 (27.78 / 28.07 kJy, flux within 2 solar radii), instead of 1.27.
 
+## 5. Time ranges built once
+
+Branch `upstream/timeranges-once`, based on upstream `cb89ca6` (master,
+17 Dec 2026). Commit `177d002`. Not sent; it waits for André's review.
+
+**Title:** Build the snapshot time ranges once, not once per time step
+
+**Body:**
+
+`get_timeranges` (`utils/ms_metadata.py`) builds the list of snapshot time
+ranges inside a second loop, `for j in range(len(all_times))`. `j` is never
+used, so the same list is built once for every time step of the scan.
+
+For an MWA scan of 580 time steps with 5 snapshots (Sun 1133236216,
+4 Dec 2015) the function returns 2900 ranges instead of 5. The data
+selected are the same, so results do not change. The cost is about 6000
+extra time conversions: seconds on a normal Linux machine, but about 40
+minutes on a Mac running the x86 container under emulation.
+
+The change removes the unused loop. On that scan the function now returns
+the 5 ranges in 2.3 s in the Mac container. A test with a simulated
+580-step scan and five sets of arguments gives the same distinct ranges as
+before, in the same order.
+
 ## Left out
 
 * The GIF step can say that primary-beam correction failed when the PNGs
   have different sizes, even though the corrected FITS files were written.
   No patch.
 * Calculon's `sinfo` wrapper is a site script, not P-AIRCARS.
-* `get_timeranges` (`utils/ms_metadata.py`, fd52fd4) builds the snapshot list
-  once per time step: the loop over snapshots sits inside
-  `for j in range(len(all_times))`, and `j` is never used. For the 4 Dec 2015
-  Sun MS (580 steps, 5 snapshots) it returns 2900 ranges instead of 5. The
-  selection is the same, so results do not change, but it costs about 6000
-  time conversions: seconds on calculon, about 40 minutes in the Mac container
-  (x86 emulation). Fix: drop the outer loop. Backlog, no patch yet (12 Dec 2026).
 
 With these patches, a 4 s image of the type III burst at 143.4 MHz
 (2022-09-30 04:28:44) had peak/rms 312, against 70 with the calibrator
