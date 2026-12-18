@@ -22,7 +22,7 @@ Neither replaces the other; `env.sh` picks one per shell or script:
 | `PAIRCARS_VERSION` | Clone | Env | Git tag |
 |---|---|---|---|
 | `old` | `~/paircars/P-AIRCARS`, branch `calculon-fixes` | `paircars_env` | `calculon-old`: `fa4aa91` (1 Oct) + 4 patches |
-| `new` (default since 17 Dec 2026) | `~/paircars/P-AIRCARS-upstream`, branch `calculon-upstream` | `paircars_up_env` | `calculon-new`: upstream `ddd88cb` (6 Nov) + 4 patches |
+| `new` (default since 17 Dec 2026) | `~/paircars/P-AIRCARS-upstream`, branch `calculon-upstream` | `paircars_up_env` | `calculon-new`: upstream `ddd88cb` (6 Nov) + 5 patches |
 | `pypi` | none (PyPI 3.0.6) | `paircars` | none |
 
 ```bash
@@ -44,7 +44,10 @@ Without it, the first Cen A bandpass round removed every flag, hand-set interfer
 and broken tiles included (walkthrough B3.4); for 4 Dec 2015 this made 98.56 MHz 27 % too bright.
 Runs started before 17 Dec 2026 12:50 CET lack it. The state before is tagged
 `calculon-new-20261217-before-keepflag`. The same change for upstream waits in
-[paircars-upstream.md](paircars-upstream.md) (PR 4, not sent). `1dd4535` (Prefect config path) is fixed
+[paircars-upstream.md](paircars-upstream.md) (PR 3, not sent). A fifth patch, `f49ba16` (18 Dec 2026), makes `get_timeranges` build the self-calibration snapshot
+times once instead of once per time step (5 ranges instead of 2900 for 4 Dec 2015). Results do not change;
+on calculon the call takes 11 s, mostly opening the file. The state before is tagged
+`calculon-new-20261218-before-timeranges`; upstream draft in PR 4. `1dd4535` (Prefect config path) is fixed
 upstream and was dropped. Upstream between the two also fixed the GIF error at the
 end of primary-beam correction, reworked the Slurm code (new datadir/configdir
 layout), and downloads the interpolated beam files from Zenodo instead of making
