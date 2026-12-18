@@ -256,7 +256,7 @@ def image_time(run, lim):
         raise Skip("no --timerange given")
     out = []
     for ch in run.channels:
-        for p in run.images(ch):
+        for p in run.images(ch) or run.pbcor_images(ch):   # older runs keep only pbcor
             t = read_map(p).time
             ok = req[0] <= t <= req[1]
             out.append(Result(PASS if ok else FAIL, f"ch {ch} {p.name}", t.isot[11:22],
@@ -285,7 +285,7 @@ def image_size(run, lim):
         if not m:
             continue
         want = tuple(int(x) for x in m[-1])
-        for p in run.images(ch):
+        for p in run.images(ch) or run.pbcor_images(ch):   # same grid after beam correction
             h = read_map(p).header
             got = (int(h["NAXIS1"]), int(h["NAXIS2"]))
             out.append(Result(PASS if got == want else FAIL, f"ch {ch} {p.name}", f"{got[0]}×{got[1]}",
@@ -328,6 +328,8 @@ def pbcor_aligned(run, lim):
             d = float(np.hypot(xb - xa, yb - ya))
             out.append(Result(PASS if d <= tol else FAIL, where, round(d, 2), f"≤ {tol}", "pixels",
                               f"shift x {xb - xa:+.2f}, y {yb - ya:+.2f} pixels"))
+    if not out and not any(run.images(ch) for ch in run.channels):
+        raise Skip("the run kept no maps before beam correction (older P-AIRCARS)")
     return out
 
 

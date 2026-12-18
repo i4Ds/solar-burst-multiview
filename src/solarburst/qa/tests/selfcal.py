@@ -28,7 +28,7 @@ def selfcal_finished(run, lim):
     for ch in run.channels:
         stem = f"selfcal_{run.sun_obsid}_ch_{ch}_t_"
         need = [".intselfcal_succeed_" + stem] + ([".polselfcal_succeed_intselfcal_" + stem] if _polarised(run) else [])
-        missing = [n.strip("._").split("_")[0] for n in need if not list(run.work_target.glob(n + "*"))]
+        missing = [n.strip("._").split("_")[0] for n in need if not run.work_glob(n + "*")]
         out.append(Result(FAIL if missing else PASS, f"ch {ch}", not missing, "all markers present", "",
                           ("missing: " + ", ".join(missing)) if missing else ""))
     return out
@@ -77,6 +77,8 @@ def pair_ratio_through_steps(run, lim):
                                  f"ratio {ratios[0]:.3f} at {names[0]}, {ratios[i]:.3f} at {names[i]}",
                                  {"steps": dict(zip(names, [round(x, 4) for x in ratios]))})
         out.append(res)
+    if not out and not any(run.selfcal_step_images(ch) for ch in run.channels):
+        raise Skip("the run kept no self-calibration round images (older P-AIRCARS)")
     return out
 
 

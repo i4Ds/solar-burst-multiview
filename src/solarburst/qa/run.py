@@ -88,11 +88,26 @@ class Run:
         return self.out_date_dir / f"{self.sun_obsid}_target"
 
     @cached_property
-    def work_target(self) -> Path:
-        d = sorted((self.work_dir / self.out_date_dir.name).glob(f"{self.sun_obsid}_*_target"))
+    def work_targets(self) -> list[Path]:
+        """The work folders of every P-AIRCARS attempt of this run, newest first. A
+        rerun reuses what an earlier attempt solved (self-calibration tables, for
+        example) and then keeps no trace of it in its own folder."""
+        d = sorted((self.work_dir / self.out_date_dir.name).glob(f"{self.sun_obsid}_*_target"), reverse=True)
         if not d:
             raise FileNotFoundError(f"no work target folder in {self.work_dir / self.out_date_dir.name}")
-        return d[-1]
+        return d
+
+    @property
+    def work_target(self) -> Path:
+        return self.work_targets[0]
+
+    def work_glob(self, pattern: str) -> list[Path]:
+        """Matches of pattern in the newest work folder that has any."""
+        for d in self.work_targets:
+            hit = sorted(d.glob(pattern))
+            if hit:
+                return hit
+        return []
 
     @property
     def logs(self) -> Path:
@@ -175,7 +190,7 @@ class Run:
     def cal_bandpass_rounds(self, chan: int) -> list[Path]:
         """The calibrator bandpass of each solving round, in the work folder
         (the final table in out/ has its flagged channels filled in)."""
-        return sorted(self.work_target.glob(f"calibrator_*_ch_{chan}_t_*_round_*.bcal"))
+        return self.work_glob(f"calibrator_*_ch_{chan}_t_*_round_*.bcal")
 
     def cal_crossphase(self, chan: int) -> Path | None:
         p = self.out_date_dir / "calibrators" / "caltables"
@@ -205,7 +220,8 @@ class Run:
         return self._by_freq("pbcor_images", chan)
 
     def hpc_images(self, chan: int) -> list[Path]:
-        return self._by_freq("final_hpcs", chan)
+        """Helioprojective maps: final_hpcs/ since P-AIRCARS ddd88cb, pbcor_hpcs/ before."""
+        return self._by_freq("final_hpcs", chan) or self._by_freq("pbcor_hpcs", chan)
 
     def selfcal_step_images(self, chan: int) -> list[tuple[str, Path]]:
         """(step name, image) through the self-calibration, in pipeline order:
@@ -213,8 +229,8 @@ class Run:
         out = []
         for kind, pat in (("intensity", "intselfcal_*_selfcal_{k}_I_image.fits"),
                           ("polarisation", "polselfcal_*_selfcal_{k}_IQUV_image.fits")):
-            d = next(iter(sorted(self.work_target.glob(f"selfcal_{self.sun_obsid}_ch_{chan}_t_*_selfcal_"
-                                                        f"{'int' if kind == 'intensity' else 'pol'}"))), None)
+            d = next(iter(self.work_glob(f"selfcal_{self.sun_obsid}_ch_{chan}_t_*_selfcal_"
+                                         f"{'int' if kind == 'intensity' else 'pol'}")), None)
             if d is None:
                 continue
             k = 0
