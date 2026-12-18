@@ -28,13 +28,18 @@ def fake_derive(root: Path, obsid: str, pairs: list[str]) -> None:
     (root / obsid / "raw").mkdir(exist_ok=True)
 
 
-def run(tmp: Path, only=None, squeue=()):
+def run(tmp: Path, only=None, squeue=(), gate=None, ready_ahead=6):
     from qs.controller import Controller
     (tmp / "squeue").write_text(" ".join(squeue))
     os.environ["QS_FAKE_SQUEUE"] = str(tmp / "squeue")
     c = Controller(dry=True, only=only)
     c.cfg["limits"]["asvo_outstanding"] = 3     # test the logic, not the live (possibly paused) limit
     c.cfg["limits"]["asvo_running"] = 3
+    c.cfg["limits"]["days_active"] = 3
+    c.cfg["limits"]["days_ready_ahead"] = ready_ahead
+    if gate is not None:
+        c.cfg["gate"] = gate
+        c.cfg["done_elsewhere"] = []
     rep = c.tick()
     return c, rep
 
@@ -196,6 +201,28 @@ def main() -> int:
     assert sub and "--mem=8G" in sub[0], sub
     from qs.steps import _pc_options
     assert "--mem_frac 0.2" in _pc_options(root, o13, "pc_self@62-63"), _pc_options(root, o13, "pc_self@62-63")
+
+    # 14. fetch ahead is independent of processing: 3 days processing, 2 downloaded and
+    #     waiting; the days after them still get their ASVO requests
+    used = {sun, cal, nocal, o13}
+    q = [d for d in days.values() if d.cal and d.obsid not in used and d.cal not in used][:8]
+    assert len({d.cal for d in q}) == len(q), "test needs distinct calibrators"
+    for d in q[:3]:                                        # processing
+        for o in (d.obsid, d.cal):
+            for k in ("locate", "extract", "derive"):
+                mark(root, o, k)
+            fake_derive(root, o, ["84-85"])
+    for d in q[3:5]:                                       # downloaded, waiting
+        for o in (d.obsid, d.cal):
+            mark(root, o, "locate")
+            (root / o).mkdir(parents=True, exist_ok=True)
+            (root / o / "source.json").write_text(json.dumps({"tar": f"{root}/{o}/x_ms.tar"}))
+    c, rep = run(tmp, only=None, gate=[d.obsid for d in q])
+    assert all(rep[d.obsid]["phase"] == "ready" for d in q[3:5]), {d.obsid: rep[d.obsid]["phase"] for d in q}
+    assert rep[q[5].obsid]["phase"] == "fetching", rep[q[5].obsid]
+    # with days_ready_ahead reached, no new requests
+    c, rep = run(tmp, only=None, gate=[d.obsid for d in q], ready_ahead=2)
+    assert rep[q[5].obsid]["phase"] == "queued", rep[q[5].obsid]
 
     print(f"ALL CONTROLLER TESTS PASSED ({tmp})")
     return 0

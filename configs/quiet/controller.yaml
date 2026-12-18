@@ -22,6 +22,7 @@ limits:
   asvo_outstanding: 3       # controller's jobs submitted and not yet downloaded
   downloads: 3
   days_active: 3            # days between extraction and clean-up
+  days_ready_ahead: 6       # days fully downloaded, waiting for processing (about 150 GB each)
   cpus: 768                 # all qs jobs together (P-AIRCARS workers not counted)
   scratch_free_tb: 10       # pause new ASVO/downloads/extractions below this
   nas_free_tb: 10

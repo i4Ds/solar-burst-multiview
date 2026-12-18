@@ -429,7 +429,7 @@ class Controller:
 
     def tick(self) -> dict:
         report = {}
-        active = prefetch = 0
+        active = prefetch = ready = 0
         for day in self.queue():
             st = State(self.root, day.obsid)
             self.stale_check(day.obsid)
@@ -438,8 +438,21 @@ class Controller:
                 continue
             started = (self.root / day.obsid / "raw").exists()
             if not started and active >= self.cfg["limits"]["days_active"]:
-                # Fetch ahead: locate and ASVO for the next days, no extraction.
-                if prefetch < self.cfg["limits"]["asvo_outstanding"]:
+                # Fetch ahead, independent of the processing: locate, ASVO and download for
+                # the next days, no extraction. Days whose data are all here wait as "ready"
+                # (at most days_ready_ahead, for the disk); they do not hold up the ASVO
+                # requests of the days after them.
+                tars = [read_json(self.root / o / "source.json").get("tar") for o in (day.obsid, day.cal) if o]
+                if all(tars):
+                    on_scratch = any(str(t).startswith(str(self.root)) for t in tars)   # NAS tars cost no disk
+                    if not on_scratch or ready < self.cfg["limits"]["days_ready_ahead"]:
+                        ready += on_scratch
+                        report[day.obsid] = {"phase": "ready", **self.data_summary(day)}
+                    else:
+                        report[day.obsid] = {"phase": "queued"}
+                    continue
+                if prefetch < self.cfg["limits"]["asvo_outstanding"] \
+                        and ready < self.cfg["limits"]["days_ready_ahead"]:
                     prefetch += 1
                     for o in filter(None, (day.obsid, day.cal)):
                         self.data_ready(o, fetch_only=True)

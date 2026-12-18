@@ -6,7 +6,9 @@ P-AIRCARS is the only method (decided 10 December 2026).
 ## Steps per observation
 
 1. **locate**: find the data on the NAS. ASVO only if nothing is there, at most
-   3 ASVO jobs on the account at once.
+   3 ASVO jobs on the account at once. Requests and downloads run ahead of the
+   processing, for the next days in the list. Downloaded days wait as "ready",
+   at most 6 on scratch (`days_ready_ahead`); data on the NAS do not count.
 2. **extract**, **derive**: unpack; read time range, Sun position and reference
    tile from the data. Data converted with AOFlagger on are rejected.
 3. **pc_self**, per channel pair: P-AIRCARS with the calibrator, polarisation
