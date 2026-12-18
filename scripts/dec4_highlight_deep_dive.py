@@ -2,7 +2,7 @@
 """Highlight figure: the step-by-step walkthrough of P-AIRCARS on 4 December 2015 (the deep dive).
 
 Top: one number, the flux ratio 98.56 / 97.28 MHz, followed through the pipeline steps
-     (walkthrough B9 table), for P-AIRCARS as released and fixed.
+     (walkthrough B9 table), with the Cen A hand flags cleared and kept.
 Bottom: where following it back led, reusing the panels of dec4_highlight_lost_flags.py:
 (a) raw Cen A spectrum, the four FM channels in red;
 (b) tiles with a round-2 Cen A bandpass solution per fine channel of coarse channel 77, both runs;
@@ -53,7 +53,7 @@ gs = fig.add_gridspec(2, 3, height_ratios=[1, 1], width_ratios=[1.25, 1.25, 0.9]
 # --- top: the number followed through the steps
 t = fig.add_subplot(gs[0, :])
 x = np.arange(len(STAGES))
-for name, lab in (("original", "P-AIRCARS as released"), ("fixed", "fixed P-AIRCARS (keeps our Cen A flags)")):
+for name, lab in (("original", "Cen A hand flags cleared before the flagging step"), ("fixed", "Cen A hand flags kept")):
     t.plot(x, RATIO[name], "o-", color=COL[name], lw=2.5, ms=9, label=lab)
     other = RATIO["fixed" if name == "original" else "original"]
     for xi, v, o in zip(x, RATIO[name], other):
@@ -64,8 +64,8 @@ t.set_xlim(-0.4, len(STAGES) - 0.4); t.set_ylim(0.9, 1.36)
 t.set_ylabel("brightness ratio\n98.56 MHz / 97.28 MHz")
 t.legend(loc="upper left", fontsize=10)
 t.annotate("the jump points to one step;\nwithin it, to two fine channels (98.80, 98.96 MHz, B7.2);\n"
-           "their Cen A calibration (B3.5) was made from FM radio,\nbecause P-AIRCARS had removed our flags (B3.4)",
-           xy=(3, 1.26), xytext=(1.05, 1.18), fontsize=10, va="center",
+           "their Cen A calibration (B3.5) used the FM radio channels,\nbecause the hand flags were cleared (B3.4)",
+           xy=(3, 1.26), xytext=(0.55, 1.18), fontsize=10, va="center",
            arrowprops=dict(arrowstyle="->", color="0.3"))
 t.set_title("Follow one number through every step: two frequencies 1.3 % apart should give the same quiet Sun",
             fontsize=12)
@@ -88,7 +88,7 @@ a.text(0.02, 0.95, "we flag these four by hand\nbefore the pipeline runs\n(grey:
 
 b = fig.add_subplot(gs[1, 1])
 w = 0.06
-for k, (name, lab) in enumerate((("original", "as released: our flags removed"), ("fixed", "fixed: our flags kept"))):
+for k, (name, lab) in enumerate((("original", "hand flags cleared"), ("fixed", "hand flags kept"))):
     fr, n = tiles_per_channel(RUNS[name])
     b.bar(fr + (k - 0.5) * w, n, w, color=COL[name], label=lab)
     for xv, v in zip(fr, n):
@@ -100,7 +100,7 @@ b.set_xticks(fr); b.set_xticklabels([f"{v + 1e-6:.2f}" for v in fr])
 b.set_ylim(0, 190)
 b.set_xlabel("fine channel of the 98.56 MHz band (MHz); red: FM radio")
 b.set_ylabel("tiles with a calibration solution")
-b.set_title("(b) As released, two channels are\ncalibrated on the interference", fontsize=11)
+b.set_title("(b) With the hand flags cleared, two\nchannels are calibrated on the interference", fontsize=11)
 b.legend(loc="upper left", fontsize=9)
 
 c = fig.add_subplot(gs[1, 2])
@@ -113,10 +113,10 @@ for k, (col, lab) in enumerate((("#1f77b4", "97.28 MHz"), ("#d62728", "98.56 MHz
         c.text(bb.get_x() + bb.get_width() / 2, v + 0.5, f"{v:.1f}", ha="center", fontsize=9)
 for i, n in enumerate(("original", "fixed")):
     c.text(i, 41, f"ratio {FLUX[n][1] / FLUX[n][0]:.2f}", ha="center", weight="bold")
-c.set_xticks(xs); c.set_xticklabels(["as released", "fixed"])
+c.set_xticks(xs); c.set_xticklabels(["flags cleared", "flags kept"])
 c.set_ylim(0, 45); c.set_ylabel("quiet Sun, total flux (kJy)")
 c.legend(loc="lower center", fontsize=9)
-c.set_title("(c) Final image:\nboth bands equal after the fix", fontsize=11)
+c.set_title("(c) Final image:\nboth bands equal with the flags kept", fontsize=11)
 
 fig.suptitle("A step-by-step walkthrough of the P-AIRCARS calibration (4 December 2015)", fontsize=14, y=0.97)
 OUT.mkdir(parents=True, exist_ok=True)
