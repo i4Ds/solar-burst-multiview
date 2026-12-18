@@ -1,7 +1,11 @@
 # P-AIRCARS pull requests (draft)
 
-Not sent. Five local branches in `~/Projects/P-AIRCARS`. Branches 1–3 are based on
-upstream `fa4aa91` (master, 1 Oct 2026). Nothing has been pushed.
+Not sent. Four local branches in `~/Projects/P-AIRCARS`, each based on
+his current master, `cb89ca6` (17 Dec 2026). Nothing has been pushed.
+
+The Slurm branch `upstream/slurm-fixes` was removed on 17 Dec 2026. His master
+of that day (`cb89ca6`) already reads the Prefect file from the data directory
+and registers the CPU-time plugin on Slurm workers.
 
 Copy one title and one body into GitHub when you open that pull request.
 
@@ -14,49 +18,32 @@ login node Ubuntu 24.04, compute nodes Rocky 9. Data: MWA solar observation
 1348547272 (G0002, 2022-09-30), calibrator 3C444 (1348574416), one coarse
 channel.
 
-## 1. Slurm
+## 1. Calibration
 
-Branch `upstream/slurm-fixes`. Commits `7f0b575`, `2a137eb`.
-
-**Title:** Fix Slurm submission and worker CPU accounting
-
-**Body:**
-
-On a Slurm cluster, two things fail on a clean install.
-
-The setup step writes the Prefect settings under the data directory. The
-submission step still looks for that file in the home directory
-(`~/.paircarspipe`). `run-mwa-paircars --cluster` then stops because the
-file is not there.
-
-Every processing step asks each worker how much CPU time it used. That
-bookkeeping is switched on for a run on one machine, and left off for a
-Slurm run. The first Slurm task then crashes. In the log this shows up as
-a failure while splitting the measurement sets.
-
-## 2. Calibration
-
-Branch `upstream/calibration-fixes`. Commits `1cfb717`, `c17da8e`.
+Branch `upstream/calibration-fixes`, based on `cb89ca6`. Commits `fafc1a9`, `6c54c82`.
 
 **Title:** Keep self-cal and calibrator tables when polarisation is off
 
 **Body:**
 
-With `--no_polcal`, two failures throw away a calibration that has already
-succeeded.
+With `--no_polcal` there are two separate bugs.
 
-Self-calibration can finish and then crash while returning its result,
-because a polarisation variable was never created. The pipeline treats
-self-cal as failed and does not apply the solutions.
+Failure 1, at the end of self-calibration. Self-calibration has finished
+and the solutions exist. The function then returns a polarisation result
+that was never created, because polarisation was turned off. That crash
+makes the pipeline report self-calibration as failed, and it does not
+apply the solutions it just made.
 
-On a second run, existing calibrator tables are ignored unless a
-polarisation table is also present. With polarisation off, that table is
-never there. The pipeline reports that calibration failed and continues
-without the calibrator tables.
+Failure 2, on a second run, when the calibrator was already solved. The
+program looks for a bandpass table and a cross-phase table for every
+channel. The cross-phase table is produced only when polarisation
+calibration is on, so with polarisation off the program decides the
+calibrator work is unfinished. It reports that calibration failed and
+continues without using the bandpass tables that are already on disk.
 
-## 3. Commands and the manual
+## 2. Commands and the manual
 
-Branch `upstream/cli-docs`. Commits `fa072ad`, `c22e50d`, `97d3d42`.
+Branch `upstream/cli-docs`, based on `cb89ca6`. Commits `ccc08e7`, `72d6840`, `aa956ef`.
 
 **Title:** Make the commands match the manual
 
@@ -78,45 +65,45 @@ The program and the other manual page use `--target_metafits`. The example
 is corrected. It also notes that a worker asks for 80% of a whole node
 unless `--cpu_frac` and `--mem_frac` are set lower.
 
-## 4. Calibrator flags
+## 3. Calibrator flags
 
-Branch `upstream/keep-calibrator-flags`, based on upstream `ddd88cb` (master,
-6 Nov 2026). Commit `e71c4c8`. Not sent; it waits for André's review.
+Branch `upstream/keep-calibrator-flags`, based on `cb89ca6`. Commit `1d8a407`.
 
-**Title:** Keep existing calibrator flags in post-calibration flagging
+**Title:** Keep flags already set on the calibrator
 
 **Body:**
 
-After the first bandpass solution on the calibrator, `run_postcal_flag`
-(`pipeline/basic_cal.py`) flags outliers in the residual. It calls
-`single_ms_flag` without `restore_flag`. Since commit `75c518e2a`
-(29 Jul 2026, "Flagging stuck is solved") that option defaults to `True`, so
-the call first removes every flag in the calibrator measurement set. The bad
-tiles from the metafits, the bad channels, and any flags set before the run
-are all lost. Only the outliers that rflag finds are flagged again.
+After the first bandpass solution, the pipeline flags outliers in what is
+left of the calibrator. That step starts by clearing every flag already in
+the calibrator measurement set. Bad tiles, bad channels, and any flags set
+before the run are removed. Only the new outliers are flagged.
 
-The calibrator and target flagging in `flows.py` already pass
-`restore_flag=False`. This call was not changed with them. The patch passes
-`restore_flag=False` here too.
+Since 29 July 2026, a flagging step clears every flag already in the
+measurement set unless it is told to keep them. The calibrator is flagged
+before the bandpass, and the target is flagged after calibration, with
+those flags kept. The residual after the first bandpass is flagged without
+that instruction, so the existing flags are removed. This change tells that
+step to keep them (`restore_flag` set to false in `run_postcal_flag`,
+`pipeline/basic_cal.py`).
 
 How we found it: MWA, 4 Dec 2015, Sun 1133236216 with Cen A 1133236576,
 coarse channels 76–77. Four fine channels of Cen A carry FM interference
-(98.00, 98.16, 98.80, 98.96 MHz); we flagged them before the run. After the
-first bandpass round they were unflagged again. The bandpass at 98.80 and
-98.96 MHz was then solved from interference, the Sun came out too faint in
-those channels, and the polarisation self-calibration made them far too
-bright. The final image at 98.56 MHz was 27 % brighter than at 97.28 MHz,
-where the quiet Sun should be equally bright.
+(98.00, 98.16, 98.80, 98.96 MHz). We flagged them before the run. After the
+first bandpass they were unflagged. The bandpass at 98.80 and 98.96 MHz was
+then solved from that interference. The Sun came out too faint in those
+channels, and the polarisation self-calibration made them far too bright.
+The final image at 98.56 MHz was 27 % brighter than at 97.28 MHz, where the
+quiet Sun should be equally bright.
 
-With this patch, and nothing else changed, the hand-set flags survive: the
-calibrator bandpass has no solution at 98.80 and 98.96 MHz (before: 127 and
-13 tiles, solved from interference). The ratio of the two final images is
-then 0.99 (27.78 / 28.07 kJy, flux within 2 solar radii), instead of 1.27.
+With this change and nothing else changed, the hand-set flags remain. The
+calibrator bandpass has no solution at 98.80 and 98.96 MHz. Before, 127 and
+13 tiles had a solution there, solved from the interference. The ratio of
+the two final images is then 0.99 (27.78 / 28.07 kJy, flux within 2 solar
+radii). It was 1.27.
 
-## 5. Time ranges built once
+## 4. Time ranges built once
 
-Branch `upstream/timeranges-once`, based on upstream `cb89ca6` (master,
-17 Dec 2026). Commit `177d002`. Not sent; it waits for André's review.
+Branch `upstream/timeranges-once`, based on `cb89ca6`. Commit `177d002`.
 
 **Title:** Build the snapshot time ranges once, not once per time step
 
