@@ -27,7 +27,7 @@ done
 cp -a "$REPO/configs/quiet" "$REPO/configs/qa" "$B/configs/"
 git -C "$REPO" rev-parse --short HEAD > "$B/COMMIT"
 git -C "$REPO" diff --quiet HEAD -- scripts/calculon src configs || echo "$(cat "$B/COMMIT")+dirty" > "$B/COMMIT"
-chmod +x "$B"/*.sh "$B"/*.sbatch "$B"/qs/*.sbatch
+chmod +x "$B"/*.sh "$B"/qs/*.sbatch
 # burst_series.sh plots with $BIN/make_cube.py and $BIN/montage.py from ~/overnight/bin
 ssh "$HOST" "mkdir -p ~/mwa/qs/bin ~/qs/logs"
 rsync -a --delete "$B/" "$HOST:mwa/qs/bin/"
