@@ -32,6 +32,11 @@ data:
   # (André, 3 December 2026). Targets accept only time_res_s / freq_res_khz.
   calibrator_also_accept:
     - [4.0, 160]
+  # Sun data already on the NAS at these resolutions are used as they are, not
+  # converted again (André, 19 December 2026). New ASVO requests stay at
+  # time_res_s / freq_res_khz.
+  target_also_accept_on_nas:
+    - [0.5, 160]
 
 calibrators:
   # J2000 positions used to centre calibrator images. Catalogue names as in

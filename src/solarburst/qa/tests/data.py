@@ -53,14 +53,16 @@ def resolution(run, lim):
     calibrators). A different conversion would change the time range, the
     smearing and the flags, so results would not be comparable between days.
 
-    Passes when: the Sun data have data.integration_s and data.channel_kHz; the
+    Passes when: the Sun data have data.integration_s and data.channel_kHz (or one
+    of data.sun_also_accept, for data already on the NAS); the
     calibrator data have one of data.calibrator_resolutions (1 % tolerance).
 
     Walkthrough: B2.4 (averaging and the ends of the observation)."""
     from casacore.tables import table
     d = lim["data"]
     out = []
-    for role, mss, ok_list in (("Sun", run.sun_input_ms, [(d["integration_s"], d["channel_kHz"])]),
+    for role, mss, ok_list in (("Sun", run.sun_input_ms, [(d["integration_s"], d["channel_kHz"])]
+                                + [tuple(x) for x in d.get("sun_also_accept", [])]),
                                ("calibrator", run.cal_input_ms, [tuple(x) for x in d["calibrator_resolutions"]])):
         for ms in mss:
             t = ms_times(ms)

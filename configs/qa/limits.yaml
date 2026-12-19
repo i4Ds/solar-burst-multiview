@@ -93,6 +93,7 @@ data:
   quack_s: 4.0             # P-AIRCARS drops this much at each end of the scan
   integration_s: 0.5       # expected conversion of the target
   channel_kHz: 40.0
+  sun_also_accept: [[0.5, 160.0]]   # NAS tars used as they are (André, 19 Dec 2026)
   calibrator_resolutions: [[0.5, 40.0], [4.0, 160.0]]
 
 software:

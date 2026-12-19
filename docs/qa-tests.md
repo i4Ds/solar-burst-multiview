@@ -73,7 +73,8 @@ calibration test · walkthrough B2.2
 calibrators). A different conversion would change the time range, the
 smearing and the flags, so results would not be comparable between days.
 
-**Passes when.** the Sun data have data.integration_s and data.channel_kHz; the
+**Passes when.** the Sun data have data.integration_s and data.channel_kHz (or one
+of data.sun_also_accept, for data already on the NAS); the
 calibrator data have one of data.calibrator_resolutions (1 % tolerance).
 
 **Walkthrough.** B2.4 (averaging and the ends of the observation).
@@ -95,7 +96,7 @@ provide valid time range", after the whole calibration has run.
 
 **Walkthrough.** B2.4 (the ends of the observation).
 
-Code: [src/solarburst/qa/tests/data.py:76](../src/solarburst/qa/tests/data.py#L76)
+Code: [src/solarburst/qa/tests/data.py:78](../src/solarburst/qa/tests/data.py#L78)
 
 ### D04
 
@@ -117,7 +118,7 @@ calibrator.channel_flagged_fraction of its data flagged.
 
 **Walkthrough.** B2.5 (all flags are removed at the start), B3.2, B8.3.
 
-Code: [src/solarburst/qa/tests/data.py:102](../src/solarburst/qa/tests/data.py#L102)
+Code: [src/solarburst/qa/tests/data.py:104](../src/solarburst/qa/tests/data.py#L104)
 
 ## B3. The calibrator
 
