@@ -83,9 +83,9 @@ def step_Cself(work: Path) -> Path:
 
 
 def step_Capply(work: Path, caldir: Path) -> Path:
-    from casatasks import applycal
+    import subprocess
 
-    from solarburst.residual import residual_ms
+    from casatasks import applycal
 
     out = work / "C.ms"
     if (out / ".residual_done").exists():
@@ -100,8 +100,19 @@ def step_Capply(work: Path, caldir: Path) -> Path:
     log(f"applycal {tables}")
     applycal(vis=str(out), gaintable=tables, interp=["linear,linear"] * len(tables),
              applymode="calonly", calwt=[False] * len(tables), flagbackup=False)
-    info = residual_ms(str(out), in_column="CORRECTED_DATA", out_column="RESIDUAL_DATA", window_s=15.0, clip_sigma=5.0)
-    (out / ".residual_done").write_text(json.dumps({"tables": tables, **info}) + "\n")
+    # python-casacore must not load into a process that holds casatools: two
+    # casacore copies crashed the 11 Dec run (free(): invalid pointer).
+    r = subprocess.run(
+        [sys.executable, "-m", "solarburst.residual", str(out), "--in-column", "CORRECTED_DATA",
+         "--out-column", "RESIDUAL_DATA", "--window", "15", "--clip", "5"],
+        capture_output=True, text=True,
+    )
+    log(r.stdout)
+    log(r.stderr)
+    if r.returncode != 0:
+        sys.exit(f"residual step failed rc={r.returncode}")
+    info = {"tables": tables, "residual_log": r.stderr.strip().splitlines()[-1:]}
+    (out / ".residual_done").write_text(json.dumps(info) + "\n")
     log(f"C done {info}")
     return out
 

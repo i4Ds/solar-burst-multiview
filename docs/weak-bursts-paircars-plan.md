@@ -4,10 +4,15 @@ Goal: apply the weak-burst method of Sharma et al. 2022 (ApJ 937, 99, §4) to
 visibilities calibrated by P-AIRCARS, and compare the result with the paper's
 CASA route on the same scan, band and frames.
 
-Status (12 December 2026, from `sacct`): route B ran on 11 December, prep
-395643 and imaging array 395644 (4 tasks) COMPLETED; route C 395664 FAILED
-after 2 h 00 min (07:27–09:28 UTC), cause not checked. No output examined
-or committed yet.
+Status (19 December 2026): route B (prep 395643, imaging 395644) completed on
+11 December: 592 CASA frames of the residual, none skipped; 5,904 samples
+newly flagged by the residual step (window with too few valid samples). Not
+yet examined. Route C 395664: P-AIRCARS intensity self-cal succeeded
+(dynamic range 431) and applycal completed, then the job crashed in the
+residual step (python-casacore loaded next to casatools in one process:
+`free(): invalid pointer`). The residual now runs in its own process; route C
+resubmitted as 423274, self-cal tables kept. The bandpass self-cal table
+raised the flagged fraction from 39.5% to 54.8%: to check.
 
 **Decision (André, 11 December 2026):** option b, comparing route B against
 route C. Both start from Rohit's calibrated measurement set
