@@ -65,8 +65,14 @@ def _extract(tar: Path, names_prefixes: list[str], dest: Path, members: list[str
     want = [m for m in members if any(m.lstrip("./").startswith(p) for p in names_prefixes)]
     if not want:
         raise SystemExit(f"nothing to extract for {names_prefixes} in {tar}")
+    # Pass only the top entries: GNU tar extracts a directory with its contents and
+    # then reports every file also named on the command line as "Not found in archive".
+    top: list[str] = []
+    for m in sorted(want, key=lambda m: m.rstrip("/")):
+        if not any(m.startswith(t.rstrip("/") + "/") for t in top):
+            top.append(m)
     dest.mkdir(parents=True, exist_ok=True)
-    sh(["tar", "-xf", str(tar), "-C", str(dest), *want])
+    sh(["tar", "-xf", str(tar), "-C", str(dest), *top])
 
 
 def locate(root: Path, obsid: str) -> int:
