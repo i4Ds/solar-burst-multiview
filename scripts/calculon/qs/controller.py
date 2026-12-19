@@ -533,7 +533,7 @@ class Controller:
             a = read_json(self.root / o / "asvo.json")
             src = read_json(self.root / o / "source.json")
             held = {"held": "on the NAS, not matching the recipe; not requested again"} \
-                if src.get("on_nas") and not src.get("tar") else {}
+                if src.get("on_nas") and not src.get("tar") and o not in self.rerequest() else {}
             return {k: self.status(o, k) for k in DATA_STAGES} | ({"asvo": f"{a['job']} {a['state']}"} if a else {}) | held
         return {"target": one(day.obsid), "calibrator": one(day.cal), "cal": day.cal, "cal_name": day.cal_name}
 

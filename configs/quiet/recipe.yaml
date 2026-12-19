@@ -61,6 +61,10 @@ selfcheck:                # calibrator imaged with the P-AIRCARS bandpass (test 
 
 paircars:
   enabled: true
+  # P-AIRCARS install (~/paircars/env.sh): new = calculon-new, upstream ddd88cb
+  # + 6 patches (calibrator flags kept, broken tiles on every baseline, ...).
+  # The stage jobs set PAIRCARS_VERSION from this; pc_run refuses any other.
+  version: new
   # The 4 December 2015 recipe (runs *_full10s_iquv_kf): full Stokes with
   # polarisation calibration, 10 s images over the interior scan. P-AIRCARS is
   # the calculon default (calculon-new), which keeps the calibrator flags.

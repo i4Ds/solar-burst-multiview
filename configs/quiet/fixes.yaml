@@ -60,6 +60,17 @@
   remedy: not retried (more time is not possible); split the scan or the pair by hand
   action: none
 
+- id: F21
+  title: Prefect settings file read while written
+  source: 8 Dec 2015 gate run (19 Dec 2026), pairs 84-85 and 93-94
+  kind: reactive
+  symptom:
+    log: ['EOFError: No data left in file']
+  cause: confirmed; two P-AIRCARS runs started in the same minute, one read the Prefect settings file (np.load) while the other was writing it
+  remedy: retry once (the runs then start at different times)
+  action: retry
+  limit: 1
+
 - id: F3
   title: Prefect database timeouts
   source: 9 Oct 2026

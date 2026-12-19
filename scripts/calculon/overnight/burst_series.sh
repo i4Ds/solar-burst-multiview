@@ -70,7 +70,8 @@ for try in 1 2; do
     --timerange "$TRANGE" --image_timeres "$TRES" $OPTS ${EXTRA:-} \
     > "$SUB" 2>&1
   pid=$(grep -oE "Job ID: [0-9]+" "$SUB" | head -1 | awk '{print $3}')
-  [[ -n $pid ]] || { notify "P-AIRCARS submission failed"; exit 1; }
+  # the end of the submission output goes to this script's log, for the fix library
+  [[ -n $pid ]] || { tail -5 "$SUB"; notify "P-AIRCARS submission failed"; exit 1; }
   log "P-AIRCARS job $pid submitted (try $try)"
   mlog=$P/work/$TAG/main_paircars_$pid.log
   hung=

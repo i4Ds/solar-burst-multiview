@@ -204,6 +204,9 @@ def _pc_options(root: Path, obsid: str, key: str) -> str:
 
 def pc_run(root: Path, obsid: str, pair: str, label: str) -> int:
     r = recipe()["paircars"]
+    want = r.get("version", "new")
+    if os.environ.get("PAIRCARS_VERSION") != want:
+        raise SystemExit(f"P-AIRCARS version {os.environ.get('PAIRCARS_VERSION')!r} in this job, recipe wants {want!r}")
     day = day_of(obsid)
     d = read_json(root / obsid / "derive.json")
     pv = d["pairs"][pair]
@@ -236,8 +239,8 @@ def pc_run(root: Path, obsid: str, pair: str, label: str) -> int:
     npz = Path(f"/scratch/{user()}/overnight/analysis/{tag}_{env['LABEL']}.npz")
     m = {"result": res[-1] if res else "no result line", "images": len(fits_), "tag": tag,
          "image_dir": str(img[-1]) if img else None, "cube": str(npz) if npz.exists() else None}
-    if npz.exists():
-        z = np.load(npz)
+    z = np.load(npz) if npz.exists() else None
+    if z is not None and len(z["freqs"]):     # an empty cube: images not found by make_cube
         peaks = []
         for j, fmhz in enumerate(z["freqs"]):
             b = z["beams"][j]
@@ -247,7 +250,9 @@ def pc_run(root: Path, obsid: str, pair: str, label: str) -> int:
         m["beam_arcsec"] = [float(x) for x in np.nanmean(z["beams"], axis=0)[:2]]
         m["mhz"] = float(np.mean(z["freqs"]))
     merge_metrics(root, obsid, ["paircars", pair, label], m)
-    provenance(root, obsid, f"pc_{label}@{pair}", {"tag": tag, "trange": pv["trange"]})
+    provenance(root, obsid, f"pc_{label}@{pair}", {"tag": tag, "trange": pv["trange"],
+                                                   "paircars_version": os.environ.get("PAIRCARS_VERSION"),
+                                                   "paircars_env": os.environ.get("PAIRCARS_ENV")})
     print(f"PC_RUN {label} {obsid} {pair}: {m['result']} images={len(fits_)}")
     return 0 if ok and fits_ else 1
 
