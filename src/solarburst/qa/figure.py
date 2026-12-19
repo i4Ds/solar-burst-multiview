@@ -138,7 +138,8 @@ def draw(out: Path, sets: list[tuple[str, Path]]) -> int:
     fig.suptitle("Test values and limits. Dashed: warning limit; solid: failure limit. "
                  "Marker colour: green pass, yellow warning, red failure.", fontsize=9, x=0.01, ha="left")
     fig.savefig(out)
-    fig.savefig(out.with_suffix(".png"), dpi=90)
+    if out.parent.name != "qa":   # PNG preview next to the status files, not in the repo
+        fig.savefig(out.with_suffix(".png"), dpi=90)
     print(f"wrote {out}")
     return 0
 
