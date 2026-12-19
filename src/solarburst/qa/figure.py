@@ -122,9 +122,12 @@ def draw(out: Path, sets: list[tuple[str, Path]]) -> int:
                 ax.hlines(w, x0, x1, color="#d8a000", lw=1, ls="--")
                 ax.hlines(f, x0, x1, color="#c0392b", lw=1)
         if tid == "I02":
-            for y, c, s in ((1 / 1.5, "#d8a000", "--"), (1.5, "#d8a000", "--"), (1 / 2.5, "#c0392b", "-"),
-                            (2.5, "#c0392b", "-")):
-                ax.axhline(y * (1 if y >= 1 else 1), color=c, lw=1, ls=s)
+            # the test allows the 0.5 MK disk / factor up to the 1 MK disk × factor
+            # (factor 1.5 warn, 2.5 fail); in units of the 0.75 MK disk:
+            lo, hi = 0.5 / 0.75, 1.0 / 0.75
+            for y, c, s in ((lo / 1.5, "#d8a000", "--"), (hi * 1.5, "#d8a000", "--"), (lo / 2.5, "#c0392b", "-"),
+                            (hi * 2.5, "#c0392b", "-")):
+                ax.axhline(y, color=c, lw=1, ls=s)
             ax.set_yscale("log")
         ax.set_title(f"{tid} {title}", fontsize=9, loc="left")
         ax.set_ylabel(unit, fontsize=8)
