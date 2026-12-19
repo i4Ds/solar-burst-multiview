@@ -52,7 +52,7 @@ smooth, self-calibration finished in all 8 channels.
 | Test | Result | Why |
 |---|---|---|
 | D02 resolution | 0.5 s / 160 kHz in every run | These runs used 160 kHz data; the archive asks for 40 kHz. |
-| D04 broken tiles | 14–87 % flagged (dec4_flagfix only; the other runs did not keep the calibrated data) | P-AIRCARS flags a broken tile only where it is the first antenna of a baseline. Patch ready, not installed. |
+| D04 broken tiles | 14–87 % flagged (dec4_flagfix only; the other runs did not keep the calibrated data) | P-AIRCARS flags a broken tile only where it is the first antenna of a baseline. Patch installed 19 Dec 2026 (`8315e5adf`); these runs are older. |
 | I09 image size | 4–10 pixels smaller than requested, in 18 of 24 channels on 4 December and 6 of 8 on 1 December | Known from the walkthrough; cause not confirmed. Does not mark a band poor. |
 | I08 map time | 1 December: 03:48:54.5, half a second before the requested start 03:48:55 | One integration (0.5 s). P-AIRCARS starts the map at the integration that contains the start time. |
 

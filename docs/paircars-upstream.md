@@ -1,6 +1,6 @@
 # P-AIRCARS pull requests (draft)
 
-Not sent. Four local branches in `~/Projects/P-AIRCARS`, each based on
+Not sent. Five local branches in `~/Projects/P-AIRCARS`, each based on
 his current master, `cb89ca6` (17 Dec 2026). Nothing has been pushed.
 
 The Slurm branch `upstream/slurm-fixes` was removed on 17 Dec 2026. His master
@@ -123,6 +123,28 @@ The change removes the unused loop. On that scan the function now returns
 the 5 ranges in 2.3 s in the Mac container. A test with a simulated
 580-step scan and five sets of arguments gives the same distinct ranges as
 before, in the same order.
+
+## 5. Broken tiles flagged on every baseline
+
+Branch `upstream/badants-both-antennas`, based on `cb89ca6`. Commit `63d5883`.
+
+**Title:** flag_badants: flag a bad antenna as ANTENNA1 and as ANTENNA2
+
+**Body:**
+
+`flag_badants` (`utils/flagging.py`) flags the rows where the bad antenna
+is `ANTENNA1`. A measurement set stores each baseline once, with the lower
+index first, so an antenna is `ANTENNA2` on its baselines with every
+lower-numbered antenna. Those rows stay unflagged. An antenna with index
+i of n keeps about i/n of its baselines.
+
+On the MWA calibrator observation 1133236576 (Cen A, 4 Dec 2015) the
+metafits marks 11 tiles as bad. After `flag_badants` they were 10–85 %
+flagged. With the change they are 100 % flagged. No other row changed and
+no existing flag was removed.
+
+The change reads `ANTENNA2` as well and flags rows where either antenna is
+bad.
 
 ## Left out
 

@@ -97,7 +97,7 @@
   kind: preventive
   symptom: {}
   cause: confirmed; upstream needed fixes on calculon (Prefect config path, CPU accounting, selfcal_leakage, crossphase tables on rerun, calibrator flags kept, time ranges built once)
-  remedy: calculon-new install (ddd88cb + 5 patches); version recorded per run
+  remedy: calculon-new install (ddd88cb + 6 patches); version recorded per run
   action: none
 
 - id: F7
@@ -208,11 +208,11 @@
 - id: F18
   title: Broken tiles half flagged
   source: 4 Dec 2015, test D04 (18 Dec 2026)
-  kind: check
+  kind: preventive + check
   symptom:
     tests: [D04]
   cause: confirmed; flag_badants flags a tile only where it is ANTENNA1
-  remedy: patch ready (branch calculon-badants, 8315e5adf), not installed; André decides. Not a reason to mark a band poor (recipe quality.not_poor)
+  remedy: patch 8315e5adf (flag rows with the tile as ANTENNA1 or ANTENNA2), installed in calculon-new on 19 Dec 2026. A D04 failure now marks the band poor
   action: none
 
 - id: F19

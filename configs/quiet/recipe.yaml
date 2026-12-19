@@ -9,7 +9,7 @@
 # controller marks products of an older version stale and does not mix
 # versions on a page.
 
-version: 2      # v2 (18 Dec 2026): P-AIRCARS only, 4 December 2015 recipe, tests (solarburst.qa)
+version: 2      # v2 (18 Dec 2026): P-AIRCARS only, 4 December 2015 recipe, tests (solarburst.qa); broken-tiles patch from 19 Dec, before any v2 day ran
 status: gate   # gate: only the reference days run. continuous: the whole catalogue.
 
 data:
@@ -80,7 +80,7 @@ quality:
   # and its measured value on the page; it is never fixed by hand. Tests listed
   # here are reported but do not mark a band poor on their own (known software
   # issues that affect every day the same way, see the fix library).
-  not_poor: [D04, I09, I10]
+  not_poor: [I09, I10]   # D04 counts since 19 Dec 2026 (broken-tiles patch 8315e5a installed)
 
 figures:
   dpi: 140

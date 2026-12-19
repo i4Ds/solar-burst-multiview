@@ -52,7 +52,7 @@ Before P-AIRCARS, the input data have no flags on these tiles (Sun and calibrato
 
 What it does to the maps is not measured: that needs a rerun with the tiles fully flagged, and 4 December is not rerun. The gains of the broken tiles look ordinary (bandpass 0.75 against 0.72, self-cal 0.94 against 1.00), so the effect may be small. Not confirmed.
 
-The fix is one line: flag rows where `ANTENNA1 == tile` or `ANTENNA2 == tile`. It is ready as a 6th patch, not installed: commit `8315e5adf` on branch `calculon-badants` (from `f49ba16`), in its own worktree `~/paircars/P-AIRCARS-badants` on calculon. The installed P-AIRCARS (`~/paircars/P-AIRCARS-upstream`) is unchanged. Upstream changes go through André.
+The fix is one line: flag rows where `ANTENNA1 == tile` or `ANTENNA2 == tile`. It is the 6th patch, commit `8315e5adf`, installed in `~/paircars/P-AIRCARS-upstream` on 19 Dec 2026 (state before tagged `calculon-new-20261219-before-badants`). The 4 December runs above are older. Upstream changes go through André.
 
 Tested on two copies of the Cen A calibrator data (11 broken tiles): the broken tiles were 10–85 % flagged with the installed function and are 100 % flagged with the patch; no other row changed and no flag was removed.
 

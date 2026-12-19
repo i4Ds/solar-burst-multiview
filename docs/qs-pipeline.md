@@ -18,8 +18,18 @@ P-AIRCARS is the only method (decided 10 December 2026).
    (test C07). Skipped without a calibrator.
 5. **pc_qa**, per pair: the 26 tests of `docs/qa-tests.md`. A failed test
    marks the pair `poor`, except the known ones in `quality.not_poor`
-   (D04 broken tiles, I09, I10).
+   (I09, I10). D04 (broken tiles) counts since the patch was installed on 19 Dec 2026.
 6. **figs**, **cleanup**: figures for the page; visibilities removed.
+
+## Data on the NAS (19 Dec 2026)
+
+`/mnt/nas05/data02/MWA_data/data` holds the MWA tars (`mwa_data`, `mwa_data2`;
+`quiet_sun` is empty). Of the 305 catalogue days, 9 have their Sun observation
+there, all in `mwa_data2`. Five also have their calibrator: 12 Jul 2014,
+26 Mar 2015, and 1, 4 and 8 Dec 2015 (1 and 4 Dec are done). `mwa_data2`
+also has 17 other 2014–2015 observations from catalogue days, at other hours
+than the catalogue's noon one. The rest of both folders is 2022–2026.
+The other 296 days need ASVO. Target resolution stays 0.5 s / 40 kHz.
 
 ## Fix library
 
