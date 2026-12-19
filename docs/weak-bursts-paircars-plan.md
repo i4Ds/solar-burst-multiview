@@ -6,12 +6,15 @@ CASA route on the same scan, band and frames.
 
 Status (19 December 2026): route B (prep 395643, imaging 395644) completed on
 11 December: 592 CASA frames of the residual, none skipped; 5,904 samples
-newly flagged by the residual step (window with too few valid samples). Not
-yet examined. Route C 395664: P-AIRCARS intensity self-cal succeeded
+newly flagged by the residual step (window with too few valid samples).
+Examined on 19 December against the paper cube (section at the end). Route C 395664: P-AIRCARS intensity self-cal succeeded
 (dynamic range 431) and applycal completed, then the job crashed in the
 residual step (python-casacore loaded next to casatools in one process:
 `free(): invalid pointer`). The residual now runs in its own process; route C
-resubmitted as 423274, self-cal tables kept. The bandpass self-cal table
+resubmitted as 423274, self-cal tables kept. 423274 ended 19 Dec 16:02
+(local) without an image: its log `~/mwa/logs/wb-routeC_423274.log` ends
+"No image is made for ms : .../1133148288_187-188/C.ms", 0 images; cause not
+checked (daily review, 19 Dec evening). The bandpass self-cal table
 raised the flagged fraction from 39.5% to 54.8%: to check.
 
 **Decision (André, 11 December 2026):** option b, comparing route B against
