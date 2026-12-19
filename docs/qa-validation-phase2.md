@@ -27,11 +27,17 @@ the 28 maps of pair 76-77, 98.56 MHz has 1.33 times the flux of 97.28 MHz
 98.56 MHz has a 188 % step at 98.155 MHz (C05), its cross-hand phase jumps by
 71° (C06), and the calibrator data have unflagged interference at 97.8–99.1 MHz
 (C03, 80 times the noise). This is the problem found by hand in the walkthrough.
-The run was meant to have the fix: it started at 12:33 on 17 December, but the
-patch that keeps the calibrator flags (`bb30cde`) was installed at 12:49. That
-the run used the code from before the patch is likely, not confirmed. The
-separate before/after run (dec4_flagfix) still shows the fix working: 1.27
-before, 0.99 after.
+The run did have the patch that keeps the calibrator flags: its log
+(`~/mwa/logs/dec4_run24_kf_full.out` on calculon) shows commit `bb30cde59`
+loaded at the start (17 Dec 13:32 local time), and `run24_kf.sh` stops if the
+patch is missing. But its Cen A copy of pair 76-77 carries no hand flags (see
+the script header), so there were no interference flags to keep, and
+P-AIRCARS's own flagging does not catch the interference (C03). Keeping flags
+is not enough on its own; the interference has to be flagged first.
+(Corrected 19 Dec 2026 evening by the daily review: an earlier version of this
+paragraph said the run likely used the code from before the patch.) The
+separate before/after run with hand flags (dec4_flagfix) shows the patch
+working: 1.27 before, 0.99 after.
 
 **The two noisy maps at 131.84 MHz are found.** The first two 10 s maps of
 131.84 MHz on 4 December have a dynamic range of 19 and 13 (I03; the other
