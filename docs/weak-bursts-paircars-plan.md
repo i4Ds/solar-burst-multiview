@@ -145,3 +145,40 @@ Facts found on the way:
 - `run-mwa-selfcal` always runs polarisation self-cal; route C calls
   `do_selfcal.main(..., do_polcal=False)`. `run-mwa-imaging` adds
   `-no-negative` for Stokes I (risk 2): route C runs it as is first.
+
+## Route B against the paper (19 December 2026)
+
+Figure: `figures/weakbursts/routeB_vs_paper.png` (`.svg`), made by
+`scripts/weakbursts_routeB.py` and `scripts/weakbursts_routeB_fig.py` from a
+Sun-centred crop of the 592 route B frames (`crop_frames.py`, run on calculon).
+
+Measured:
+
+- **The Sun is not at the phase centre.** In Rohit's published image of this
+  scan the disk centroid is 1945″ east and 108″ south of the image centre
+  (ephemeris: 2058″ east, 7″ south). Route B frames were re-cropped on the Sun.
+- **Route B:** 592 frames, beam 1.96′ × 1.81′, off-Sun noise 0.0076 Jy/beam,
+  flat in time except two single frames. 30 bursts with the PSF size rule,
+  most of them near the north-east limb (sky orientation), brightest 63σ at
+  03:27:59.75 UT.
+- **Paper cube** (`Tb_20151203_187-188_sub.p`, this scan): 296 frames, i.e.
+  1 s, not the 0.5 s of the paper; beam stored 4.55′ × 4.25′ (the published
+  FITS of the scan: 3.16′ × 3.10′; paper Table 1: 3.15′ × 3.08′). Every frame
+  carries large-scale disk structure (+2500 K north, −1000 K south), and its
+  off-Sun noise grows steadily from 0.13 to 1.5 times its median over the
+  scan. A 15 s running median would not leave either. Subtraction of one fixed
+  reference would; which reference is not confirmed.
+- **No burst matches** between the two cubes with the pixel scale used so far
+  (25″ for the paper cube, as in `maps.load_sub_cube` and Figures 7–12).
+- **A transform fits the three brightest route B bursts:** the paper cube's
+  pixel 1.8–2.0 times larger than 25″ (45–50″) and a rotation of 16–20°
+  (P angle 15.4°, i.e. solar north up): correlation 0.43, 0.28, 0.38 against
+  −0.05 for the old assumption. A test against Rohit's total-T_B pickle does
+  not decide the scale (0.47 at 50″, 0.43 at 25″). Not confirmed. If it
+  holds, Figures 7–12 of the reproduction show the bursts at half their true
+  distance from Sun centre.
+
+Size rule (paper §4.3, criterion 3): read literally ("island ≥ one beam") it
+leaves 0 bursts in the paper cube and 13 in route B; with 3 pixels, 87 and 14.
+`min_pix="psf"` keeps islands at least half the area a point source of the
+same peak would have above the same threshold: 78 and 30.

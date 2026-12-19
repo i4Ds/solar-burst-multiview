@@ -57,6 +57,28 @@ def _filter_islands(det: NDArray, min_pix: int) -> NDArray:
     return kept
 
 
+def _filter_psf(det: NDArray, data: NDArray, thr: NDArray, npix_beam: float, frac: float = 0.5) -> NDArray:
+    """Keep islands at least ``frac`` of the area a point source would have.
+
+    A Gaussian beam of peak P is above a threshold T over ``npix_beam * ln(P/T)``
+    pixels (``npix_beam`` = beam area 2πσxσy in pixels). An island much smaller
+    than that is narrower than the PSF (paper §4.3, criterion 3).
+    """
+    kept = np.zeros_like(det)
+    for i in range(det.shape[0]):
+        if not det[i].any():
+            continue
+        lab, n = label(det[i])
+        for k in range(1, n + 1):
+            m = lab == k
+            vals = np.where(m, data[i], -np.inf)
+            j = np.unravel_index(int(np.argmax(vals)), vals.shape)
+            expected = npix_beam * np.log(max(data[i][j] / thr[i][j], 1.0))
+            if m.sum() >= max(1.0, frac * expected):
+                kept[i] |= m
+    return kept
+
+
 def run_lengths(det: NDArray) -> NDArray:
     """Histogram of run lengths along time: ``out[k]`` = number of runs of k frames.
 
@@ -134,7 +156,9 @@ def detect(
 ) -> BurstMaps:
     """Return count / rms / mean maps from a residual cube (K, or Jy/beam).
 
-    ``min_pix="beam"`` keeps only islands at least one beam in area (paper
+    ``min_pix="beam"`` keeps only islands at least one beam in area;
+    ``min_pix="psf"`` keeps islands at least half the area a point source of
+    the same peak would have above the same threshold (both readings of paper
     §4.3, criterion 3); an integer keeps islands of at least that many pixels.
     ``floor`` is in the cube's unit: frames whose peak |value| is below it are
     empty, and it is the smallest per-pixel σ (1 K for Sharma's cubes; use a
@@ -160,9 +184,10 @@ def detect(
     sig_map = sig_map[keep]
     frame_index = frame_index[keep]
     npix_b = pixels_per_beam(bmaj_deg, bmin_deg, cell_arcsec)
+    psf_rule = min_pix == "psf"
     if min_pix == "beam":
         min_pix = int(np.ceil(npix_b))
-    min_pix = int(min_pix)
+    min_pix = 1 if psf_rule else int(min_pix)
     sig_pix = mad_std(data, axis=0)
     sig_pix = np.where(sig_pix < floor, floor, sig_pix)
 
@@ -171,7 +196,11 @@ def detect(
         & (data > (nsigma_map * sig_map)[:, None, None])
         & (data > 0)
     )
-    det = _filter_islands(det, min_pix)
+    if psf_rule:
+        thr = np.maximum((nsigma_time * sig_pix)[None, :, :], (nsigma_map * sig_map)[:, None, None])
+        det = _filter_psf(det, data, thr, npix_b)
+    else:
+        det = _filter_islands(det, min_pix)
     raw = _n_runs(det).astype(np.float64)
     scale = (ref_npix_beam / npix_b) if ref_npix_beam else 1.0
     counts = raw * scale
