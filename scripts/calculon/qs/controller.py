@@ -471,8 +471,55 @@ class Controller:
             if report[day.obsid]["stages"].get("cleanup") == "ok":
                 report[day.obsid]["phase"] = "done"
         self.cal_cleanup(report)
+        self.validation = self.validate()
         self.write_status(report)
         return report
+
+    # ------------------------------------------------------------ validation
+
+    @staticmethod
+    def run_finished(work: Path, quiet_s: float = 600) -> bool:
+        """A P-AIRCARS run has ended: its newest main log ends with the cluster
+        closed and has not changed for quiet_s seconds."""
+        logs = sorted(work.glob("main_paircars_*.log"))
+        if not logs:
+            return False
+        last = logs[-1]
+        with open(last, "rb") as f:
+            f.seek(max(0, last.stat().st_size - 4000))
+            tail = f.read()
+        return b"Cluster closed" in tail and time.time() - last.stat().st_mtime > quiet_s
+
+    def validate(self) -> list[str]:
+        """Tests on finished runs the pipeline did not make (controller.yaml
+        `validate`, the reference days). Read-only. A run is tested once it has
+        finished, and again whenever the installed code changes (COMMIT)."""
+        from qs.steps import P
+        commit = (BIN / "COMMIT").read_text().strip() if (BIN / "COMMIT").exists() else ""
+        lines = []
+        for v in self.cfg.get("validate") or []:
+            label, ent = v["label"], f"_validate_{v['label']}"
+            st = State(self.root, ent)
+            tags = sorted({p.name for g in v["runs"] for p in (P / "out").glob(g)})
+            n = {"tested": 0, "running": 0, "run not finished": 0, "failed": 0}
+            for tag in tags:
+                key = f"qa@{tag}"
+                cf = st.dir / f"{key}.commit"
+                s = self.status(ent, key)
+                if s in ("ok", "fail") and (not cf.exists() or cf.read_text().strip() != commit):
+                    st.clear(key)
+                    s = None
+                if s is None:
+                    if not self.run_finished(P / "work" / tag):
+                        n["run not finished"] += 1
+                        continue
+                    if self.sbatch(ent, key, "qa_ext", ["python", "-m", "qs.steps", "qa_ext", str(self.root), ent, tag]):
+                        cf.write_text(commit)
+                        s = "running"
+                n[{"ok": "tested", "running": "running", "fail": "failed"}.get(s or "", "run not finished")] += 1
+            lines.append(f"Validation {label}: {len(tags)} runs; " + ", ".join(f"{k} {x}" for k, x in n.items() if x)
+                         + f". Summary ~/qs/validation/{label}.md")
+        return lines
 
     def data_summary(self, day: Day) -> dict:
         def one(o):
@@ -542,7 +589,8 @@ class Controller:
         for rep in report.values():
             n[rep["phase"]] = n.get(rep["phase"], 0) + 1
         rows += ["", "Totals: " + ", ".join(f"{k} {v}" for k, v in sorted(n.items()))]
-        rows += ["", self.asvo_line()]
+        rows += ["", self.asvo_line()] + [""] * bool(getattr(self, "validation", [])) \
+            + list(getattr(self, "validation", []))
         rows += ["", "## This tick", ""]
         rows += [f"- {line}" for line in self.lines] or ["- nothing new"]
         (sd / "status.md").write_text("\n".join(rows) + "\n")

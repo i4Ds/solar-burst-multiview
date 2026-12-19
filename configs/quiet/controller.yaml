@@ -44,6 +44,7 @@ resources:
   pc_run:     {cpus: 1,  mem: 4G,   time: "23:59:00"}   # driver only; P-AIRCARS submits its own workers
   pc_check:   {cpus: 4,  mem: 16G,  time: "03:00:00"}
   pc_qa:      {cpus: 4,  mem: 32G,  time: "02:00:00"}   # the tests read the calibrated MS (D04)
+  qa_ext:     {cpus: 4,  mem: 48G,  time: "02:00:00"}   # tests on a reference run (validate)
   figs:       {cpus: 2,  mem: 16G,  time: "01:00:00"}
   cleanup:    {cpus: 1,  mem: 2G,   time: "02:00:00"}
 
@@ -54,3 +55,15 @@ order:
   - year_2014_with_cal
   - distant_cal
   - no_cal
+
+# Tests on finished P-AIRCARS runs that the pipeline did not make: the reference
+# days, to set and check the test limits (phase 2). Read-only, nothing is rerun.
+# Each run is tested once it has finished, and again when the installed code
+# changes. Results: ~/qs/validation/<label>.md and .svg; status.md has a line each.
+validate:
+  - label: dec1
+    runs: ["1132976944_ch*"]                       # 1 Dec 2015, Stokes I, 160 kHz (older P-AIRCARS)
+  - label: dec4_full
+    runs: ["1133236216_ch*_full10s_iquv_kf"]       # 4 Dec 2015, archive recipe, 24 channels
+  - label: dec4_flagfix
+    runs: ["1133236216_ch76-77_keep", "1133236216_ch76-77_cenaflag"]   # before / after patch bb30cde

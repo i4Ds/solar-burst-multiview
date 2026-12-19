@@ -14,6 +14,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 import sys
 import tarfile
 from pathlib import Path
@@ -28,7 +29,7 @@ from qs.common import (  # noqa: E402
 )
 
 BIN = Path(__file__).resolve().parents[1]          # ~/mwa/qs/bin
-P = Path(f"/scratch/{user()}/paircars")
+P = Path(os.environ.get("QS_PAIRCARS_BASE", f"/scratch/{user()}/paircars"))
 POOR = 3
 
 
@@ -315,7 +316,60 @@ def cleanup(root: Path, obsid: str) -> int:
     return 0
 
 
-STEPS = {f.__name__: f for f in (locate, download, extract, derive, pc_run, pc_check, pc_qa, cleanup)}
+def qa_ext(root: Path, entity: str, tag: str) -> int:
+    """The tests on a finished P-AIRCARS run that the pipeline did not make
+    (controller.yaml `validate`: the reference days, read-only). entity is
+    _validate_<label>. Writes <root>/<entity>/<tag>/qa.json, then the label's
+    summary: <root>/<entity>/summary.md and limits.svg, copied to
+    ~/qs/validation/<label>.md and .svg. Exit 0 = the tests ran, 1 = they did not."""
+    out = root / entity
+    env = dict(os.environ, QA_CONFIGS=str(BIN / "configs" / "qa"), PYTHONPATH=str(BIN))
+    rc = subprocess.run(["python", "-m", "solarburst.qa", "run", tag, "--base", str(P), "--out", str(out)],
+                        env=env, check=False).returncode
+    if not (out / tag / "qa.json").exists():
+        print(f"QA_EXT {tag}: no qa.json (exit {rc})")
+        return 1
+    validation_summary(root, entity)
+    return 0
+
+
+def validation_summary(root: Path, entity: str) -> None:
+    """One table for all runs of a validation label: every failed, erroring or
+    warning result, the counts per run, and the figure of values against limits."""
+    label = entity.removeprefix("_validate_")
+    out = root / entity
+    runs = sorted(p.parent for p in out.glob("*/qa.json"))
+    commit = (BIN / "COMMIT").read_text().strip() if (BIN / "COMMIT").exists() else "?"
+    rows = [f"# Test validation: {label}", "",
+            f"Written {time.strftime('%Y-%m-%d %H:%M')} on calculon, test code {commit}. Read-only: the runs "
+            "are only read, nothing is rerun.", "",
+            "| Run | pass | warn | fail | error | skip |", "|---|---|---|---|---|---|"]
+    issues = []
+    for d in runs:
+        res = read_json(d / "qa.json")["results"]
+        c = {k: sum(r["status"] == k for r in res) for k in ("pass", "warn", "fail", "error", "skip")}
+        rows.append(f"| {d.name} | " + " | ".join(str(c[k]) for k in c) + " |")
+        for r in res:
+            if r["status"] in ("fail", "error", "warn"):
+                issues.append(f"| {d.name} | {r['status']} | {r['id']} {r['title']} | {r['where']} | "
+                              f"{r['value']} {r['unit']} | {r['expected']} | {r['message'][:120]} |")
+    rows += ["", "## Failures and warnings", "",
+             "| Run | Result | Test | Where | Value | Limit | Note |", "|---|---|---|---|---|---|---|"] + issues
+    (out / "summary.md").write_text("\n".join(rows) + "\n")
+    try:
+        from solarburst.qa.figure import draw
+        draw(out / "limits.svg", [(label, out)])
+    except Exception as e:  # noqa: BLE001
+        print(f"figure not drawn: {type(e).__name__}: {e}")
+    dest = Path.home() / "qs" / "validation"
+    dest.mkdir(parents=True, exist_ok=True)
+    for src, name in ((out / "summary.md", f"{label}.md"), (out / "limits.svg", f"{label}.svg"),
+                      (out / "limits.png", f"{label}.png")):
+        if src.exists():
+            shutil.copy(src, dest / name)
+
+
+STEPS = {f.__name__: f for f in (locate, download, extract, derive, pc_run, pc_check, pc_qa, qa_ext, cleanup)}
 
 
 def main(argv: list[str] | None = None) -> int:

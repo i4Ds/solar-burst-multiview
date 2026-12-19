@@ -224,6 +224,47 @@ def main() -> int:
     c, rep = run(tmp, only=None, gate=[d.obsid for d in q], ready_ahead=2)
     assert rep[q[5].obsid]["phase"] == "queued", rep[q[5].obsid]
 
+    # 15. validation runs: a finished run is tested, an unfinished one waits; a new
+    #     code version tests it again
+    import time as _t
+    pb = tmp / "paircars"
+    os.environ["QS_PAIRCARS_BASE"] = str(pb)
+    import qs.steps
+    qs.steps.P = pb
+    for tag, closed in (("1132976944_ch84-85", True), ("1132976944_ch125-126", False)):
+        (pb / "out" / tag).mkdir(parents=True)
+        w = pb / "work" / tag
+        w.mkdir(parents=True)
+        lg = w / "main_paircars_1.log"
+        lg.write_text("...\nClosing clusters...\nCluster closed.\n" if closed else "Imaging...\n")
+        os.utime(lg, (_t.time() - 3600, _t.time() - 3600))
+    from qs import controller as ctl
+    commit = ctl.BIN / "COMMIT"
+    had = commit.read_text() if commit.exists() else None
+    try:
+        commit.write_text("aaa\n")
+        c = __import__("qs.controller", fromlist=["Controller"]).Controller(dry=True)
+        c.cfg["validate"] = [{"label": "t", "runs": ["1132976944_ch*"]}]
+        c.tick()
+        sub = [x[x.index("--") - 1] for x in c.submitted]
+        assert sub == ["qa@1132976944_ch84-85"], sub
+        assert any("Validation t: 2 runs" in l and "run not finished 1" in l for l in c.validation), c.validation
+        mark(root, "_validate_t", "qa@1132976944_ch84-85")
+        c = ctl.Controller(dry=True)
+        c.cfg["validate"] = [{"label": "t", "runs": ["1132976944_ch*"]}]
+        c.tick()
+        assert not c.submitted, c.submitted
+        commit.write_text("bbb\n")
+        c = ctl.Controller(dry=True)
+        c.cfg["validate"] = [{"label": "t", "runs": ["1132976944_ch*"]}]
+        c.tick()
+        assert [x[x.index("--") - 1] for x in c.submitted] == ["qa@1132976944_ch84-85"], c.submitted
+    finally:
+        if had is None:
+            commit.unlink(missing_ok=True)
+        else:
+            commit.write_text(had)
+
     print(f"ALL CONTROLLER TESTS PASSED ({tmp})")
     return 0
 
