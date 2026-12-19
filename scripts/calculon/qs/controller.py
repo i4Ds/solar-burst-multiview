@@ -240,13 +240,18 @@ class Controller:
             hits += sorted(str(p) for p in Path(d).glob(f"{obsid}_*") if p.name.endswith((".tar", ".ms")))
         return hits
 
+    def rerequest(self) -> set[str]:
+        """Observations André allowed to be requested from ASVO although on the NAS."""
+        return {str(x) for x in self.cfg.get("rerequest") or []}
+
     def asvo_step(self, obsid: str) -> str:
         """Submit or poll the ASVO conversion. Returns 'ready', 'waiting' or 'failed'."""
         p = self.root / obsid / "asvo.json"
         a = read_json(p)
         if not a:
             # Rule (André, 3 December 2026): data already on the NAS are never requested again.
-            if not self.dry and self.on_nas(obsid):
+            # Exceptions André named are listed in controller.yaml rerequest.
+            if not self.dry and self.on_nas(obsid) and obsid not in self.rerequest():
                 return "on_nas"
             # Rule (André, 18 December 2026): at most limits.asvo_running jobs on ASVO
             # at the same time, counted on the account itself; nothing is submitted
@@ -319,7 +324,7 @@ class Controller:
             return False
         if s["locate"] == "fail":
             return False
-        if src.get("on_nas") and not src.get("tar"):
+        if src.get("on_nas") and not src.get("tar") and obsid not in self.rerequest():
             return False    # on the NAS but not matching the recipe: held, never re-requested
         if src.get("tar"):
             if fetch_only:

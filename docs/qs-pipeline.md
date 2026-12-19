@@ -42,7 +42,9 @@ What the NAS copies of the three new days are (locate, 19 Dec 2026):
 Sun data already on the NAS at 0.5 s / 160 kHz with AOFlagger off are used as
 they are (André, 19 Dec 2026; recipe `data.target_also_accept_on_nas`, test
 D02 `sun_also_accept`). New ASVO requests stay at 0.5 s / 40 kHz. 12 Jul 2014
-stays held: AOFlagger was on in both of its NAS copies.
+had AOFlagger on in both NAS copies; André allowed a new ASVO request for its
+Sun and calibrator (19 Dec 2026, `controller.yaml` `rerequest`, the only
+exceptions to the never-re-request rule).
 
 ## Fix library
 

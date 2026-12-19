@@ -14,6 +14,12 @@ gate:
   - 1111376776   # 26 Mar 2015, calibrator 1111367952
   - 1133581016   # 8 Dec 2015, calibrator 1133571896
 
+# Exceptions to "data on the NAS are never requested again": requested from
+# ASVO with the recipe parameters although a tar is on the NAS.
+rerequest:
+  - 1089174016   # 12 Jul 2014 Sun: NAS copy 10 s / 160 kHz, AOFlagger on (André, 19 Dec 2026)
+  - 1089193288   # 12 Jul 2014 calibrator: NAS copy AOFlagger on (André, 19 Dec 2026)
+
 # Days finished elsewhere: never processed or requested again.
 done_elsewhere:
   - 1132976944   # 1 December 2015 (P-AIRCARS and CASA sessions)
