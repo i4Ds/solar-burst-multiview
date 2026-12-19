@@ -7,9 +7,12 @@ logs: ~/qs/logs
 tick_minutes: 10
 
 # Reference days of the gate, in this order. While recipe.status is "gate"
-# only these run. Empty: the controller starts nothing new (paused,
-# André, 3 December 2026, until he names the days to run).
-gate: []
+# only these run. Empty: the controller starts nothing new.
+# 19 Dec 2026 (André): the three new days with Sun and calibrator on the NAS.
+gate:
+  - 1089174016   # 12 Jul 2014, calibrator 1089193288
+  - 1111376776   # 26 Mar 2015, calibrator 1111367952
+  - 1133581016   # 8 Dec 2015, calibrator 1133571896
 
 # Days finished elsewhere: never processed or requested again.
 done_elsewhere:
