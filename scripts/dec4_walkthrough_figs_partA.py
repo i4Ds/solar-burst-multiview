@@ -299,7 +299,8 @@ def fig_b1():
     ax.set_xlabel("baseline length (m)"); ax.set_ylabel("|V|, XX")
     ax.set_title(f"(b) Cen A, {f[ch]:.2f} MHz, XX, 12 s steps")
     ax.axvspan(ax.get_xlim()[0], 112, color="0.9", zorder=0)
-    ax.text(25, 30, "< 112 m: outside\nthe model's range,\nnot used", ha="center", va="center", fontsize=8)
+    ax.text(0.06, 0.42, "grey band, < 112 m:\noutside the model's\nrange, not used", transform=ax.transAxes,
+            ha="left", va="center", fontsize=8)
     ax.legend(markerscale=5, fontsize=8, loc="lower left")
     # (c) raw vs model, corrected vs model
     ax = fig.add_subplot(gs[2])
@@ -318,7 +319,7 @@ def fig_b1():
             f"corrected {r_cor:.2f} (scatter ×{10 ** sc_cor:.2f})",
             transform=ax.transAxes, ha="right", va="bottom", fontsize=8.5, bbox=dict(fc="w", ec="0.7"))
     ax.legend(markerscale=5, fontsize=8, loc="upper left")
-    fig.suptitle("B1. What calibration has to undo: each tile's Jones matrix J between the true sky and the data",
+    fig.suptitle("B1. Calibration finds for each tile the 2 × 2 gain matrix J that makes the corrected data match a model of the sky",
                  y=1.01)
     save(fig, "B1_measurement_eq")
     print(f"  B1: ch {f[ch]:.3f} MHz XX, {ok.sum()} unflagged, median raw/model {r_raw:.3f} (log-sd {sc_raw:.3f}), "
