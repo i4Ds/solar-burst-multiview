@@ -46,6 +46,16 @@ had AOFlagger on in both NAS copies; André allowed a new ASVO request for its
 Sun and calibrator (19 Dec 2026, `controller.yaml` `rerequest`, the only
 exceptions to the never-re-request rule).
 
+## P-AIRCARS version
+
+Every job uses the install named in recipe `paircars.version` (`new`:
+calculon-new, upstream `ddd88cb` + 6 patches). The stage jobs set it
+themselves; `pc_run` refuses another version and records it in
+provenance.json. Before 19 Dec 2026 a `PAIRCARS_ENV` inherited from the
+shell that started the controller made the first gate runs (26 Mar and 8 Dec
+2015) use the old install. Those runs were stopped and moved to
+`/scratch/andre_csillaghy/paircars/old_version_20261219`, and the days restarted.
+
 ## Fix library
 
 `configs/quiet/fixes.yaml` lists every problem solved by hand so far (F1–F20),
