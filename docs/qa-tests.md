@@ -326,7 +326,7 @@ solutions.
 
 **Walkthrough.** B7.2 (why the rescaling makes the image brighter).
 
-Code: [src/solarburst/qa/tests/selfcal.py:83](../src/solarburst/qa/tests/selfcal.py#L83)
+Code: [src/solarburst/qa/tests/selfcal.py:85](../src/solarburst/qa/tests/selfcal.py#L85)
 
 ### S04
 
@@ -345,7 +345,7 @@ most polarisation.solved_leakage_fraction.
 
 **Walkthrough.** B7.1, B7.4 (rounds of polarisation self-calibration).
 
-Code: [src/solarburst/qa/tests/selfcal.py:112](../src/solarburst/qa/tests/selfcal.py#L112)
+Code: [src/solarburst/qa/tests/selfcal.py:114](../src/solarburst/qa/tests/selfcal.py#L114)
 
 ## B8. The final images
 
@@ -495,7 +495,8 @@ software test · walkthrough B8.4
 header but 03:52:25.5 in the logged command. A label that is off places
 the map at the wrong time when it is compared with other instruments.
 
-**Passes when.** every header time lies inside the requested range.
+**Passes when.** every header time lies inside the requested range, or at
+most images.time_before_start_s before its start (one integration).
 
 **Walkthrough.** B8.4, open questions.
 
@@ -517,7 +518,7 @@ were asked for. A different grid changes the pixel scale assumed later
 
 **Walkthrough.** B8.4, open questions.
 
-Code: [src/solarburst/qa/tests/image.py:267](../src/solarburst/qa/tests/image.py#L267)
+Code: [src/solarburst/qa/tests/image.py:270](../src/solarburst/qa/tests/image.py#L270)
 
 ### I10
 
@@ -538,7 +539,7 @@ the centroids differ by at most software.pixel_shift pixels.
 
 **Walkthrough.** B8.5 (correct for the primary beam), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:296](../src/solarburst/qa/tests/image.py#L296)
+Code: [src/solarburst/qa/tests/image.py:299](../src/solarburst/qa/tests/image.py#L299)
 
 ### I11
 
@@ -556,4 +557,4 @@ and every radius-based measurement.
 
 **Walkthrough.** B8.6 (convert to solar coordinates), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:334](../src/solarburst/qa/tests/image.py#L334)
+Code: [src/solarburst/qa/tests/image.py:339](../src/solarburst/qa/tests/image.py#L339)

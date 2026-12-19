@@ -26,22 +26,26 @@ quiet_sun:
   disk_tb_K: [5.0e+5, 1.0e+6]
   flux_factor: {warn: 1.5, fail: 2.5}
   # Centroid of the emission above half the peak, distance from the Sun's centre.
-  centroid_offset_rsun: {warn: 0.3, fail: 0.6}
+  # Warning raised to 0.35 on 19 Dec 2026 (André): 1 Dec 216 MHz at 0.300 (limb sources).
+  centroid_offset_rsun: {warn: 0.35, fail: 0.6}
 
 dynamic_range:
   # Peak over the rms outside `exclude_arcmin` of the peak (P-AIRCARS
   # calc_solar_image_stat). One row per frequency band; provisional, set from
   # 4 Dec 2015 (175-286 below 100 MHz, 475-739 at 107-197, 291-461 above 200).
+  # Warnings 100-200 and above 200 MHz lowered on 19 Dec 2026 (André), after the
+  # 10 s maps of 4 Dec: 270-520 at 107-109 MHz, 180-210 at 240.64 MHz.
   exclude_arcmin: 50.0
   bands:
     - {f_min_MHz: 0,   f_max_MHz: 100,  warn_below: 150, fail_below: 50}
-    - {f_min_MHz: 100, f_max_MHz: 200,  warn_below: 400, fail_below: 100}
-    - {f_min_MHz: 200, f_max_MHz: 1000, warn_below: 250, fail_below: 80}
+    - {f_min_MHz: 100, f_max_MHz: 200,  warn_below: 250, fail_below: 100}
+    - {f_min_MHz: 200, f_max_MHz: 1000, warn_below: 150, fail_below: 80}
 
 polarisation:
   # Brightest |Q|, |U|, |V| pixel over the Stokes I peak. set from: 4 Dec 2015,
   # at most 3 % in every channel.
-  leakage_fraction: {warn: 0.03, fail: 0.10}
+  # Warning raised to 5 % on 19 Dec 2026 (André): 3.1-4.5 % in 57 of 672 maps of 4 Dec.
+  leakage_fraction: {warn: 0.05, fail: 0.10}
   # Polarisation self-calibration leakage solved per round (P-AIRCARS .leakage).
   solved_leakage_fraction: {warn: 0.05, fail: 0.20}
 
@@ -94,3 +98,9 @@ data:
 software:
   rsun_fraction: 0.01      # solar radius in the map header against the ephemeris
   pixel_shift: 0.5         # beam-corrected map against the map, pixels
+
+images:
+  # A map may start this many seconds before the requested start time: P-AIRCARS
+  # starts at the integration that contains it (1 Dec 2015: 03:48:54.5 for
+  # 03:48:55, one 0.5 s integration). Set 19 Dec 2026 (André).
+  time_before_start_s: 0.5

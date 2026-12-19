@@ -248,17 +248,20 @@ def image_time(run, lim):
     header but 03:52:25.5 in the logged command. A label that is off places
     the map at the wrong time when it is compared with other instruments.
 
-    Passes when: every header time lies inside the requested range.
+    Passes when: every header time lies inside the requested range, or at
+    most images.time_before_start_s before its start (one integration).
 
     Walkthrough: B8.4, open questions."""
     req = requested_times(run)
     if req is None:
         raise Skip("no --timerange given")
+    from astropy import units as u
+    early = lim["images"]["time_before_start_s"] * u.s
     out = []
     for ch in run.channels:
         for p in run.images(ch) or run.pbcor_images(ch):   # older runs keep only pbcor
             t = read_map(p).time
-            ok = req[0] <= t <= req[1]
+            ok = req[0] - early <= t <= req[1]
             out.append(Result(PASS if ok else FAIL, f"ch {ch} {p.name}", t.isot[11:22],
                               f"{req[0].isot[11:19]}–{req[1].isot[11:19]}"))
     return out

@@ -63,7 +63,5 @@ order:
 validate:
   - label: dec1
     runs: ["1132976944_ch*"]                       # 1 Dec 2015, Stokes I, 160 kHz (older P-AIRCARS)
-  - label: dec4_full
-    runs: ["1133236216_ch*_full10s_iquv_kf"]       # 4 Dec 2015, archive recipe, 24 channels
-  - label: dec4_flagfix
-    runs: ["1133236216_ch76-77_keep", "1133236216_ch76-77_cenaflag"]   # before / after patch bb30cde
+# 4 Dec 2015 is followed in the walkthrough session (results of 19 Dec in
+# docs/qa-validation-phase2.md), not here.

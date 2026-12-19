@@ -58,10 +58,10 @@ smooth, self-calibration finished in all 8 channels.
 
 ## Limits to decide
 
-Values from these runs that sit at or just past a warning limit. Proposed
-changes; the limits stay as they are until André decides.
+Values from these runs that sat at or just past a warning limit. André set
+the new values on 19 December 2026 (`configs/qa/limits.yaml`).
 
-| Limit | Now | Seen | Proposed |
+| Limit | Before | Seen | Set to |
 |---|---|---|---|
 | Dynamic range warning, 100–200 MHz (I03) | 400 | 4 Dec 107–109 MHz: 270–520; 144.64 MHz: 345–650 | 250 |
 | Dynamic range warning, above 200 MHz (I03) | 250 | 4 Dec 240.64 MHz: 180–210 | 150 |
