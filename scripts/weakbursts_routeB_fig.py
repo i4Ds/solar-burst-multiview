@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Figure: route B (our CASA residual images) against Sharma's residual cube.
 
-Reads figures/weakbursts/routeB_vs_paper.npz (scripts/weakbursts_routeB.py).
+Reads data/weakbursts/routeB_vs_paper.npz (scripts/weakbursts_routeB.py).
 Writes figures/weakbursts/routeB_vs_paper.{png,svg}.
 
     python scripts/weakbursts_routeB_fig.py [--scale 0.55 --angle 18]
@@ -21,7 +21,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter, rotate, zoom
 
 ROOT = Path(__file__).resolve().parents[1]
-NPZ = ROOT / "figures/weakbursts/routeB_vs_paper.npz"
+NPZ = ROOT / "data/weakbursts/routeB_vs_paper.npz"
 RSUN = 973.0
 
 

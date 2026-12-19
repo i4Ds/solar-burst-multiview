@@ -12,7 +12,7 @@ B1 = B averaged over pairs of frames, the cadence of A.
 All cubes go through solarburst.bursts.detect (6σ in time, 5σ_map, a size
 rule). Units differ (K vs Jy/beam), so peaks are compared in σ_map.
 
-    python scripts/weakbursts_routeB.py    # writes figures/weakbursts/routeB_vs_paper.{json,npz}
+    python scripts/weakbursts_routeB.py    # writes figures/weakbursts/routeB_vs_paper.json, data/weakbursts/routeB_vs_paper.npz
 """
 
 from __future__ import annotations
@@ -138,7 +138,7 @@ def main() -> int:
     (OUT / "routeB_vs_paper.json").write_text(json.dumps(res, indent=2) + "\n")
     dA, dB, dB1, mB1 = keep["psf"]
     np.savez_compressed(
-        OUT / "routeB_vs_paper.npz", A=A, B1=B1, B=B, tA=np.array([t.isoformat() for t in tA]),
+        ROOT / "data/weakbursts/routeB_vs_paper.npz", A=A, B1=B1, B=B, tA=np.array([t.isoformat() for t in tA]),
         sB=sB, sB1=sB1, pair=np.array(pair), best=best, stdA=stdA, stdB1=stdB1,
         countsA=dA.counts, countsB=dB.counts, countsB1=dB1.counts,
         sigA=np.array([sigma_off(f, CELL_A) for f in A]), sigB=np.array([sigma_off(f, CELL_B) for f in B]),
