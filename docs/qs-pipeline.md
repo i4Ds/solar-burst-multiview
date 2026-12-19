@@ -31,6 +31,14 @@ also has 17 other 2014–2015 observations from catalogue days, at other hours
 than the catalogue's noon one. The rest of both folders is 2022–2026.
 The other 296 days need ASVO. Target resolution stays 0.5 s / 40 kHz.
 
+What the NAS copies of the three new days are (locate, 19 Dec 2026):
+
+| Day | Sun | Calibrator |
+|---|---|---|
+| 12 Jul 2014 | 10 s / 160 kHz, AOFlagger on: rejected | 4 s / 160 kHz, AOFlagger on: rejected |
+| 26 Mar 2015 | 0.5 s / 160 kHz, AOFlagger off: rejected (not 40 kHz) | 4 s / 160 kHz, off: accepted |
+| 8 Dec 2015 | 0.5 s / 160 kHz, AOFlagger off: rejected (not 40 kHz) | 4 s / 160 kHz, off: accepted |
+
 ## Fix library
 
 `configs/quiet/fixes.yaml` lists every problem solved by hand so far (F1–F20),
