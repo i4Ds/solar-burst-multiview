@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Route B against the paper: residual images of scan 1133148288 at 240 MHz.
+"""Our CASA remake against Sharma's residual maps: scan 1133148288 at 240 MHz.
 
-A = Sharma's residual cube Tb_20151203_187-188_sub.p (T_B in K, 1 s, 200² × 25″,
-    Sun at the centre).
+A = Sharma's residual maps Tb_20151203_187-188_sub.p (T_B in K, 1 s, 200² × 50″,
+    Sun at the centre; 50″ from Rohit's tclean.last and his own frame plots).
 B = our CASA residual frames (Jy/beam, 0.5 s, 50″), cropped on calculon to
     120² around the Sun (crop_frames.py ... 60 -39 -2). The MS phase centre is
     not on the Sun: in Rohit's published image of this scan the disk centroid
@@ -22,7 +22,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import rotate, zoom
+from scipy.ndimage import gaussian_filter, rotate, zoom
 
 from solarburst.bursts import detect
 from solarburst.maps import load_sub_cube
@@ -32,8 +32,9 @@ PAPER = ROOT / "data/sharma2022/20151203_MWA/Tb_new/Tb_20151203_187-188_sub.p"
 BCROP = ROOT / "data/weakbursts/B_crop_sun.npz"
 OUT = ROOT / "figures/weakbursts"
 T0_B = datetime(2015, 12, 3, 3, 24, 33, 250000)  # centre of MS integration 0
-CELL_A, CELL_B = 25.0, 50.0
+CELL_A, CELL_B = 50.0, 50.0
 RULES = (3, "psf", "beam")
+DT_MATCH = 1.5  # s; A is labelled by whole seconds, the best frame is often one off
 
 
 def load_B():
@@ -51,12 +52,22 @@ def load_A(t_first, t_last):
 
 
 def to_A_grid(img: np.ndarray, angle: float) -> np.ndarray:
-    """B (50″, sky orientation) -> A grid (25″, 200²), rotated by ``angle`` (deg, CCW)."""
-    up = zoom(np.nan_to_num(img), CELL_B / CELL_A, order=1)  # 240²
+    """B (50″, sky orientation, n²) -> A grid (50″, 200²), rotated by ``angle`` (deg, CCW).
+
+    Outside B's field the result is NaN."""
+    a = np.nan_to_num(img)
+    if CELL_B != CELL_A:
+        a = zoom(a, CELL_B / CELL_A, order=1)
+    m = np.ones_like(a)
     if angle:
-        up = rotate(up, angle, reshape=False, order=1)
-    c = up.shape[0] // 2
-    return up[c - 100 : c + 100, c - 100 : c + 100]
+        a = rotate(a, angle, reshape=False, order=1)
+        m = rotate(m, angle, reshape=False, order=0)
+    a[m < 0.5] = np.nan
+    n = a.shape[0]
+    out = np.full((200, 200), np.nan, np.float32)
+    o = (200 - n) // 2
+    out[o : o + n, o : o + n] = a
+    return out
 
 
 def sigma_off(frame: np.ndarray, cell: float, r_arcsec: float = 1800.0) -> float:
@@ -80,7 +91,7 @@ def match(evA, tA, evB, tB_s, t0, angle, radius):
         t = (tA[e["frame"]] - t0).total_seconds()
         best = None
         for f in evB:
-            if abs(tB_s[f["frame"]] - t) > 0.75:
+            if abs(tB_s[f["frame"]] - t) > DT_MATCH:
                 continue
             xr, yr = rot_xy(f["x_arcsec"], f["y_arcsec"], angle)
             d = float(np.hypot(xr - e["x_arcsec"], yr - e["y_arcsec"]))
@@ -102,17 +113,32 @@ def main() -> int:
     print(f"A {len(tA)} frames {tA[0]:%H:%M:%S}-{tA[-1]:%H:%M:%S}, beam {bmajA*60:.2f}'x{bminA*60:.2f}'")
     print(f"B {len(tB)} frames, beam {bmajB*60:.2f}'x{bminB*60:.2f}'; B1 {len(tB1)} frames")
 
-    # orientation: correlate time-rms maps of A and B1 (where the variability is)
     pair = [int(np.argmin(np.abs(sB1 - (t - tB[0]).total_seconds()))) for t in tA]
     stdA = np.nanstd(A, axis=0)
     stdB1 = np.nanstd(B1[pair], axis=0)
+    # orientation: the three brightest bursts of B against the A frame of the same
+    # second (±1 frame), large scales removed from A. The rms maps do not constrain it.
+    dB = detect(B, bmaj_deg=bmajB, bmin_deg=bminB, cell_arcsec=CELL_B, min_pix="psf", floor=1e-6)
+    top = sorted(dB.events, key=lambda e: -e["peak_snr_map"])
+    kBs = list(dict.fromkeys(e["frame"] for e in top))[:3]
+    sA = np.array([(t - tB[0]).total_seconds() for t in tA])
     scores = {}
-    for ang in np.arange(-40, 40.1, 2.5):
-        m = to_A_grid(stdB1, ang)
-        ok = np.isfinite(stdA)
-        scores[float(ang)] = float(np.corrcoef(stdA[ok], m[ok])[0, 1])
+    for ang in np.arange(-40, 40.1, 2.0):
+        cs = []
+        for kB in kBs:
+            k0 = int(np.argmin(np.abs(sA - sB[kB])))
+            m = to_A_grid(B[kB], ang)
+            ok = np.isfinite(m)
+            best_k = -1.0
+            for kA in (k0 - 1, k0, k0 + 1):
+                if 0 <= kA < len(A):
+                    a = np.nan_to_num(A[kA])
+                    hp = a - gaussian_filter(a, 6)
+                    best_k = max(best_k, float(np.corrcoef(hp[ok], m[ok])[0, 1]))
+            cs.append(best_k)
+        scores[float(ang)] = float(np.mean(cs))
     best = max(scores, key=scores.get)
-    print("orientation: best", best, "corr", round(scores[best], 3), "at 0:", round(scores[0.0], 3))
+    print("orientation from frames", kBs, ": best", best, "corr", round(scores[best], 3), "at 0:", round(scores[0.0], 3))
 
     beam_as = 3600 * max(bmajA, bmajB)
     res = {"angle_best_deg": best, "angle_scores": scores, "rules": {}}

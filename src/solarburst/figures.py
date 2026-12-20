@@ -209,7 +209,7 @@ _TOTALS: dict[str, tuple] = {}
 def _sub_extent(cfg: dict) -> list[float]:
     f7 = _figure_cfg(cfg).get("fig7", {})
     npix = int(f7.get("npix", 200))
-    cell = float(f7.get("cell_arcsec", 25.0))
+    cell = float(f7.get("cell_arcsec", 50.0))
     return pickle_hpc_extent(npix=npix, cell_arcsec=cell, sun_in_crop=((npix - 1) / 2.0,) * 2)
 
 
@@ -218,7 +218,7 @@ def _ref_npix_beam(cfg: dict) -> float:
     bands = _published_bands(cfg)
     last = bands[-1]
     sub = load_sub_cube(tbdir / f"Tb_20151203_{last['channels']}_sub.p")
-    cell = float(_figure_cfg(cfg).get("fig7", {}).get("cell_arcsec", 25.0))
+    cell = float(_figure_cfg(cfg).get("fig7", {}).get("cell_arcsec", 50.0))
     return pixels_per_beam(sub["bmaj_deg"], sub["bmin_deg"], cell)
 
 
@@ -233,7 +233,7 @@ def _bursts_for(cfg: dict, band: dict, ref_npix: float) -> BurstMaps:
             sub["cube"],
             bmaj_deg=sub["bmaj_deg"],
             bmin_deg=sub["bmin_deg"],
-            cell_arcsec=float(f7.get("cell_arcsec", 25.0)),
+            cell_arcsec=float(f7.get("cell_arcsec", 50.0)),
             nsigma_time=float(f7.get("nsigma_time", 6.0)),
             nsigma_map=float(f7.get("nsigma_map", 5.0)),
             min_pix=int(f7.get("min_pix", 3)),

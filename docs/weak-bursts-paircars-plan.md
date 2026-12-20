@@ -207,12 +207,23 @@ Consequences:
 
 - The fixed reference explains the large-scale disk structure in every map and
   the off-Sun noise growing through the scan.
-- The pixel is 50″ (tclean `cell`), in line with the 45–50″ from the burst fit.
-  `maps.load_sub_cube` and the `fig7` config assume 25″, so our remakes of
-  Figures 7, 9 (regions), 11 and 12 place everything at half its distance from
-  Sun centre. To fix.
-- The rotation of the maps to solar north (fit: 16–20°, P angle 15.4°) is not
-  yet confirmed from a script; the script that wrote the pickles was not found.
+- The pixel is 50″ (tclean `cell`). Confirmed on 20 December 2026: Rohit's
+  own frame plot (`Tb/pngs_240MHz/pngs/contour_0100.png`, 03:26:13) matches
+  pickle frame 100 at 50″ and not at 25″. Fixed in `maps.load_sub_cube`
+  (docstring), `configs/sharma2022.yaml` (`fig7.cell_arcsec: 50`) and
+  `figures.py`; Figures 7, 11 and 12 remade. Figure 9 does not use these maps
+  and is unchanged.
+- Orientation: at 50″ for both, the three brightest bursts of our CASA remake
+  correlate best with Sharma's maps when rotated 20° (correlation 0.42, 0.13
+  unrotated). Sharma's maps are therefore close to solar north up (P angle
+  15.4°); not confirmed from a script, the one that wrote the pickles was not
+  found.
+- Still no burst in common between the two detection lists (§4.3 rules). At
+  our four brightest bursts, Sharma's map of the same second reads 15–22 ×
+  σ_map, but those pixels drift so much over the scan (fixed reference) that
+  the peaks reach only about 2.5σ in time, not the 6σ needed. Panel c of the
+  figure shows no clear compact source there either. A shared burst is not
+  confirmed.
 - `applycal.last` applies self-cal tables (`selfsol_soln_1133148288/`) to a
   one-second test set (03:26:27); whether the imaged data were self-calibrated
   is not confirmed.

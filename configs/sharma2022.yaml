@@ -102,7 +102,9 @@ figures:
     mask_outside_radio_sun: true
   fig7:
     npix: 200
-    cell_arcsec: 25.0
+    # 50″: Rohit's tclean cell (20151203_sub_old/239MHz/tclean.last), checked
+    # against his own frame plots. 25″ until 20 December 2026 was wrong.
+    cell_arcsec: 50.0
     nsigma_time: 6.0
     nsigma_map: 5.0
     min_pix: 3

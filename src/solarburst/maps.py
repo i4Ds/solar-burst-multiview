@@ -248,7 +248,9 @@ def residual_tb_frame(pickle_path: Path | str, index: int = 0) -> NDArray:
 def load_sub_cube(path: Path | str) -> dict[str, Any]:
     """Load a ``Tb_*_sub.p`` residual cube.
 
-    ``[0]`` is ``(time, y, x)`` T_B in K at 1 s, 200², 25″ pixels.
+    ``[0]`` is ``(time, y, x)`` T_B in K at 1 s, 200², 50″ pixels (Rohit's tclean
+    ``cell="50.0arcsec"``, 20151203_sub_old/239MHz/tclean.last; his own frame plots
+    in Tb/pngs_240MHz match the cube only at 50″). Sun at the centre.
     ``[4]`` are time strings, ``[6]``/``[7]``/``[8]`` are BMAJ/BMIN (deg) and BPA.
     """
     obj = load_sharma_pickle(path)
