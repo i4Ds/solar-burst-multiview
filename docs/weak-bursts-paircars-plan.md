@@ -263,3 +263,37 @@ same detector (§4.3 rules, PSF size rule).
   (`crop_frames.py ... 112 6 0 "imaging_C-t*-image.fits"`) corrects it.
 - P-AIRCARS reported "No image is made" after WSClean had written all 592
   frames; cause not checked.
+
+## Who is right? A check in the visibilities (20 December 2026)
+
+Our CASA remake and our P-AIRCARS run share the data, the running-median
+subtraction and the detector, so their agreement does not decide between them
+and Sharma's residual maps. This check shares none of that: Rohit's calibrated
+visibilities (base.ms), averaged over channels, are phased towards each
+detected burst and averaged over baselines longer than 100 λ (the smooth disk
+drops out). No imager, no CLEAN, no background subtraction. A static
+calibration cannot make a 0.5 s spike, so a real burst must give a spike at its
+position and time. Controls: the same times at 8 positions two beams away.
+
+Figure: `figures/weakbursts/vis_check.png` (`.svg`, numbers in `.json`), made
+by `scripts/weakbursts_vis_check.py` from `vis_reduce.py` output.
+
+| Bursts from | Number | Spike > 5σ in the visibilities | > 3σ |
+|---|---|---|---|
+| Our CASA remake | 30 | 53% | 83% |
+| Our P-AIRCARS run | 45 | 42% | 58% |
+| Sharma's residual maps | 99 | 0% | 1% |
+| Controls (two beams away) | | 0–8% | 0–15% |
+
+- Our brightest burst (03:27:59.75) is plain in the raw phased visibilities
+  (panel a). The visibility spike grows with the image peak (panel d).
+- None of Sharma's 99 bursts shows a spike. This holds with slack: best of
+  four rotations (0°, 15.4°, 20°, 25°), nine offsets of ±60″ and three time
+  shifts of ±1 s gives 7% above 5σ, against 5% for controls searched the same
+  way.
+- So the bursts in Sharma's residual maps of this scan are not impulsive
+  emission in the data. Most likely they come from the fixed-reference
+  subtraction (they cluster in the first 65 s, near the reference second).
+  That cause is not confirmed; the fixed-reference test below checks it.
+- Limits: one scan, one band; the 99 come from our detector run on his maps,
+  not his own list (which we do not have); his maps' orientation is a fit.

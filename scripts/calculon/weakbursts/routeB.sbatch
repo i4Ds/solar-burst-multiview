@@ -2,6 +2,7 @@
 # Weak bursts, route B (CASA): base.ms + running-median residual, then frames.
 #   sbatch -M calc-cpu ~/mwa/weakbursts/routeB.sbatch            # prep (base + B.ms)
 #   sbatch -M calc-cpu --array=0-3 --export=ALL,STEP=image ~/mwa/weakbursts/routeB.sbatch
+#   STEP=fixedref, then STEP=fimage (array 0-3): Sharma's fixed-reference subtraction
 # Writes only under /scratch/$USER/mwa/weakbursts/1133148288_187-188/.
 #SBATCH --job-name=wb-routeB
 #SBATCH --partition=cpu-daily
@@ -21,6 +22,13 @@ echo "$(date -Is) start $STEP task=${SLURM_ARRAY_TASK_ID:-} job=$SLURM_JOB_ID" >
 if [ "$STEP" = prep ]; then
   python3 "$CODE/prep.py" base --work "$W"
   python3 "$CODE/prep.py" B --work "$W"
+elif [ "$STEP" = fixedref ]; then
+  python3 "$CODE/prep.py" F --work "$W"
+elif [ "$STEP" = fimage ]; then
+  # Rohit's settings for Sharma's residual maps: 1 s, natural, niter 20000.
+  i=${SLURM_ARRAY_TASK_ID:-0}; N=${NFRAMES:-296}; PER=$(( (N + 3) / 4 ))
+  python3 "$CODE/casa_frames.py" "$W/F.ms" "$W/F_frames" --start $((i*PER)) --stop $(((i+1)*PER)) \
+    --dt 1 --weighting natural --niter 20000 --prefix F_
 else
   i=${SLURM_ARRAY_TASK_ID:-0}; N=${NFRAMES:-592}; PER=$(( (N + 3) / 4 ))
   python3 "$CODE/casa_frames.py" "$W/B.ms" "$W/B_frames" --start $((i*PER)) --stop $(((i+1)*PER))

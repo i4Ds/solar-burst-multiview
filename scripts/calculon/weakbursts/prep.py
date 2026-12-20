@@ -6,13 +6,19 @@ Never writes into Rohit's tree. Steps, each skipped when its product exists:
 
   base   split Rohit's CORRECTED_DATA (his Cen A bandpass applied) -> base.ms DATA
          at native 0.5 s / 40 kHz
+  sun    copy base.ms from --from DIR and move its phase centre to the Sun with
+         P-AIRCARS's own move_to_sun (chgcentre). P-AIRCARS self-cal starts from a
+         Gaussian Sun at the phase centre; Rohit's phase centre is ~2000″ off the Sun.
   B      copy base.ms -> B.ms; CORRECTED_DATA = DATA - 15 s running median
+  F      copy base.ms -> F.ms; CORRECTED_DATA = DATA - mean of one fixed second,
+         03:24:37-03:24:38 UT (his 03:24:36 is flagged in new_ms): Rohit's subtraction for Sharma's residual maps
+         (CASA subvs, mode linear, subtime1, 20151203_sub_old/239MHz/subvs.last)
   Cself  average base.ms to 2 s / 160 kHz -> C_selfcal.ms for P-AIRCARS self-cal
   Capply copy base.ms -> C.ms; CASA applycal of the P-AIRCARS self-cal tables
          (linear in time, calonly, as do_apply_selfcal.py) -> CORRECTED_DATA;
          then RESIDUAL_DATA = CORRECTED_DATA - 15 s running median
 
-    python prep.py base|B|Cself|Capply --work DIR [--ms ROHIT_MS] [--caldir DIR]
+    python prep.py base|sun|B|Cself|Capply --work DIR [--ms ROHIT_MS] [--caldir DIR] [--from DIR --ncpu N]
 """
 
 from __future__ import annotations
@@ -24,6 +30,8 @@ import os
 import shutil
 import sys
 from pathlib import Path
+
+import numpy as np
 
 ROHIT_MS = "/mnt/nas05/data02/rohit/20151203_MWA/new_ms/239MHz/1133148288_187-188.ms"
 
@@ -50,6 +58,21 @@ def step_base(work: Path, ms: str) -> Path:
     return out
 
 
+def step_sun(work: Path, src: Path, ncpu: int) -> Path:
+    from paircars.utils.sunpos_utils import move_to_sun
+
+    out = work / "base.ms"
+    if (out / ".solarcenter_move_succeed").exists():
+        log(f"sun-centred base exists: {out}")
+        return out
+    copy_ms(src / "base.ms", out)
+    msg = move_to_sun(str(out), ncpu=ncpu)
+    if msg != 0 or not (out / ".solarcenter_move_succeed").exists():
+        sys.exit(f"move_to_sun failed: {msg}")
+    log(f"sun done: {out}")
+    return out
+
+
 def step_B(work: Path) -> Path:
     from solarburst.residual import residual_ms
 
@@ -62,6 +85,60 @@ def step_B(work: Path) -> Path:
     info = residual_ms(str(out), in_column="DATA", out_column="CORRECTED_DATA", window_s=15.0, clip_sigma=5.0)
     (out / ".residual_done").write_text(json.dumps(info) + "\n")
     log(f"B done {info}")
+    return out
+
+
+# Rohit used 03:24:36-03:24:37 on his 2020 merged set; in new_ms (our base.ms)
+# that second is the flagged start of the scan (first valid sample 03:24:37.25),
+# so the first valid second stands in for it.
+REF_SECOND = ("2015-12-03T03:24:37", "2015-12-03T03:24:38")
+
+
+def step_F(work: Path) -> Path:
+    from astropy.time import Time
+    from casacore.tables import table
+
+    out = work / "F.ms"
+    if (out / ".fixedref_done").exists():
+        log(f"F exists: {out}")
+        return out
+    copy_ms(work / "base.ms", out)
+    t0, t1 = (Time(s, scale="utc").mjd * 86400.0 for s in REF_SECOND)
+    tb = table(str(out), readonly=False, ack=False)
+    time = tb.getcol("TIME")
+    a1, a2 = tb.getcol("ANTENNA1"), tb.getcol("ANTENNA2")
+    bl = a1.astype(np.int64) * 1000 + a2
+    ref_rows = np.where((time >= t0) & (time < t1))[0]
+    if ref_rows.size == 0:
+        sys.exit("no rows in the reference second")
+    d = tb.getcol("DATA")
+    f = tb.getcol("FLAG")
+    ub = np.unique(bl)
+    bidx = np.searchsorted(ub, bl)
+    ref = np.full((len(ub),) + d.shape[1:], np.nan, np.complex64)
+    for j in np.unique(bidx[ref_rows]):
+        r = ref_rows[bidx[ref_rows] == j]
+        with np.errstate(invalid="ignore"):
+            ref[j] = np.nanmean(np.where(f[r], np.nan, d[r]), axis=0)
+    if np.mean(~np.isfinite(ref[np.unique(bidx[ref_rows])])) > 0.9:
+        sys.exit("reference second is (almost) fully flagged")
+    m = ref[bidx]
+    bad = ~np.isfinite(m)
+    res = d - np.where(bad, 0, m)
+    f |= bad
+    if "CORRECTED_DATA" not in tb.colnames():
+        from casacore.tables import makearrcoldesc, maketabdesc
+
+        desc = tb.getcoldesc("DATA")
+        desc["name"] = "CORRECTED_DATA"
+        tb.addcols(maketabdesc(makearrcoldesc("CORRECTED_DATA", 0j, valuetype="complex",
+                                              ndim=2, shape=list(d.shape[1:]))))
+    tb.putcol("CORRECTED_DATA", res)
+    tb.putcol("FLAG", f)
+    tb.close()
+    info = {"ref": REF_SECOND, "ref_rows": int(ref_rows.size), "flag_fraction": float(f.mean())}
+    (out / ".fixedref_done").write_text(json.dumps(info) + "\n")
+    log(f"F done {info}")
     return out
 
 
@@ -119,18 +196,24 @@ def step_Capply(work: Path, caldir: Path) -> Path:
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("step", choices=("base", "B", "Cself", "Capply"))
+    p.add_argument("step", choices=("base", "sun", "B", "F", "Cself", "Capply"))
     p.add_argument("--work", required=True)
     p.add_argument("--ms", default=ROHIT_MS)
     p.add_argument("--caldir", default="")
+    p.add_argument("--from", dest="src", default="", help="work dir holding base.ms (step sun)")
+    p.add_argument("--ncpu", type=int, default=1)
     a = p.parse_args()
     work = Path(a.work)
     work.mkdir(parents=True, exist_ok=True)
     os.chdir(work)
     if a.step == "base":
         step_base(work, a.ms)
+    elif a.step == "sun":
+        step_sun(work, Path(a.src), a.ncpu)
     elif a.step == "B":
         step_B(work)
+    elif a.step == "F":
+        step_F(work)
     elif a.step == "Cself":
         step_Cself(work)
     else:
