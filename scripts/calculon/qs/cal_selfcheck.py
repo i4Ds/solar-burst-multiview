@@ -24,13 +24,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from qs.common import merge_metrics, recipe  # noqa: E402
 
 
-def freqs(path: str) -> np.ndarray:
+def freqs(path: str, width: bool = False):
     from casatools import table
     tb = table()
     tb.open(path + "/SPECTRAL_WINDOW")
     f = tb.getcol("CHAN_FREQ")[:, 0]
+    w = np.abs(tb.getcol("CHAN_WIDTH")[:, 0])
     tb.close()
-    return f
+    return (f, w) if width else f
 
 
 def fresh_copy(src: Path, dst: Path, chans: str | None = None) -> None:
@@ -78,10 +79,14 @@ def main(argv: list[str] | None = None) -> int:
         if not ctabs:
             raise SystemExit(f"no P-AIRCARS bcal in {ctdir}")
         for ct in ctabs:
-            fb = freqs(str(ct))
+            fb, wb = freqs(str(ct), width=True)
+            # P-AIRCARS may solve the bandpass on coarser channels than the MS (12 Jul 2014:
+            # 160 kHz bcal, 40 kHz MS): a bcal channel matches the MS channels inside its width.
             idx = [int(np.argmin(np.abs(fms - f))) for f in fb]
-            if np.max(np.abs(fms[idx] - fb)) > 1e3:
+            if np.max(np.abs(fms[idx] - fb) - np.maximum(wb / 2, 1e3)) > 0:
                 raise SystemExit(f"{ct.name}: channel mismatch")
+            inside = np.flatnonzero((fms >= fb.min() - wb.max() / 2) & (fms <= fb.max() + wb.max() / 2))
+            idx = [int(inside.min()), int(inside.max())]
             coarse = ct.name.split("_ch_")[1].split(".")[0]
             ms = out / f"{pair}_paircars_{coarse}.ms"
             fresh_copy(src, ms, f"{min(idx)}~{max(idx)}")
