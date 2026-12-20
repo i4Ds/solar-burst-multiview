@@ -18,10 +18,12 @@ refers to them.
 from __future__ import annotations
 
 import csv
+import fcntl
 import getpass
 import hashlib
 import json
 import os
+import socket
 import subprocess
 import time
 from dataclasses import dataclass, field
@@ -259,22 +261,32 @@ def read_json(p: Path) -> dict:
 
 def write_json(p: Path, data: dict) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(p.suffix + ".tmp")
+    # one temporary file per process: two jobs writing the same file at once crashed with a
+    # shared name (19 Dec 2026, metrics.json.tmp not found)
+    tmp = p.with_suffix(p.suffix + f".{os.getpid()}.{socket.gethostname()}.tmp")
     tmp.write_text(json.dumps(data, indent=1, sort_keys=True, default=str))
     tmp.rename(p)
 
 
 def merge_metrics(root: Path, obsid: str, path: list[str], values: dict) -> None:
-    """metrics.json[path[0]][path[1]]... .update(values); atomic per call."""
+    """metrics.json[path[0]][path[1]]... .update(values); read and write under a lock,
+    so jobs of different pairs finishing together do not lose each other's values."""
     p = obs_dir(root, obsid) / "metrics.json"
-    m = read_json(p)
-    d = m
-    for k in path:
-        d = d.setdefault(k, {})
-    d.update(values)
-    m["recipe_version"] = recipe()["version"]
-    m["recipe_hash"] = recipe_hash()
-    write_json(p, m)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    # the lock file sits in the home directory: POSIX locks there work across nodes, on the
+    # scratch file system they may not
+    lock = Path(os.environ.get("QS_LOCKS", Path.home() / "qs" / "locks")) / f"{obsid}.metrics.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock, "w") as lk:
+        fcntl.lockf(lk, fcntl.LOCK_EX)
+        m = read_json(p)
+        d = m
+        for k in path:
+            d = d.setdefault(k, {})
+        d.update(values)
+        m["recipe_version"] = recipe()["version"]
+        m["recipe_hash"] = recipe_hash()
+        write_json(p, m)
 
 
 def git_commit() -> str:

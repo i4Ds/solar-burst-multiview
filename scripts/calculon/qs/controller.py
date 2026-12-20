@@ -22,6 +22,7 @@ import os
 import re
 import shutil
 import subprocess
+import urllib.request
 import sys
 import time
 from dataclasses import dataclass
@@ -73,9 +74,11 @@ class Controller:
     # ------------------------------------------------------------ cluster
 
     def _squeue(self) -> tuple[set[str], int]:
+        self.pc_running = 0     # P-AIRCARS drivers (qs-pc_self) running or pending
         if self.dry:
             f = os.environ.get("QS_FAKE_SQUEUE")
             ids = set(Path(f).read_text().split()) if f and Path(f).exists() else set()
+            self.pc_running = int(os.environ.get("QS_FAKE_PC_RUNNING", "0"))
             return ids, 0
         out = subprocess.run(["squeue", "-M", self.cfg["slurm"]["cluster"], "-u", os.environ["USER"], "-h",
                               "-o", "%i %j %C"], capture_output=True, text=True).stdout
@@ -86,7 +89,27 @@ class Controller:
                 ids.add(parts[0].split("_")[0])
                 if parts[1].startswith("qs-"):
                     cpus += int(parts[2])
+                if parts[1] == "qs-pc_self":
+                    self.pc_running += 1
         return ids, cpus
+
+    def prefect_ok(self) -> bool:
+        """The login-node Prefect server answers and its database works (checked once a tick).
+        While it does not, no P-AIRCARS run is started: they would all fail (19 Dec 2026)."""
+        if getattr(self, "_prefect", None) is None:
+            if self.dry:
+                self._prefect = not os.environ.get("QS_FAKE_PREFECT_DOWN")
+            else:
+                url = self.cfg.get("prefect_url", "http://calc-m-001:4260/api")
+                try:
+                    req = urllib.request.Request(url + "/flows/filter", data=b'{"limit": 1}',
+                                                 headers={"Content-Type": "application/json"})
+                    with urllib.request.urlopen(req, timeout=60) as r:
+                        self._prefect = r.status == 200
+                except Exception as e:
+                    self._prefect = False
+                    self.note(f"Prefect server {url} not usable ({str(e)[:120]}): no P-AIRCARS run started")
+        return self._prefect
 
     def sbatch(self, obsid: str, key: str, res_key: str, cmd: list[str]) -> str | None:
         res = dict(self.cfg["resources"][res_key])
@@ -95,6 +118,12 @@ class Controller:
             n = int(re.match(r"\d+", res["mem"]).group()) * ov["mem"]
             res["mem"] = f"{n}{res['mem'].lstrip('0123456789')}"
         if self.cpus_used + res["cpus"] > self.cfg["limits"]["cpus"]:
+            return None
+        # All P-AIRCARS runs share one Prefect server. With 22 runs at once (19 Dec 2026) it
+        # answered "500 Internal Server Error" and runs ended without a result (F3, F19).
+        if res_key == "pc_run" and self.pc_running >= self.cfg["limits"].get("paircars_runs", 8):
+            return None
+        if res_key == "pc_run" and not self.prefect_ok():
             return None
         log = self.cfg["logs"] / f"{obsid}_{key.replace('@', '_')}_%j.log"
         argv = ["sbatch", "-M", self.cfg["slurm"]["cluster"], "-p", self.cfg["slurm"]["partition"],
@@ -115,6 +144,8 @@ class Controller:
         st.submitted(key, jid)
         st.bump(key)
         self.cpus_used += res["cpus"]
+        if res_key == "pc_run":
+            self.pc_running += 1
         self.jobs.add(jid)
         self.note(f"submitted {obsid} {key} as {jid}")
         return jid

@@ -56,6 +56,30 @@ shell that started the controller made the first gate runs (26 Mar and 8 Dec
 2015) use the old install. Those runs were stopped and moved to
 `/scratch/andre_csillaghy/paircars/old_version_20261219`, and the days restarted.
 
+## P-AIRCARS runs from Slurm jobs (20 Dec 2026)
+
+The controller starts P-AIRCARS from inside Slurm jobs, on compute nodes. The
+Prefect server and its database run on the login node. On 19 Dec this went wrong:
+
+- `run-mwa-paircars` looks for the server at `0.0.0.0:4260`, which on a compute
+  node is the compute node itself. It found nothing, started a second server and
+  database on `calc-c-001`, and rewrote the shared settings file. That server
+  stopped with its job (20:05). From then on every run, ours and the other
+  session's, got "500 Internal Server Error".
+- 22 runs at once also strained the server, and two runs started in the same
+  millisecond got the same P-AIRCARS job id.
+
+What changed:
+
+| Change | Where |
+|---|---|
+| P-AIRCARS is submitted through `paircars_submit.py`. It checks the login-node server and its database and never starts a server. | `scripts/calculon/overnight/paircars_submit.py`, `burst_series.sh` |
+| The controller starts no P-AIRCARS run while the server or its database does not answer. | `controller.py` `prefect_ok` |
+| At most 8 P-AIRCARS runs at once. | `controller.yaml` `limits.paircars_runs` |
+| Submissions one at a time, 5 s apart. | `burst_series.sh` |
+| P-AIRCARS logs are kept at clean-up (`out/<run>/logs`). | `steps.py` `cleanup` |
+| Two jobs writing `metrics.json` at once no longer crash or lose values. | `common.py` |
+
 ## Fix library
 
 `configs/quiet/fixes.yaml` lists every problem solved by hand so far (F1–F20),

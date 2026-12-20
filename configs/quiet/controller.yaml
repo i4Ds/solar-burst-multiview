@@ -33,6 +33,7 @@ limits:
   days_active: 3            # days between extraction and clean-up
   days_ready_ahead: 6       # days fully downloaded, waiting for processing (about 150 GB each)
   cpus: 768                 # all qs jobs together (P-AIRCARS workers not counted)
+  paircars_runs: 8          # P-AIRCARS runs at once; they share one Prefect server (22 at once failed, 19 Dec 2026)
   scratch_free_tb: 10       # pause new ASVO/downloads/extractions below this
   nas_free_tb: 10
   retries: 1                # a failed stage is resubmitted once, then waits for a new recipe

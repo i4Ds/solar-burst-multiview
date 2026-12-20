@@ -256,12 +256,15 @@ def image_time(run, lim):
     if req is None:
         raise Skip("no --timerange given")
     from astropy import units as u
-    early = lim["images"]["time_before_start_s"] * u.s
+    # 1 ms of slack: astropy time arithmetic is not exact, and a header exactly one
+    # integration early (03:36:46.5 for 03:36:47, 8 Dec 2015) came out 3e-12 s too early
+    early = (lim["images"]["time_before_start_s"] + 1e-3) * u.s
+    late = 1e-3 * u.s
     out = []
     for ch in run.channels:
         for p in run.images(ch) or run.pbcor_images(ch):   # older runs keep only pbcor
             t = read_map(p).time
-            ok = req[0] - early <= t <= req[1]
+            ok = req[0] - early <= t <= req[1] + late
             out.append(Result(PASS if ok else FAIL, f"ch {ch} {p.name}", t.isot[11:22],
                               f"{req[0].isot[11:19]}–{req[1].isot[11:19]}"))
     return out

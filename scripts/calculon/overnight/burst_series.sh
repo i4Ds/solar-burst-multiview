@@ -60,15 +60,26 @@ source ~/paircars/env.sh >/dev/null 2>&1
 # then hangs until the wall time (1449551392 ch 146/167/173, all on calc-c-005). When the main log
 # is silent for SILENT_MIN minutes the jobs are cancelled and P-AIRCARS is started once more.
 SILENT_MIN=${SILENT_MIN:-120}
+# From a Slurm job (the quiet-Sun controller) submit through paircars_submit.py: it uses the
+# login-node Prefect server and never starts its own (19 Dec 2026; fix library F4).
+SUBMIT=run-mwa-paircars
+[[ -n ${SLURM_JOB_ID:-} && -f $(dirname "$0")/paircars_submit.py ]] && SUBMIT="python -u $(dirname "$0")/paircars_submit.py"
 for try in 1 2; do
   # PC_OPTIONS (set by the quiet-Sun controller from recipe.yaml) replaces the built-in options;
   # an empty CAL runs without calibrator arguments (self-calibration only: EXTRA has --no_basic_cal).
   CALARGS=(); [[ -n $CAL ]] && CALARGS=(--cal_datadir "$CALDIR" --cal_metafits "$CALDIR/${CAL}.metafits")
   OPTS=${PC_OPTIONS:-"--do_forcereset_weightflag --pol I --no_polcal --cpu_frac 0.05 --mem_frac $MEMFRAC --cluster --partition cpu-daily --max_worker 1 --walltime $WALL"}
-  run-mwa-paircars $D --target_metafits $D/$(basename "$METAFITS") "${CALARGS[@]}" \
-    --workdir $P/work/$TAG --outdir $P/out/$TAG \
-    --timerange "$TRANGE" --image_timeres "$TRES" $OPTS ${EXTRA:-} \
-    > "$SUB" 2>&1
+  # One submission at a time, 5 s apart (19 Dec 2026): P-AIRCARS names a run after the
+  # submission time, and two runs started in the same millisecond got the same job id
+  # (20261219180447482); runs started together also clashed on the Prefect settings file (F21).
+  (
+    flock 8
+    $SUBMIT $D --target_metafits $D/$(basename "$METAFITS") "${CALARGS[@]}" \
+      --workdir $P/work/$TAG --outdir $P/out/$TAG \
+      --timerange "$TRANGE" --image_timeres "$TRES" $OPTS ${EXTRA:-} \
+      > "$SUB" 2>&1
+    sleep 5
+  ) 8>"$HOME/paircars/.submit.lock"
   pid=$(grep -oE "Job ID: [0-9]+" "$SUB" | head -1 | awk '{print $3}')
   # the end of the submission output goes to this script's log, for the fix library
   [[ -n $pid ]] || { tail -5 "$SUB"; notify "P-AIRCARS submission failed"; exit 1; }

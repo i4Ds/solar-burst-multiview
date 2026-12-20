@@ -117,6 +117,14 @@ setsid nohup python -u -c 'from paircars.utils.prefect_setup_utils import start_
 now, so no recovery). Logs: `…/paircarspipe_data/$USER/postgres.log` and
 `…/paircarspipe_data/$USER/prefect_slurm/prefect_home/server.log`.
 
+**Second server from a compute node (19 Dec 2026).** `run-mwa-paircars` started
+inside a Slurm job checks `0.0.0.0:4260` on that node, finds nothing, and starts a
+new server and Postgres there, rewriting `prefect.config.npy` (its `NODE_URL`
+then names the compute node). Submit from jobs only through
+`scripts/calculon/overnight/paircars_submit.py`. `/api/health` stays `true` when
+Postgres is down; a query shows it: `curl -X POST -H Content-Type:application/json
+-d '{"limit":1}' http://calc-m-001:4260/api/flows/filter` gives 500.
+
 ### Is it up?
 
 ```bash

@@ -78,6 +78,17 @@ def main() -> int:
         mark(root, o, "extract")
         mark(root, o, "derive")
         fake_derive(root, o, pairs)
+    # at most limits.paircars_runs P-AIRCARS runs at once (one Prefect server)
+    os.environ["QS_FAKE_PC_RUNNING"] = "8"
+    c, rep = run(tmp, only=[sun])
+    assert not any("pc_self" in " ".join(s) for s in c.submitted), "limit reached: no P-AIRCARS run"
+    c.pc_running, c.cfg["limits"]["paircars_runs"] = 7, 8
+    assert c.sbatch("999", "pc_self@1-2", "pc_run", ["true"]) and not c.sbatch("999", "pc_self@3-4", "pc_run", ["true"])
+    os.environ["QS_FAKE_PC_RUNNING"] = "0"
+    os.environ["QS_FAKE_PREFECT_DOWN"] = "1"
+    c, rep = run(tmp, only=[sun])
+    assert not any("pc_self" in " ".join(s) for s in c.submitted), "Prefect down: no P-AIRCARS run"
+    del os.environ["QS_FAKE_PREFECT_DOWN"]
     c, rep = run(tmp, only=[sun])
     got = sorted(s[s.index("--") - 1] for s in c.submitted)
     want = sorted(f"pc_self@{p}" for p in pairs)

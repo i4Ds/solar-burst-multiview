@@ -67,7 +67,7 @@
   symptom:
     log: ['EOFError: No data left in file']
   cause: confirmed; two P-AIRCARS runs started in the same minute, one read the Prefect settings file (np.load) while the other was writing it
-  remedy: retry once (the runs then start at different times)
+  remedy: submissions are now one at a time, 5 s apart (burst_series.sh lock), which also avoids two runs getting the same P-AIRCARS job id (seen on 19 Dec 2026); a run that still hits it is retried once
   action: retry
   limit: 1
 
@@ -78,18 +78,18 @@
   symptom:
     log: ['asyncpg\S*TimeoutError', '500 Internal Server Error']
   cause: confirmed; default database timeouts too short for the shared Postgres
-  remedy: Prefect DB connect 60 s, query 120 s (~/paircars/env.sh); a run that still hits it is retried once
+  remedy: Prefect DB connect 60 s, query 120 s (~/paircars/env.sh); at most 8 P-AIRCARS runs at once (controller.yaml limits.paircars_runs; 22 at once gave 500 errors on 19 Dec 2026, 8 of 22 runs failed); a run that still hits it is retried once
   action: retry
   limit: 1
 
 - id: F4
-  title: Postgres hung
-  source: 15-20 Oct 2026 (BeeGFS I/O error)
+  title: Prefect server or its database down
+  source: 15-20 Oct 2026 (BeeGFS I/O error); 19 Dec 2026 (second server started from a compute node)
   kind: check
   symptom:
-    log: ['httpx.ReadTimeout']
-  cause: confirmed on 20 Oct; Recv-Q full on port 5260
-  remedy: restart the Prefect server, then resubmit (by hand; docs/calculon-paircars.md)
+    log: ['httpx.ReadTimeout', 'QS_PREFECT_DOWN']
+  cause: confirmed on 20 Oct (Recv-Q full on port 5260) and on 19 Dec (run-mwa-paircars inside a Slurm job did not see the login-node server, started its own on calc-c-001 and rewrote the shared settings; it died with the job)
+  remedy: prevented now - P-AIRCARS is submitted through paircars_submit.py, which never starts a server, and the controller starts no run while the server or its database does not answer. If it is down, restart it on the login node (by hand; docs/calculon-paircars.md), then reset the failed pairs
   action: none
 
 - id: F5

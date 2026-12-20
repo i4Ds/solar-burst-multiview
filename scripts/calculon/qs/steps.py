@@ -319,6 +319,13 @@ def cleanup(root: Path, obsid: str) -> int:
     paths = (list((root / obsid / "raw").glob("*.ms"))
              + list((P / "data").glob(f"qs{v}_{obsid}_ch*")) + list((P / "work").glob(f"qs{v}_{obsid}_ch*"))
              + list((P / "out").glob(f"qs{v}_{obsid}_ch*/*/{obsid}_target/calibrated_ms")))
+    # P-AIRCARS logs live in the work folder; keep them next to the images, so a failed run
+    # can still be read after the clean-up (19 Dec 2026: the logs of 8 failed runs were lost)
+    for w in (P / "work").glob(f"qs{v}_{obsid}_ch*"):
+        keep = P / "out" / w.name / "logs"
+        keep.mkdir(parents=True, exist_ok=True)
+        for f in w.rglob("*.log"):
+            shutil.copy2(f, keep / f.relative_to(w).as_posix().replace("/", "__"))
     for p in paths:
         freed += sum(f.stat().st_size for f in p.rglob("*") if f.is_file())
         shutil.rmtree(p, ignore_errors=True)

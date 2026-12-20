@@ -21,7 +21,7 @@ cp -a "$REPO/scripts/calculon/qs" "$B/qs"
 rm -rf "$B/qs/__pycache__" "$B/qs/columns/__pycache__"
 cp -a "$REPO/src/solarburst" "$B/solarburst"
 rm -rf "$B/solarburst/__pycache__"
-for f in overnight/burst_series.sh overnight/make_cube.py overnight/montage.py; do
+for f in overnight/burst_series.sh overnight/paircars_submit.py overnight/make_cube.py overnight/montage.py; do
   cp "$REPO/scripts/calculon/$f" "$B/"
 done
 cp -a "$REPO/configs/quiet" "$REPO/configs/qa" "$B/configs/"
