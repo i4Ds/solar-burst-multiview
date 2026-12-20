@@ -61,6 +61,17 @@ def main() -> int:
     sun, cal = "1132976944", days["1132976944"].cal
     pairs = ["84-85", "125-126"]
 
+    # 0. every YAML file the controller reads must parse (a colon in fixes.yaml broke all ticks on 20 Dec)
+    import yaml
+    repo = Path(__file__).resolve().parents[3]
+    for f in [repo / "configs/quiet/fixes.yaml", repo / "configs/quiet/recipe.yaml",
+              repo / "configs/quiet/controller.yaml", repo / "configs/qa/limits.yaml"]:
+        if f.exists():
+            yaml.safe_load(f.read_text())
+    from qs import fixes as _fx
+    if hasattr(_fx, "load"):
+        _fx.load()
+
     # 1. fresh: locate for target and calibrator
     c, rep = run(tmp, only=[sun])
     keys = [s[s.index("--") - 1] for s in c.submitted]
