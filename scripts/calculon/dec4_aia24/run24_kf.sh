@@ -15,7 +15,8 @@ set -uo pipefail
 SUN=1133236216; CAL=1133236576
 P=/scratch/$USER/paircars
 O=$HOME/overnight
-PAIRS=(62-63 69-70 76-77 84-85 93-94 103-104 113-114 125-126 139-140 153-154 169-170 187-188)
+# PAIRS="93-94 ..." bash run24_kf.sh runs only those pairs (18 Dec 2026: the 5 left when the 93-94 copy hung).
+PAIRS=(${PAIRS:-62-63 69-70 76-77 84-85 93-94 103-104 113-114 125-126 139-140 153-154 169-170 187-188})
 say() { echo "$(date '+%F %T') $*"; }
 
 source ~/paircars/env.sh >/dev/null 2>&1
@@ -28,7 +29,7 @@ say "default P-AIRCARS keeps the calibrator flags"
 run() {
   local p=$1 cd=$P/data/${CAL}_ch${p}_kf
   if [[ ! -d $cd ]]; then
-    srun -M calc-cpu -p cpu-daily -n 1 -c 1 --mem=2G --time=00:30:00 -J copy-cal-kf-$p \
+    timeout 3600 srun -M calc-cpu -p cpu-daily -n 1 -c 1 --mem=2G --time=00:30:00 -J copy-cal-kf-$p \
       cp -a $P/data/${CAL}_ch$p $cd || { say "ch$p: Cen A copy failed"; return 1; }
   fi
   SUN=$SUN CAL=$CAL CALDIR=$cd DATEDIR=20151204 \

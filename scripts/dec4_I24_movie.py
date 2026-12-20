@@ -4,14 +4,16 @@
 with each frame's beam, jet 0–1.4 MK, blank below 12 % of the frame peak, 50 / 80 % contours,
 circle at 1 R_sun.
 
-    python scripts/dec4_I24_movie.py
-Input:  data/quiet2015/dec4_iquv/ (8 channels, full-Stokes run) and dec4_full16/ (16 channels,
-        Stokes I run); plane 0 is Stokes I in both.
-Output: figures/quiet2015/dec4_stokesI/dec4_I24.gif (+ first frame as .png)
+    python scripts/dec4_I24_movie.py            # run with the Cen A hand flags kept (run24_kf.sh)
+    python scripts/dec4_I24_movie.py --cleared  # the earlier run (flags cleared)
+Input:  data/quiet2015/dec4_kf/ (24 channels, full-Stokes run24_kf.sh, packed by iquv_crop.py), or with
+        --cleared dec4_iquv/ (8) + dec4_full16/ (16); plane 0 is Stokes I.
+Output: figures/quiet2015/dec4_stokesI/dec4_I24_kf.gif, or dec4_I24.gif with --cleared (+ first frame as .png)
 """
 from __future__ import annotations
 
 import io
+import sys
 
 import matplotlib
 
@@ -31,11 +33,14 @@ FOV = 2000.0
 K_B, C = 1.380649e-23, 299792458.0
 DATA = REPO_ROOT / "data" / "quiet2015"
 OUT = REPO_ROOT / "figures" / "quiet2015" / "dec4_stokesI"
+CLEARED = "--cleared" in sys.argv
+SUBS = ("dec4_iquv", "dec4_full16") if CLEARED else ("dec4_kf",)
+NAME = "dec4_I24" if CLEARED else "dec4_I24_kf"
 
 
 def load() -> list[dict]:
     recs = []
-    for sub in ("dec4_iquv", "dec4_full16"):
+    for sub in SUBS:
         for f in (DATA / sub).glob("dec4_*.npz"):
             z = np.load(f)
             nu = float(z["freq_mhz"]) * 1e6
@@ -91,9 +96,9 @@ def main() -> int:
         assert max(dt) < 1.0, (r["f"], max(dt))
     frames = [frame(recs, k) for k in range(n)]
     OUT.mkdir(parents=True, exist_ok=True)
-    frames[0].save(OUT / "dec4_I24.png")
+    frames[0].save(OUT / f"{NAME}.png")
     pal = [f.quantize(colors=256, method=Image.Quantize.MEDIANCUT) for f in frames]
-    gif = OUT / "dec4_I24.gif"
+    gif = OUT / f"{NAME}.gif"
     pal[0].save(gif, save_all=True, append_images=pal[1:], duration=500, loop=0, optimize=True)
     print(f"{gif}: {n} frames, {gif.stat().st_size / 1e6:.1f} MB")
     return 0

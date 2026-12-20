@@ -401,6 +401,7 @@ MEDIA_FILES = {
     "dec4_iquv_217.59.gif": "quiet2015/dec4_iquv/dec4_iquv_217.59.gif",
     "dec4_iquv_240.63.gif": "quiet2015/dec4_iquv/dec4_iquv_240.63.gif",
     "dec4_I24.gif": "quiet2015/dec4_stokesI/dec4_I24.gif",
+    "dec4_I24_kf.gif": "quiet2015/dec4_stokesI/dec4_I24_kf.gif",
     "dec4_I_79.36.gif": "quiet2015/dec4_stokesI/dec4_I_79.36.gif",
     "dec4_I_80.64.gif": "quiet2015/dec4_stokesI/dec4_I_80.64.gif",
     "dec4_I_88.31.gif": "quiet2015/dec4_stokesI/dec4_I_88.31.gif",
@@ -811,6 +812,21 @@ def day_body(d: dict, media: dict[str, str]) -> str:
         # Result sections newest first; Calibrator and P-AIRCARS steps stay at the end as reference.
         return (
             head_block
+            + dated_section("P-AIRCARS Stokes I movie, 24 coarse channels, Cen A flags kept", "2026-12-20 12:03")
+            + (
+                '<p class="note">All 24 coarse channels, Stokes I, 28 frames of 10 s from 03:50:06.5 to 03:54:46.5 UT, Briggs 0, primary-beam corrected, with the polarisation self-calibration. Rerun on 17–20 December 2026 with P-AIRCARS on calculon changed to keep the Cen A flags through the Cen A bandpass flagging step (<a href="https://github.com/i4Ds/solar-burst-multiview/blob/main/docs/paircars-walkthrough-dec4.md">walkthrough</a> B3.4). Pair 76-77 (97.28 / 98.56 MHz) uses the Cen A scan with its four FM-interference channels (97.995, 98.155, 98.795, 98.955 MHz) flagged by hand, and the flag reset at the start of P-AIRCARS switched off so that those flags stay. Rayleigh–Jeans brightness temperature with each frame\'s beam, 0–1.4 MK, contours at 50 % and 80 % of each frame\'s peak, circle at 1 solar radius.</p>\n'
+                '<ul class="note">'
+                '<li>98.56 MHz now matches 97.28 MHz: median peak over the 28 frames 1.09 and 1.08 MK, against 1.46 and 1.05 MK in the movie further down, where the Cen A flags were cleared. The ×1.56 at 98.56 MHz in the next section therefore came from the cleared Cen A flags, not from the polarisation self-calibration alone (walkthrough B9).</li>'
+                '<li>Median peak 0.94–1.09 MK from 79 to 180 MHz, 1.34–1.42 MK from 196 to 218 MHz, 1.10–1.12 MK at 239–241 MHz.</li>'
+                '<li>From one 10 s frame to the next the peak changes by a median of 0.1–0.7 % per channel and by at most 2.2 %, except at 131.84 MHz, whose first frames are noisier (up to 15 %).</li>'
+                '</ul>\n'
+            )
+            + figure(
+                media, "dec4_I24_kf.gif",
+                f"{d['heading']}, P-AIRCARS Stokes I, all 24 coarse channels side by side, 28 frames of 10 s, Cen A flags kept",
+                "All 24 coarse channels side by side, frame by frame (±2000″, circle at 1 solar radius), Cen A flags kept.",
+                prefix=pfx,
+            )
             + dated_section("P-AIRCARS without polarisation self-calibration, 24 coarse channels", "2026-12-12 08:15")
             + (
                 '<p class="note">The same 10 s at the AIA time (03:52:26.5–03:52:36.5 UT) for all 24 coarse channels, rerun on 11–12 December 2026 with the Cen A calibration and the intensity self-calibration only, without the polarisation self-calibration. Stokes I, Briggs 0, primary-beam corrected. Pair 76-77 (97.28 / 98.56 MHz) uses the Cen A scan with its four FM-interference channels flagged. These are the values to use for this morning; the movies and the full-Stokes sections below still include the polarisation self-calibration.</p>\n'
@@ -835,7 +851,7 @@ def day_body(d: dict, media: dict[str, str]) -> str:
             )
             + dated_section("P-AIRCARS Stokes I movies, 10 s", "2026-12-04 22:02", "2026-12-12 08:15")
             + (
-                '<p class="note">All 24 coarse channels, Stokes I, 28 frames of 10 s from 03:50:06.5 to 03:54:46.5 UT, Briggs 0, primary-beam corrected, calibration as in the sections below (Cen A with polarisation calibration, then self-calibration on the Sun, including the polarisation self-calibration; see the section above: these movies are 2–10 % too bright below 125 MHz, 7–12 % at 160–161 MHz, and ×1.56 at 98.56 MHz). Eight channels (107.52, 108.80, 160.00, 161.28, 216.31, 217.59, 239.35, 240.63 MHz) are Stokes I from the full-Stokes run below; the other 16 come from a Stokes I run finished on 5 December 2026, 01:57 (UTC+5:30). Rayleigh–Jeans brightness temperature with each frame\'s beam, 0–1.4 MK, contours at 50 % and 80 % of each frame\'s peak, circles at 1 and 2 solar radii. 131.84 MHz: the first two frames (03:50:06.5 and 03:50:16.5 UT) are much noisier, about one sixth of that channel\'s usual peak over off-disk noise; every other frame in all 24 channels is within the normal scatter.</p>\n'
+                '<p class="note">All 24 coarse channels, Stokes I, 28 frames of 10 s from 03:50:06.5 to 03:54:46.5 UT, Briggs 0, primary-beam corrected, calibration as in the sections below (Cen A with polarisation calibration, then self-calibration on the Sun, including the polarisation self-calibration; see the section above: these movies are 2–10 % too bright below 125 MHz, 7–12 % at 160–161 MHz, and ×1.56 at 98.56 MHz; these movies cleared the Cen A flags, see the first section for the run that keeps them). Eight channels (107.52, 108.80, 160.00, 161.28, 216.31, 217.59, 239.35, 240.63 MHz) are Stokes I from the full-Stokes run below; the other 16 come from a Stokes I run finished on 5 December 2026, 01:57 (UTC+5:30). Rayleigh–Jeans brightness temperature with each frame\'s beam, 0–1.4 MK, contours at 50 % and 80 % of each frame\'s peak, circles at 1 and 2 solar radii. 131.84 MHz: the first two frames (03:50:06.5 and 03:50:16.5 UT) are much noisier, about one sixth of that channel\'s usual peak over off-disk noise; every other frame in all 24 channels is within the normal scatter.</p>\n'
             )
             + figure(
                 media, "dec4_I24.gif",

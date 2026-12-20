@@ -671,17 +671,19 @@ fig.tight_layout()
 save(fig, "B8_6_hpc.svg")
 
 # ================================================================================ B9 the two frequencies
-def frame(path):
+def frame(path, t="2015-12-04T03:52:26.5"):
     z = np.load(path); nu = float(z["freq_mhz"]) * 1e6; ex = z["extent"]
-    d = z["data"][0, 0].astype(float); n = d.shape[0]; pix = (ex[1] - ex[0]) / n
+    i = list(z["times"]).index(t)
+    d = z["data"][i, 0].astype(float); n = d.shape[0]; pix = (ex[1] - ex[0]) / n
     xg = np.linspace(ex[0] + pix / 2, ex[1] - pix / 2, n); X, Y = np.meshgrid(xg, xg)
-    bmaj, bmin, _ = z["beams"][0]
+    bmaj, bmin, _ = z["beams"][i]
     return float(path.stem.split('_')[1]), np.nansum(d[np.hypot(X, Y) < 2 * RSUN]) / (np.pi * bmaj * bmin / (4 * np.log(2)) / pix ** 2)
 
 
 Q24 = REPO_ROOT / "data/quiet2015"
 pol24 = dict(frame(p) for p in (Q24 / "dec4_aia24").glob("dec4_*.npz"))
 nop24 = dict(frame(p) for p in (Q24 / "dec4_aia24_nopol").glob("dec4_*.npz"))
+kf24 = dict(frame(p) for p in (Q24 / "dec4_kf").glob("dec4_*.npz"))   # whole-scan rerun, Cen A flags kept
 steps = [("int0", "intensity self-cal,\nround 0 image (Cen A tables)"), ("int9", "intensity self-cal,\nround 9 image"),
          ("pol0", "polarisation self-cal,\nround 0 image"), ("pol1", "polarisation,\nround 1 image"),
          ("pol7", "polarisation,\nround 7 image"), ("final", "final 10 s image"), ("pbcor", "final 10 s,\nbeam-corrected")]
@@ -705,15 +707,18 @@ a.set_title(f"(a) the kept run {RUN} (coarse channels 76–77 only)\n"
             "(shaded: polarisation self-calibration)", fontsize=10)
 a = ax[1]
 fq = sorted(pol24)
-a.plot(fq, [pol24[f] / nop24[f] for f in fq], "ko-", ms=4)
-for f in (97.28, 98.56, 160.0, 161.28):
-    a.text(f + 3, pol24[f] / nop24[f], f"{f:.2f} MHz: ×{pol24[f] / nop24[f]:.2f}", fontsize=8.5, va="center")
+a.plot(fq, [pol24[f] / nop24[f] for f in fq], "o-", color="#ff7f0e", ms=4, label="Cen A flags cleared")
+a.plot(fq, [kf24[f] / nop24[f] for f in fq], "o-", color="#2ca02c", ms=4, label="Cen A flags kept")
+for f in (98.56,):
+    a.text(f + 3, pol24[f] / nop24[f], f"{f:.2f} MHz: ×{pol24[f] / nop24[f]:.2f}", fontsize=8.5, va="center", color="#ff7f0e")
+    a.text(f - 2, kf24[f] / nop24[f] + 0.06, f"{f:.2f} MHz: ×{kf24[f] / nop24[f]:.2f}", fontsize=8.5, va="center", ha="right", color="#2ca02c")
+a.legend(fontsize=8.5, loc="upper right")
 a.axhline(1, color="0.5", lw=0.8)
 a.set_xlabel("frequency (MHz)"); a.set_ylabel("flux with / without polarisation self-cal")
-a.set_title("(b) 24 coarse channels, final 10 s image at 03:52:26.5 UT:\nwith / without the polarisation self-calibration "
-            "(two other runs, original P-AIRCARS: Cen A flags lost)", fontsize=10)
+a.set_title("(b) 24 coarse channels, final 10 s image at 03:52:26.5 UT:\nflux with the polarisation self-calibration "
+            "over flux without it", fontsize=10)
 fig.suptitle("B9. The two frequencies through the pipeline. (a) Data: the kept run's images (work/…/selfcal_int, selfcal_pol; "
-             "out/…/images, pbcor_images). (b) Data: data/quiet2015/dec4_aia24 and dec4_aia24_nopol.", fontsize=11)
+             "out/…/images, pbcor_images). (b) Data: data/quiet2015/dec4_aia24, dec4_kf and dec4_aia24_nopol.", fontsize=11)
 fig.tight_layout()
 save(fig, "B9_two_frequencies.svg")
 
@@ -726,5 +731,6 @@ print("beam:", BEAM, "pbcor offset (dy, dx) to apply with np.roll:", SHIFT)
 print("flags %:", FLAGPCT)
 print("final D flux factor:", {c: (round(flux_factor(JF[c], 0), 3), round(flux_factor(JF[c], 1), 3)) for c in CHANS})
 print("experiment:", dict(zip(lab, zip(np.round(pa, 3), np.round(km, 3)))))
-print("24ch 97.28/98.56 pol, nopol:", pol24[97.28], pol24[98.56], nop24[97.28], nop24[98.56])
+print("24ch 97.28/98.56 pol, kf, nopol:", pol24[97.28], pol24[98.56], kf24[97.28], kf24[98.56], nop24[97.28], nop24[98.56])
+print("24ch kf/nopol:", {f: round(kf24[f] / nop24[f], 3) for f in sorted(kf24)})
 print("P angle", pang, "phase-centre shift deg", np.hypot(dx, dy))

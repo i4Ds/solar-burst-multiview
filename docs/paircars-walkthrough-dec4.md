@@ -909,13 +909,18 @@ So the brightening of 98.56 MHz was caused by the lost Cen A flags.
 
 **All 24 channels.**
 Two earlier runs over all 24 coarse channels, with P-AIRCARS as released, gave a ratio of 1.47 with the polarisation self-calibration and 1.01 without it.
-Over all 24 channels, the polarisation self-calibration raised the flux most at 98.56 MHz (×1.56), by 7–12 % at 160 MHz, by 2–10 % at the other channels below 125 MHz, and by less than 7 % above.
-These runs are being redone with the fix (started 17 December 2026).
+In those runs the polarisation self-calibration raised the flux most at 98.56 MHz (×1.56).
+We then reran all 24 channels over the whole scan with the fixed P-AIRCARS (17–20 December 2026), pair 76-77 with the hand-flagged Cen A.
+98.56 MHz now matches 97.28 MHz: the median peak over the 28 images of 10 s is 1.09 and 1.08 million K.
+The polarisation self-calibration now raises the flux at 98.56 MHz by ×1.15, close to 97.28 MHz (×1.11).
+It still raises the flux by 1–15 % at the other channels below 170 MHz, and changes it by less than 4 % above, except at 240.63 MHz (×1.10). Why it raises the flux at all is not confirmed.
+The hand flags only survive if P-AIRCARS is started without its flag reset (option `--do_forcereset_weightflag`), because that reset also clears the Cen A flags. Our first rerun of pair 76-77 had the reset on and gave exactly the old images.
+The movie of all 24 channels is Highlight 2 on the [project page](https://github.com/i4Ds/solar-radio-imaging-spectroscopy#readme).
 
 ![B9](../figures/quiet2015/dec4_walkthrough/B9_two_frequencies.svg)
 
 *Figure B9b. (a) The flux of both channels after each step, and their ratio (fixed run).
-(b) The 24-channel runs with and without the polarisation self-calibration (as released).*
+(b) All 24 channels: flux with the polarisation self-calibration over flux without it, with the Cen A flags cleared (as released, orange) and kept (fixed, green).*
 
 ---
 
