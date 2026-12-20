@@ -17,7 +17,8 @@ resubmitted as 423274, self-cal tables kept. 423274 ended 19 Dec 16:02
 settings (26.8″ pixels, 720², Briggs 0, auto-mask, column RESIDUAL_DATA) and
 wrote all 592 frames, `imaging_C-t0000…t0591-image.fits`, in the work folder
 `/scratch/andre_csillaghy/mwa/weakbursts/1133148288_187-188/`; the P-AIRCARS
-step after WSClean did not find them (cause not checked). The bandpass self-cal table
+step after WSClean did not find them (cause not checked). Compared on 20 December
+(section at the end): 19 bursts in common. The bandpass self-cal table
 raised the flagged fraction from 39.5% to 54.8%: to check.
 
 **Decision (André, 11 December 2026):** option b, comparing our CASA remake against
@@ -229,3 +230,36 @@ Consequences:
   is not confirmed.
 - A one-hour search of the whole tree timed out (`~/mwa/weakbursts/rohit_scripts.txt`
   on calculon is partial); `20151203_sub_old/` was then read directly.
+
+## Our P-AIRCARS run against our CASA remake (20 December 2026)
+
+Figure: `figures/weakbursts/paircars_vs_casa.png` (`.svg`, numbers in `.json`),
+made by `scripts/weakbursts_paircars.py`. Same scan, band and 0.5 s frames;
+same detector (§4.3 rules, PSF size rule).
+
+| | Our CASA remake | Our P-AIRCARS run |
+|---|---|---|
+| Calibration | Rohit's Cen A calibration | P-AIRCARS intensity self-cal |
+| Imager | CASA tclean, superuniform, 50″ | WSClean via P-AIRCARS, Briggs 0, 26.8″ |
+| Beam | 1.96′ × 1.81′ | 2.36′ × 2.08′ |
+| Off-Sun noise per frame (median) | 7.6 mJy/beam | 10.7 mJy/beam |
+| Bursts | 30 | 45 |
+| Found by both (same frame, < 1 beam) | 19 | 19 |
+
+- The 19 common bursts include all of the brightest ones. Positions agree to
+  6–37″ for the bright ones, and peak/σ_map agrees within about 20% (panel f).
+- 26 bursts only in our P-AIRCARS run: 11 lie in three frames whose off-Sun
+  noise is 1.5–3.9 times the median (frames 83, 578, 579), which the frame
+  cut did not drop; 13 lie more than 1500″ from Sun centre.
+- 11 bursts only in our CASA remake, at 5–18σ_map.
+- P-AIRCARS shifted the whole image: its frames sit 2107″ west and 109″ north
+  of where their FITS headers put them (same to ±10″ on six bright bursts).
+  Cause, confirmed in the P-AIRCARS code: its self-cal starts from a Gaussian
+  Sun at the measurement-set phase centre (`make_qs_model`,
+  `msmd.phasecenter(0)`). Its own pipeline normally moves the phase centre to
+  the Sun first; we started from Rohit's set, whose phase centre is about
+  2000″ off the Sun. A pure shift is exactly an antenna phase, so the images
+  are otherwise fine; absolute positions from this run need the shift. The crop
+  (`crop_frames.py ... 112 6 0 "imaging_C-t*-image.fits"`) corrects it.
+- P-AIRCARS reported "No image is made" after WSClean had written all 592
+  frames; cause not checked.
