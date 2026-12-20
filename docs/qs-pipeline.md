@@ -124,3 +124,12 @@ A problem fixed by hand gets an entry before the next run.
 | Controller | `scripts/calculon/qs/` (install: `bash scripts/calculon/qs/install.sh`) |
 | Status on calculon | `~/qs/status.md`, `~/qs/fixes.md` |
 | Page (Mac) | `scripts/qs_pull.py`, `scripts/qs_compare.py`, `scripts/qs_page.py` |
+
+## Wrapper replaced while it ran (20 Dec 2026, fix F22)
+
+8 of the 26 Mar 2015 pairs finished in P-AIRCARS ("Successful", images written) but were marked
+failed with "no result line". `install.sh` had replaced `~/mwa/qs/bin/burst_series.sh` on the NFS
+home (same content, new file time). A bash on a compute node that is still reading the old file
+then stops without an error at its next read. A test on calc-c-004 showed this: the lines after
+the loop never ran, exit code 0. Now each run copies the wrapper to `/scratch/<user>/qs/jobs/` and
+runs the copy, `install.sh` keeps file times and compares content, and such a failure is retried once.

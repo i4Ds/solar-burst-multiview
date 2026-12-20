@@ -71,6 +71,17 @@
   action: retry
   limit: 1
 
+- id: F22
+  title: Wrapper script replaced while it ran
+  source: 26 Mar 2015 gate rerun (20 Dec 2026), 8 pairs
+  kind: preventive + reactive
+  symptom:
+    log: ['PC_RUN \w+ \S+ \S+: no result line']
+  cause: "confirmed (test on calc-c-004, 20 Dec 2026): install.sh replaced ~/mwa/qs/bin/burst_series.sh on the NFS home even when unchanged (new file time); a bash on a compute node still reading the old file stops without an error at its next read, here when P-AIRCARS finished, so the run had images but no result line"
+  remedy: each run copies burst_series.sh and paircars_submit.py to /scratch/<user>/qs/jobs/<job>/ and runs the copy; install.sh keeps file times and rsync compares content; a run that still ends without a result line is retried once
+  action: retry
+  limit: 1
+
 - id: F3
   title: Prefect database timeouts
   source: 9 Oct 2026

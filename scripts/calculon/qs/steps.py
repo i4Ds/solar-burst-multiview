@@ -228,7 +228,14 @@ def pc_run(root: Path, obsid: str, pair: str, label: str) -> int:
         env.update(CAL="", CALDIR="")
         extra.append(r["no_calibrator_extra"])
     env["EXTRA"] = " ".join(extra)
-    subprocess.run(["bash", str(BIN / "burst_series.sh")], env=env, check=False)
+    # Run a private copy (20 Dec 2026): install.sh replaces ~/mwa/qs/bin/burst_series.sh on the
+    # NFS home, and a bash already reading the old file on a compute node then stopped silently
+    # when P-AIRCARS finished (8 of the 26 Mar 2015 pairs, F22).
+    jd = Path(f"/scratch/{user()}/qs/jobs/{os.environ.get('SLURM_JOB_ID', os.getpid())}_{tag}")
+    jd.mkdir(parents=True, exist_ok=True)
+    for f in ("burst_series.sh", "paircars_submit.py"):
+        shutil.copy2(BIN / f, jd / f)
+    subprocess.run(["bash", str(jd / "burst_series.sh")], env=env, check=False)
     st = (Path.home() / "overnight" / f"{tag}_{env['LABEL']}.md").read_text()
     res = re.findall(r"P-AIRCARS: (.*)", st)
     ok = bool(res) and "Successful" in res[-1]
