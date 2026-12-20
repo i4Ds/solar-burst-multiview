@@ -181,12 +181,12 @@
 
 - id: F14
   title: AOFlagger in the conversion
-  source: 2 Dec 2026 ASVO jobs
+  source: 2 Dec 2026 ASVO jobs; 19 Dec 2026 ASVO jobs 1151441 and 1151442
   kind: preventive
   symptom:
     tests: [D01]
-  cause: confirmed
-  remedy: data without --no-rfi are rejected (derive); a NAS tar is never re-requested
+  cause: confirmed. On 19 Dec: giant-squid 2.5.0 sent no_rfi, and ASVO (new API since Nov/Dec 2026) stored no_rfi false; the website and giant-squid 3.0.1 store it
+  remedy: requests go through giant-squid 3.0.1 (ASVO API v2); a job whose stored settings lack no_rfi is never downloaded (controller, asvo.json state rejected); data without --no-rfi are rejected (derive); a NAS tar is never re-requested
   action: none
 
 - id: F15

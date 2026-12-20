@@ -168,6 +168,9 @@ def accepted_resolutions(obsid: str) -> list[tuple[float, float]]:
     res += [(float(t), float(f)) for t, f in r.get("target_also_accept_on_nas", [])]
     if obsid in {d.cal for d in load_catalogue() if d.cal}:
         res += [(float(t), float(f)) for t, f in r.get("calibrator_also_accept", [])]
+    # André's exceptions for single observations (controller.yaml resolution_exceptions)
+    exc = (controller_cfg().get("resolution_exceptions") or {}).get(str(obsid)) or []
+    res += [(float(t), float(f)) for t, f in exc]
     return res
 
 
@@ -257,6 +260,24 @@ def obs_dir(root: Path, obsid: str) -> Path:
 
 def read_json(p: Path) -> dict:
     return json.loads(p.read_text()) if p.exists() else {}
+
+
+def giant_squid() -> str:
+    """The giant-squid command. 3.0.1 (ASVO API v2), from its Python package in a venv: the
+    2.5.0 in the MWA image sent no_rfi in a form the new ASVO API ignores (19 Dec 2026: jobs
+    1151441/2 stored no_rfi false), and the 3.0.1 binary needs a newer glibc than the nodes have."""
+    return os.environ.get("QS_GIANT_SQUID", str(Path.home() / "mwa/giant-squid-3.0.1/venv/bin/giant-squid"))
+
+
+def asvo_options(params: str) -> list[str]:
+    """Recipe asvo_params (key=value,...) as giant-squid 3 options: no_rfi=true -> --no-rfi,
+    avg_time_res=0.5 -> --avg-time-res 0.5."""
+    out = []
+    for kv in params.split(","):
+        k, v = kv.split("=", 1)
+        opt = "--" + k.strip().replace("_", "-")
+        out += [opt] if v.strip().lower() == "true" else [opt, v.strip()]
+    return out
 
 
 def write_json(p: Path, data: dict) -> None:

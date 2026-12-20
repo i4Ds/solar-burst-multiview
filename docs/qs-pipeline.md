@@ -80,6 +80,26 @@ What changed:
 | P-AIRCARS logs are kept at clean-up (`out/<run>/logs`). | `steps.py` `cleanup` |
 | Two jobs writing `metrics.json` at once no longer crash or lose values. | `common.py` |
 
+## ASVO requests: giant-squid 3 (20 Dec 2026)
+
+ASVO changed its request interface in November and December 2026. Our
+giant-squid 2.5.0 (in the MWA image) still sent `no_rfi=true`, but ASVO stored
+`no_rfi: false`, so the 12 July 2014 jobs 1151441 and 1151442 came back with
+AOFlagger on. A request made on the website (job 1152009) kept it off.
+
+| Change | Where |
+|---|---|
+| Requests and downloads use giant-squid 3.0.1, from its Python package in `~/mwa/giant-squid-3.0.1/venv` (the 3.0.1 program needs a newer system library than the nodes have). | `common.py` `giant_squid`, `controller.py`, `steps.py` `download` |
+| The recipe's `asvo_params` are passed as 3.0 options (`no_rfi=true` gives `--no-rfi`). | `common.py` `asvo_options` |
+| After each request the controller reads the settings ASVO stored. A job without `no_rfi` is marked `rejected` and never downloaded. | `controller.py` `asvo_step` |
+
+The new ASVO default time step is 2 s; we always give `--avg-time-res`.
+
+**12 July 2014 Sun, 2 s.** André accepted ASVO job 1152009 (2 s / 40 kHz,
+AOFlagger off) for 1089174016 as an exception; 0.5 s can be requested later.
+It is listed in `controller.yaml` `resolution_exceptions` and in
+`configs/qa/limits.yaml` `data.sun_exceptions`; test D02 shows it as a warning.
+
 ## Fix library
 
 `configs/quiet/fixes.yaml` lists every problem solved by hand so far (F1–F20),

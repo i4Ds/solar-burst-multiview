@@ -23,7 +23,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from qs.common import (  # noqa: E402
-    accepted_resolutions, resolution_ok,
+    accepted_resolutions, giant_squid, resolution_ok,
     load_catalogue, merge_metrics, pair_channels, pair_label, pair_mhz, provenance, read_json,
     State, recipe, user, write_json,
 )
@@ -130,8 +130,7 @@ def download(root: Path, obsid: str, job: str, nbytes: str) -> int:
     for attempt in range(30):
         if tar.exists() and tar.stat().st_size >= want > 0:
             break
-        subprocess.run(["singularity", "exec", "--bind", "/mnt/nas05", mwa_sif(), "giant-squid", "download",
-                        "--keep-tar", "-d", str(dest), job], env=env)
+        subprocess.run([giant_squid(), "download", "--keep-tar", "--no-job-subdir", "-d", str(dest), job], env=env)
     if not (tar.exists() and tar.stat().st_size >= want > 0):
         raise SystemExit(f"download incomplete: {tar}")
     write_json(root / obsid / "source.json", {"tar": str(tar), "asvo_job": job})

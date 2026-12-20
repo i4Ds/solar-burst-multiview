@@ -95,6 +95,9 @@ data:
   channel_kHz: 40.0
   sun_also_accept: [[0.5, 160.0]]   # NAS tars used as they are (André, 19 Dec 2026)
   calibrator_resolutions: [[0.5, 40.0], [4.0, 160.0]]
+  # one observation, by André's decision: reported as a warning, not a pass
+  sun_exceptions:
+    "1089174016": [[2.0, 40.0]]   # 12 Jul 2014, ASVO job 1152009 (20 Dec 2026)
 
 software:
   rsun_fraction: 0.01      # solar radius in the map header against the ephemeris

@@ -32,7 +32,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from qs import fixes  # noqa: E402
 from qs.columns import all_stages  # noqa: E402
 from qs.common import (  # noqa: E402
-    FINAL, Day, State, controller_cfg, load_catalogue, pair_channels, read_json, recipe, recipe_hash, write_json,
+    FINAL, Day, State, asvo_options, controller_cfg, giant_squid, load_catalogue, pair_channels, read_json, recipe,
+    recipe_hash, write_json,
 )
 
 BIN = Path(__file__).resolve().parents[1]
@@ -228,12 +229,33 @@ class Controller:
                 self.asvo = False if txt.strip() == "UNREADABLE" else json.loads(txt)   # tests
             else:
                 raw = self._giant_squid(["list", "--json"])
-                try:   # the JSON is followed by Singularity log lines
+                try:
                     self.asvo = json.JSONDecoder().raw_decode(raw[raw.index("{"):])[0]
                 except ValueError:
                     self.note(f"ASVO job list not readable: {raw.strip()[-200:]}")
                     self.asvo = False
+            if self.asvo:
+                self.asvo = {k: self._norm_job(v) for k, v in self.asvo.items()}
         return self.asvo if self.asvo is not False else None
+
+    @staticmethod
+    def _norm_job(v: dict) -> dict:
+        """A job of giant-squid 3 (ASVO API v2 keys) in the 2.x form the controller uses:
+        jobId, obsid, jobState (Ready, Error, Cancelled, Expired or the running state),
+        files[].fileSize, and params (the settings ASVO stored). 2.x entries pass through."""
+        if "job_state" not in v:
+            return v
+        files = (v.get("product") or {}).get("files") or []
+        st = str(v["job_state"])
+        state = {"completed": "Ready", "error": "Error", "cancelled": "Cancelled"}.get(st, st)
+        if state == "Ready":
+            # download links work 7 days; the end is the Expires of the signed URL
+            exp = [int(m) for f in files for m in re.findall(r"[?&]Expires=(\d+)", f.get("url") or "")]
+            if exp and min(exp) < time.time():
+                state = "Expired"
+        return {"jobId": v.get("job_id"), "obsid": v.get("obs_id"), "jobState": state,
+                "files": [{"fileSize": f.get("size"), "fileUrl": f.get("url")} for f in files],
+                "params": v.get("job_params") or {}}
 
     ASVO_DONE = ("Ready", "Error", "Expired", "Cancelled")
 
@@ -247,17 +269,14 @@ class Controller:
 
     def _giant_squid(self, args: list[str]) -> str:
         env = dict(os.environ, MWA_ASVO_API_KEY=(Path.home() / ".config/mwa_asvo/api_key").read_text().strip())
-        sif = subprocess.run("source ~/mwa/mwa-env.sh >/dev/null 2>&1; echo $MWA_DEMO_SIF", shell=True,
-                             capture_output=True, text=True, executable="/bin/bash").stdout.strip()
-        p = subprocess.run(["singularity", "exec", sif, "giant-squid", *args], capture_output=True, text=True,
-                           env=env, timeout=300)
-        return p.stdout + p.stderr
+        p = subprocess.run([giant_squid(), *args], capture_output=True, text=True, env=env, timeout=300)
+        return p.stdout + "\n" + p.stderr
 
     def asvo_outstanding(self) -> int:
         n = 0
         for d in self.root.glob("*/asvo.json"):
             a = read_json(d)
-            if a.get("state") in ("downloaded", "Error", "Expired", "Cancelled"):
+            if a.get("state") in ("downloaded", "Error", "Expired", "Cancelled", "rejected"):
                 continue
             if State(self.root, d.parent.name).get("download") in ("ok", "poor"):
                 continue    # on the NAS already; its state may not have been updated
@@ -295,11 +314,12 @@ class Controller:
             params = self.r["data"]["asvo_params"]
             if "no_rfi=true" not in params:
                 raise SystemExit("recipe asvo_params without no_rfi=true")
+            opts = asvo_options(params)
             if self.dry:
                 job = f"9{obsid[-6:]}"
-                self.note(f"[dry] giant-squid submit-conv -p {params} {obsid}")
+                self.note(f"[dry] giant-squid submit-preprocess {' '.join(opts)} {obsid}")
             else:
-                out = self._giant_squid(["submit-conv", "-p", params, obsid])
+                out = self._giant_squid(["submit-preprocess", *opts, obsid])
                 m = re.findall(r"\b(\d{6,8})\b", out.replace(obsid, ""))
                 if not m:
                     self.note(f"ASVO submit for {obsid} refused: {out.strip()[-200:]}")
@@ -320,6 +340,16 @@ class Controller:
             return "waiting"
         a["state"] = j["jobState"]
         a["bytes"] = sum(f.get("fileSize") or 0 for f in (j.get("files") or []))
+        # The settings ASVO stored must match the request (19 Dec 2026: no_rfi was dropped).
+        # A job without no_rfi is never downloaded; the obsid waits for André.
+        stored = j.get("params") or {}
+        if "no_rfi=true" in a.get("params", "") and stored and stored.get("no_rfi") is not True:
+            if a["state"] != "rejected":
+                self.note(f"ASVO job {a['job']} for {obsid} stored no_rfi={stored.get('no_rfi')}: not used")
+            a["state"] = "rejected"
+            a["stored_params"] = stored
+            write_json(p, a)
+            return "failed"
         write_json(p, a)
         if a["state"] in ("Error", "Expired", "Cancelled"):
             return "failed"

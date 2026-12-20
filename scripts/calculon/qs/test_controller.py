@@ -151,6 +151,27 @@ def main() -> int:
     c, rep = run(tmp, only=[a, b])
     assert rep[a]["phase"] == "data" and json.loads((root / a / "asvo.json").read_text())["state"] == "Preprocessing"
 
+    # 8b. giant-squid 3 job list (API v2 keys); a job that ASVO stored without no_rfi is not used
+    from qs.common import asvo_options
+    assert asvo_options("output=ms,avg_time_res=0.5,no_rfi=true") == ["--output", "ms", "--avg-time-res", "0.5", "--no-rfi"]
+    v3 = {"job_id": int(job), "obs_id": int(a), "job_state": "completed", "job_type": "conversion",
+          "job_params": {"no_rfi": False, "avg_time_res": 0.5},
+          "product": {"files": [{"size": 10, "url": f"https://x/{a}_{job}_ms.tar?Expires=9999999999"}]}}
+    (tmp / "asvo.json").write_text(json.dumps({job: v3}))
+    c, rep = run(tmp, only=[a, b])
+    st8 = json.loads((root / a / "asvo.json").read_text())
+    assert st8["state"] == "rejected" and st8["stored_params"]["no_rfi"] is False, st8
+    assert not any("download" in " ".join(x) for x in c.submitted if a in x), "rejected job must not be downloaded"
+    assert any("stored no_rfi=False" in l for l in c.lines), c.lines
+    # the same job with no_rfi stored: ready, downloaded
+    st8.update(state="Preprocessing"); st8.pop("stored_params")
+    (root / a / "asvo.json").write_text(json.dumps(st8))
+    v3["job_params"]["no_rfi"] = True
+    (tmp / "asvo.json").write_text(json.dumps({job: v3}))
+    c, rep = run(tmp, only=[a, b])
+    assert json.loads((root / a / "asvo.json").read_text())["state"] == "Ready"
+    assert any(x[x.index("--") - 1] == "download" for x in c.submitted if a in x), c.submitted
+
     # 9. recipe version change marks processing products stale, keeps data stages
     vf = State(root, sun).dir / "recipe_version"
     vf.write_text("0 old")

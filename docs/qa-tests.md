@@ -74,7 +74,8 @@ calibrators). A different conversion would change the time range, the
 smearing and the flags, so results would not be comparable between days.
 
 **Passes when.** the Sun data have data.integration_s and data.channel_kHz (or one
-of data.sun_also_accept, for data already on the NAS); the
+of data.sun_also_accept, for data already on the NAS); an observation listed
+in data.sun_exceptions with that resolution gives a warning, not a pass; the
 calibrator data have one of data.calibrator_resolutions (1 % tolerance).
 
 **Walkthrough.** B2.4 (averaging and the ends of the observation).
@@ -96,7 +97,7 @@ provide valid time range", after the whole calibration has run.
 
 **Walkthrough.** B2.4 (the ends of the observation).
 
-Code: [src/solarburst/qa/tests/data.py:78](../src/solarburst/qa/tests/data.py#L78)
+Code: [src/solarburst/qa/tests/data.py:87](../src/solarburst/qa/tests/data.py#L87)
 
 ### D04
 
@@ -118,7 +119,7 @@ calibrator.channel_flagged_fraction of its data flagged.
 
 **Walkthrough.** B2.5 (all flags are removed at the start), B3.2, B8.3.
 
-Code: [src/solarburst/qa/tests/data.py:104](../src/solarburst/qa/tests/data.py#L104)
+Code: [src/solarburst/qa/tests/data.py:113](../src/solarburst/qa/tests/data.py#L113)
 
 ## B3. The calibrator
 
@@ -519,7 +520,7 @@ were asked for. A different grid changes the pixel scale assumed later
 
 **Walkthrough.** B8.4, open questions.
 
-Code: [src/solarburst/qa/tests/image.py:270](../src/solarburst/qa/tests/image.py#L270)
+Code: [src/solarburst/qa/tests/image.py:273](../src/solarburst/qa/tests/image.py#L273)
 
 ### I10
 
@@ -540,7 +541,7 @@ the centroids differ by at most software.pixel_shift pixels.
 
 **Walkthrough.** B8.5 (correct for the primary beam), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:299](../src/solarburst/qa/tests/image.py#L299)
+Code: [src/solarburst/qa/tests/image.py:302](../src/solarburst/qa/tests/image.py#L302)
 
 ### I11
 
@@ -558,4 +559,4 @@ and every radius-based measurement.
 
 **Walkthrough.** B8.6 (convert to solar coordinates), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:339](../src/solarburst/qa/tests/image.py#L339)
+Code: [src/solarburst/qa/tests/image.py:342](../src/solarburst/qa/tests/image.py#L342)
