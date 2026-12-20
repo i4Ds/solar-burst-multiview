@@ -2,23 +2,26 @@
 
 Goal: apply the weak-burst method of Sharma et al. 2022 (ApJ 937, 99, §4) to
 visibilities calibrated by P-AIRCARS, and compare the result with the paper's
-CASA route on the same scan, band and frames.
+CASA imaging on the same scan, band and frames.
 
-Status (19 December 2026): route B (prep 395643, imaging 395644) completed on
+Status (19 December 2026): our CASA remake (prep 395643, imaging 395644) completed on
 11 December: 592 CASA frames of the residual, none skipped; 5,904 samples
 newly flagged by the residual step (window with too few valid samples).
-Examined on 19 December against the paper cube (section at the end). Route C 395664: P-AIRCARS intensity self-cal succeeded
+Examined on 19 December against the Sharma's residual maps (section at the end). Our P-AIRCARS run 395664: P-AIRCARS intensity self-cal succeeded
 (dynamic range 431) and applycal completed, then the job crashed in the
 residual step (python-casacore loaded next to casatools in one process:
-`free(): invalid pointer`). The residual now runs in its own process; route C
+`free(): invalid pointer`). The residual now runs in its own process; our P-AIRCARS run
 resubmitted as 423274, self-cal tables kept. 423274 ended 19 Dec 16:02
-(local) without an image: its log `~/mwa/logs/wb-routeC_423274.log` ends
-"No image is made for ms : .../1133148288_187-188/C.ms", 0 images; cause not
-checked (daily review, 19 Dec evening). The bandpass self-cal table
+(local) with P-AIRCARS reporting "No image is made" (log
+`~/mwa/logs/wb-routeC_423274.log`). WSClean itself did run with the P-AIRCARS
+settings (26.8″ pixels, 720², Briggs 0, auto-mask, column RESIDUAL_DATA) and
+wrote all 592 frames, `imaging_C-t0000…t0591-image.fits`, in the work folder
+`/scratch/andre_csillaghy/mwa/weakbursts/1133148288_187-188/`; the P-AIRCARS
+step after WSClean did not find them (cause not checked). The bandpass self-cal table
 raised the flagged fraction from 39.5% to 54.8%: to check.
 
-**Decision (André, 11 December 2026):** option b, comparing route B against
-route C. Both start from Rohit's calibrated measurement set
+**Decision (André, 11 December 2026):** option b, comparing our CASA remake against
+our P-AIRCARS run. Both start from Rohit's calibrated measurement set
 `new_ms/239MHz/1133148288_187-188.ms`. No ASVO request. First run: 240 MHz,
 scan 1133148288 (03:24:31–03:29:27).
 
@@ -63,25 +66,25 @@ are the same code (`solarburst.bursts`) for every route.
 
 Same scan, same band, same 0.5 s frames:
 
-| Route | Calibration | Subtraction | Imaging |
+| Pipeline | Calibration | Subtraction | Imaging |
 |---|---|---|---|
-| A, paper | Rohit's CASA | as published (`Tb_*_sub.p`) | CASA, 200² × 25″ |
-| B, CASA remake | Rohit's calibrated MS | our 15 s running median | CASA tclean, superuniform |
-| C, P-AIRCARS | P-AIRCARS self-cal | our 15 s running median (P4) | WSClean via P-AIRCARS |
-| C′, P-AIRCARS image plane | P-AIRCARS self-cal | 15 s running median of frames | WSClean via P-AIRCARS |
+| Sharma's residual maps | Rohit's CASA | as published (`Tb_*_sub.p`) | CASA, 200² × 25″ |
+| Our CASA remake | Rohit's calibrated MS | our 15 s running median | CASA tclean, superuniform |
+| Our P-AIRCARS run | P-AIRCARS self-cal | our 15 s running median (P4) | WSClean via P-AIRCARS |
+| Our P-AIRCARS run, image-plane subtraction | P-AIRCARS self-cal | 15 s running median of frames | WSClean via P-AIRCARS |
 
 Measures:
 
 - off-Sun σ_map per frame and its fall with √N (Fig. 6), in Jy/beam;
 - detections per band: count, positions (match within one beam and one
   frame), peak in σ_map and in Jy, durations;
-- bursts found by one route but not another, each shown as a frame;
+- bursts found by one pipeline but not another, each shown as a frame;
 - maps of Figs. 7, 11, 12 side by side, with AIA 193 Å;
-- Stokes V/I of the matched bursts (route C only).
+- Stokes V/I of the matched bursts (our P-AIRCARS run only).
 
-B against A isolates the subtraction (scan mean vs running median, open
-question); C against B isolates calibration and imager; C against C′ tests
-visibility- versus image-plane subtraction.
+Our CASA remake against Sharma's residual maps isolates the subtraction;
+our P-AIRCARS run against our CASA remake isolates calibration and imager;
+the two P-AIRCARS variants test visibility- versus image-plane subtraction.
 
 ## Risks to check first
 
@@ -109,7 +112,7 @@ NAS (`configs/calculon_obs.csv`). Scan 1133149192 (03:39:35–03:44:31) has
 0.5 s conversions (ASVO jobs 1124199, 1124500), but it is the five minutes the
 paper left out, so it has no published bursts to compare with.
 
-Options for route C:
+Options for our P-AIRCARS run:
 
 - **a.** ASVO conversion of one paper scan, 1133148288 (0.5 s, 160 kHz,
   `no_rfi`, ~50 GiB like 1133149192), plus its calibrator: full P-AIRCARS from
@@ -117,7 +120,7 @@ Options for route C:
 - **b.** P-AIRCARS self-cal and imaging (B4 onwards) on Rohit's calibrated
   measurement set: no download, but not a full P-AIRCARS run.
 - **c.** 1133149192, already on calculon: no download, no published
-  bursts (routes B and C only).
+  bursts (our CASA remake and our P-AIRCARS run only).
 
 First run, whichever option: 240 MHz (the most bursts), one 5 min scan.
 
@@ -128,8 +131,8 @@ First run, whichever option: 240 MHz (the most bursts), one 5 min scan.
 | Running-median residual (two-pass 5σ clip, flags kept, writes a column) | `src/solarburst/residual.py`; `subtract.running_median` now calls it | tests pass locally and on calculon (`tests/test_residual.py`) |
 | Detector: beam-sized islands (`min_pix="beam"`), durations, event catalogue, `floor` for Jy/beam | `src/solarburst/bursts.py` | synthetic test passes; figure defaults unchanged |
 | MS preparation on scratch (base, B, C self-cal input, C apply) | `scripts/calculon/weakbursts/prep.py` | |
-| Route B imaging, CASA tclean per 0.5 s, Rohit's 2022 settings from FITS HISTORY | `scripts/calculon/weakbursts/casa_frames.py`, `routeB.sbatch` | submitted: prep 395643, imaging array 395644 |
-| Route C: P-AIRCARS intensity self-cal only, applycal, residual, `run-mwa-imaging` | `paircars_selfcal.py`, `routeC.sbatch` | submitted: 395664, after prep 395643 |
+| Our CASA remake imaging, CASA tclean per 0.5 s, Rohit's 2022 settings from FITS HISTORY | `scripts/calculon/weakbursts/casa_frames.py`, `routeB.sbatch` | submitted: prep 395643, imaging array 395644 |
+| Our P-AIRCARS run: P-AIRCARS intensity self-cal only, applycal, residual, `run-mwa-imaging` | `paircars_selfcal.py`, `routeC.sbatch` | submitted: 395664, after prep 395643 |
 
 Facts found on the way:
 
@@ -145,26 +148,26 @@ Facts found on the way:
   1133148288 metafits was fetched from the MWA metadata service (https; the
   http URL returns a 301 page, not the file) into the work folder. Its delays
   and attenuation (14 dB) equal those of 1133149192.
-- `run-mwa-selfcal` always runs polarisation self-cal; route C calls
+- `run-mwa-selfcal` always runs polarisation self-cal; our P-AIRCARS run calls
   `do_selfcal.main(..., do_polcal=False)`. `run-mwa-imaging` adds
-  `-no-negative` for Stokes I (risk 2): route C runs it as is first.
+  `-no-negative` for Stokes I (risk 2): our P-AIRCARS run runs it as is first.
 
-## Route B against the paper (19 December 2026)
+## Our CASA remake against Sharma's residual maps (19 December 2026)
 
 Figure: `figures/weakbursts/routeB_vs_paper.png` (`.svg`), made by
 `scripts/weakbursts_routeB.py` and `scripts/weakbursts_routeB_fig.py` from a
-Sun-centred crop of the 592 route B frames (`crop_frames.py`, run on calculon).
+Sun-centred crop of the 592 our CASA remake frames (`crop_frames.py`, run on calculon).
 
 Measured:
 
 - **The Sun is not at the phase centre.** In Rohit's published image of this
   scan the disk centroid is 1945″ east and 108″ south of the image centre
-  (ephemeris: 2058″ east, 7″ south). Route B frames were re-cropped on the Sun.
-- **Route B:** 592 frames, beam 1.96′ × 1.81′, off-Sun noise 0.0076 Jy/beam,
+  (ephemeris: 2058″ east, 7″ south). Our CASA remake frames were re-cropped on the Sun.
+- **Our CASA remake:** 592 frames, beam 1.96′ × 1.81′, off-Sun noise 0.0076 Jy/beam,
   flat in time except two single frames. 30 bursts with the PSF size rule,
   most of them near the north-east limb (sky orientation), brightest 63σ at
   03:27:59.75 UT.
-- **Paper cube** (`Tb_20151203_187-188_sub.p`, this scan): 296 frames, i.e.
+- **Sharma's residual maps** (`Tb_20151203_187-188_sub.p`, this scan): 296 frames, i.e.
   1 s, not the 0.5 s of the paper; beam stored 4.55′ × 4.25′ (the published
   FITS of the scan: 3.16′ × 3.10′; paper Table 1: 3.15′ × 3.08′). Every frame
   carries large-scale disk structure (+2500 K north, −1000 K south), and its
@@ -172,8 +175,8 @@ Measured:
   scan. A 15 s running median would not leave either. Subtraction of one fixed
   reference would; which reference is not confirmed.
 - **No burst matches** between the two cubes with the pixel scale used so far
-  (25″ for the paper cube, as in `maps.load_sub_cube` and Figures 7–12).
-- **A transform fits the three brightest route B bursts:** the paper cube's
+  (25″ for the Sharma's residual maps, as in `maps.load_sub_cube` and Figures 7–12).
+- **A transform fits the three brightest our CASA remake bursts:** the Sharma's residual maps's
   pixel 1.8–2.0 times larger than 25″ (45–50″) and a rotation of 16–20°
   (P angle 15.4°, i.e. solar north up): correlation 0.43, 0.28, 0.38 against
   −0.05 for the old assumption. A test against Rohit's total-T_B pickle does
@@ -182,6 +185,36 @@ Measured:
   distance from Sun centre.
 
 Size rule (paper §4.3, criterion 3): read literally ("island ≥ one beam") it
-leaves 0 bursts in the paper cube and 13 in route B; with 3 pixels, 87 and 14.
+leaves 0 bursts in the Sharma's residual maps and 13 in our CASA remake; with 3 pixels, 87 and 14.
 `min_pix="psf"` keeps islands at least half the area a point source of the
 same peak would have above the same threshold: 78 and 30.
+
+## How Sharma's residual maps were made (found 20 December 2026)
+
+Rohit's folder `/mnt/nas05/data02/rohit/20151203_sub_old/` holds the 2020
+work behind the residual maps: for each of the eight paper bands the six scans
+merged (`<ch>_merged.ms`), the subtracted data (`_merged_subvs_*.ms`), the
+images, and `Tb/Tb_20151203_<ch>_sub.p` (byte-identical to
+`20151203_MWA/Tb_new/`). At 240 MHz (`239MHz/*.last`, January–February 2020):
+
+| Step | What was run | Paper |
+|---|---|---|
+| Subtraction | CASA `subvs`, `mode="linear"`, `subtime1="03:24:36~03:24:37"`, applied in 19 time pieces up to 04:02:29: one fixed second at the start of the first scan is subtracted from all data | §4.1: 15 s running median per baseline |
+| Imaging | `tclean` of `187-188_merged_subvs_all_fixvis.ms`, one image per 1 s, natural weighting, 2048² × 50″, Hogbom, niter 20000 | §4.2: 0.5 s; weighting not stated |
+| Beam | natural weighting: 4.55′ × 4.25′ (stored in the pickle) | Table 1: 3.15′ × 3.08′ (SuperUniform total images) |
+
+Consequences:
+
+- The fixed reference explains the large-scale disk structure in every map and
+  the off-Sun noise growing through the scan.
+- The pixel is 50″ (tclean `cell`), in line with the 45–50″ from the burst fit.
+  `maps.load_sub_cube` and the `fig7` config assume 25″, so our remakes of
+  Figures 7, 9 (regions), 11 and 12 place everything at half its distance from
+  Sun centre. To fix.
+- The rotation of the maps to solar north (fit: 16–20°, P angle 15.4°) is not
+  yet confirmed from a script; the script that wrote the pickles was not found.
+- `applycal.last` applies self-cal tables (`selfsol_soln_1133148288/`) to a
+  one-second test set (03:26:27); whether the imaged data were self-calibrated
+  is not confirmed.
+- A one-hour search of the whole tree timed out (`~/mwa/weakbursts/rohit_scripts.txt`
+  on calculon is partial); `20151203_sub_old/` was then read directly.
