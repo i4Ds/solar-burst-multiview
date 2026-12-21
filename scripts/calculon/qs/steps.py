@@ -53,12 +53,62 @@ def day_of(obsid: str):
 
 # ------------------------------------------------------------------ data stages
 
+# Registry of tars already looked at (<status_dir>/sources/): the member list and the
+# resolution / AOFlagger verdict of each tar, kept outside the per-observation folders,
+# so a tar is listed and probed once (listing a 188 GB tar takes hours) even when an
+# observation's folder is cleaned up or moved aside. An entry is used only while the
+# tar has the size and modification time recorded with it.
+
+def _registry_dir() -> Path:
+    from qs.common import controller_cfg
+    d = Path(controller_cfg()["status_dir"]) / "sources"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _registry_get(tar: Path) -> dict:
+    rec = read_json(_registry_dir() / f"{tar.name}.json") or {}
+    st = tar.stat()
+    if rec.get("size") != st.st_size or rec.get("mtime") != int(st.st_mtime):
+        return {}
+    return rec
+
+
+def _registry_put(tar: Path, **fields) -> None:
+    st = tar.stat()
+    rec = _registry_get(tar) or {"tar": str(tar), "size": st.st_size, "mtime": int(st.st_mtime)}
+    rec.update(fields)
+    write_json(_registry_dir() / f"{tar.name}.json", rec)
+    _registry_index()
+
+
+def _registry_index() -> None:
+    """Human-readable table of every registered tar: <status_dir>/sources.md."""
+    d = _registry_dir()
+    rows = []
+    for f in sorted(d.glob("*.json")):
+        r = read_json(f) or {}
+        i = r.get("info") or {}
+        rows.append(f"| {r.get('obsid', '')} | `{r.get('tar', '')}` | {r.get('size', 0) / 1e9:.1f} | "
+                    f"{i.get('int_s', '')} | {i.get('chan_khz', '')} | {i.get('no_rfi', '')} | "
+                    f"{len(i.get('pairs') or [])} | {r.get('checked', '')} |")
+    (d.parent / "sources.md").write_text(
+        "# Tars looked at by qs locate\n\n"
+        "| obsid | tar | GB | int s | chan kHz | AOFlagger off | pairs | checked |\n"
+        "|---|---|---|---|---|---|---|---|\n" + "\n".join(rows) + "\n")
+
+
 def _members(tar: Path, cache: Path) -> list[str]:
+    """Member names of a tar, from the registry when it has them (else listed once)."""
+    reg = _registry_dir() / f"{tar.name}.members"
+    if not (reg.exists() and _registry_get(tar).get("listed")):
+        with tarfile.open(tar) as t:
+            reg.write_text("\n".join(m.name for m in t.getmembers()))
+        _registry_put(tar, listed=True)
     cache.parent.mkdir(parents=True, exist_ok=True)
     if not cache.exists():
-        with tarfile.open(tar) as t:
-            cache.write_text("\n".join(m.name for m in t.getmembers()))
-    return cache.read_text().split("\n")
+        shutil.copy(reg, cache)
+    return reg.read_text().split("\n")
 
 
 def _extract(tar: Path, names_prefixes: list[str], dest: Path, members: list[str]) -> None:
@@ -99,9 +149,16 @@ def locate(root: Path, obsid: str) -> int:
                 verdicts.append((str(tar), "no pair MS"))
                 continue
             first = ms_names[0]
-            if not (probe / first).exists():
-                _extract(tar, [first + "/"], probe, mem)
-            info = ms_info(probe / first)
+            info = _registry_get(tar).get("info")
+            if info:
+                print(f"registry: {tar.name} {info}")
+            else:
+                if not (probe / first).exists():
+                    _extract(tar, [first + "/"], probe, mem)
+                full = ms_info(probe / first)
+                info = {"int_s": full["int_s"], "chan_khz": full["chan_khz"], "no_rfi": full["no_rfi"],
+                        "pairs": [n.split("_ch")[1].removesuffix(".ms") for n in ms_names]}
+                _registry_put(tar, obsid=obsid, info=info, checked=time.strftime("%Y-%m-%d %H:%M"))
             ok = (resolution_ok(info["int_s"], info["chan_khz"], accepted)
                   and (info["no_rfi"] or not r["require_no_rfi"]))
             verdicts.append((str(tar), f"int {info['int_s']} s, chan {info['chan_khz']} kHz, no_rfi {info['no_rfi']}"))
