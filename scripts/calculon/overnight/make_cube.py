@@ -25,7 +25,12 @@ def main():
     p.add_argument("--cell", type=float, default=20.0)
     a = p.parse_args()
 
-    files = sorted(glob.glob(os.path.join(a.hpcdir, "time_*_pol_I_pbcor_HPC.fits")))
+    # Stokes I maps (pol_I) or full-Stokes maps (pol_IQUV, I is the first plane); 20 Dec 2026:
+    # only pol_I was read, so every full-Stokes cube came out empty.
+    files = sorted(glob.glob(os.path.join(a.hpcdir, "time_*_pol_I_pbcor_HPC.fits"))
+                   + glob.glob(os.path.join(a.hpcdir, "time_*_pol_IQUV_pbcor_HPC.fits")))
+    if not files:
+        raise SystemExit(f"no Stokes I HPC maps in {a.hpcdir}")
     keys = []
     for f in files:
         m = re.search(r"time_(\d{14}\.\d)_freq_([\d.]+)_", os.path.basename(f))
@@ -40,7 +45,10 @@ def main():
         with fits.open(f) as h:
             d = np.squeeze(h[0].data).astype(float)
             hd = h[0].header
-        d = d[0] if d.ndim == 3 else d
+        if d.ndim == 3:            # (Stokes, y, x): Stokes I first
+            st = [k for k in range(3, hd["NAXIS"] + 1) if hd.get(f"CTYPE{k}") == "STOKES"]
+            assert st and hd[f"CRVAL{st[0]}"] == 1 and hd.get(f"CRPIX{st[0]}", 1) == 1, f"{f}: first plane not Stokes I"
+            d = d[0]
         px = (X - hd["CRVAL1"]) / hd["CDELT1"] + hd["CRPIX1"] - 1
         py = (Y - hd["CRVAL2"]) / hd["CDELT2"] + hd["CRPIX2"] - 1
         cube[times.index(t), freqs.index(fmhz)] = map_coordinates(d, [py, px], order=1, cval=np.nan)

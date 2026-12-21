@@ -59,6 +59,25 @@ EVENTS = {
         "aia_time": "2015-12-04T03:52:27",
         "cal": "Cen A 1133236576",
     },
+    # Quiet-Sun pipeline gate days (cubes from the pipeline's P-AIRCARS runs, 20 Dec 2026)
+    "1089174016": {
+        "tag": "jul12_2014_qs",
+        "title": "12 July 2014, 04:20–04:24 UT",
+        "aia_time": "2014-07-12T04:22:00",
+        "cal": "Vir A 1089193288",
+    },
+    "1111376776": {
+        "tag": "mar26_2015_qs",
+        "title": "26 March 2015, 03:46–03:51 UT",
+        "aia_time": "2015-03-26T03:48:28",
+        "cal": "3C444 1111367952",
+    },
+    "1133581016": {
+        "tag": "dec8_2015_qs",
+        "title": "8 December 2015, 03:37–03:41 UT",
+        "aia_time": "2015-12-08T03:39:07",
+        "cal": "Cen A 1133571896",
+    },
 }
 
 
@@ -100,6 +119,7 @@ def load_paircars(path: Path, target_mhz: float) -> dict:
         "beam": (bmaj, bmin, bpa),
         "freq_mhz": nu / 1e6,
         "time": str(z["times"][0]),
+        "dur_s": 10 * len(z["times"]) if len(z["times"]) > 1 else 280,   # 10 s frames, or one scan map
     }
 
 
@@ -126,7 +146,7 @@ def plot(obsid: str) -> Path:
         peak = float(np.nanmax(tb))
         im = ax.imshow(np.where(tb > CUT_FRAC * peak, tb, np.nan), origin="lower",
                        extent=r["extent"], cmap="jet", vmin=0.0, vmax=vmax,
-                       interpolation="nearest")
+                       interpolation="nearest", rasterized=True)
         ax.contour(tb, levels=[f * peak for f in (0.5, 0.8)], extent=r["extent"],
                    origin="lower", colors="black", linewidths=0.7)
         limbs(ax)
@@ -143,7 +163,7 @@ def plot(obsid: str) -> Path:
 
         ax = axes[1, j]
         ax.imshow(np.clip(aia, lo, hi), origin="lower", extent=aia_ext,
-                  cmap="sdoaia193", norm=matplotlib.colors.PowerNorm(0.35, lo, hi))
+                  cmap="sdoaia193", norm=matplotlib.colors.PowerNorm(0.35, lo, hi), rasterized=True)
         ax.contour(tb, levels=[0.5 * peak], extent=r["extent"], origin="lower",
                    colors="white", linewidths=0.9, linestyles="dashed")
         ax.contour(tb, levels=[0.8 * peak], extent=r["extent"], origin="lower",
@@ -161,7 +181,7 @@ def plot(obsid: str) -> Path:
     t = recs[0][1]["time"]
     fig.suptitle(
         f"{ev['title']}. P-AIRCARS: {ev['cal']}, then intensity self-calibration; "
-        f"one 280 s Stokes I map from {t[8:10]}:{t[10:12]}:{t[12:14]} UT, Briggs 0.\n"
+        f"mean of {recs[0][1]['dur_s']:.0f} s of Stokes I maps from {t[8:10]}:{t[10:12]}:{t[12:14]} UT, Briggs 0.\n"
         f"AIA 193 Å at {aia_path.stem[16:18]}:{aia_path.stem[18:20]}:{aia_path.stem[20:22]} UT. "
         "Contours at 50 % (dashed) and 80 % of each band's peak.",
         fontsize=11,
@@ -169,6 +189,7 @@ def plot(obsid: str) -> Path:
     out = OUTDIR / f"{ev['tag']}_paircars_aia.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=120)
+    fig.savefig(out.with_suffix(".svg"), dpi=150)   # real text, rasterised images
     plt.close(fig)
     print(f"wrote {out}")
     for lab, r in recs:
