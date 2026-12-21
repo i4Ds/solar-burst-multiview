@@ -70,6 +70,14 @@ this day. So the polarisation calibration from 3C444 is wrong in several channel
 
 ## 4. Check 3: the cross-hand phase solved on 3C444
 
+![](../figures/quiet2015/mar26_deepdive/mar26_crossphase.svg)
+
+![](../figures/quiet2015/mar26_deepdive/mar26_iquv_maps.svg)
+
+Maps: at 144.63 MHz (cross-hand phase smooth) the source has V = +0.64 of I and no U.
+At 195.84 MHz (phase scattered) the same source has no V and U = +0.47. At 108.80 MHz
+(phase smooth) it has V +0.29 and U −0.49.
+
 Script: `scripts/calculon/deepdive/crossphase.py` (reads
 `calibrator_<cal>_ch_<n>.kcrosscal`, one value per fine channel of 160 kHz, 6 per
 coarse channel). Tables in `data/quiet2015/deepdive/<obsid>_xphase.tsv`.
@@ -104,6 +112,18 @@ with strong U are not explained yet (a wrong overall phase in those channels, or
 linear polarisation: both **not confirmed**). Possible causes of the scatter, **not
 tested**: 3C444 is much fainter than Cen A, so the beam-made XY signal it gives is
 weak; and no smoothing across frequency at 160 kHz.
+
+## 5. Test: 195–197 MHz again with a replaced cross-hand phase (running)
+
+Job `scripts/calculon/deepdive/xp_test.sbatch`, same data and options as the pipeline,
+only the cross-hand phase table replaced (`xp_tables.py`):
+
+- `xpsmooth`: the 3C444 phase smoothed across all 24 channels with P-AIRCARS's own fit
+  (−31° and −32° in this pair, black line above);
+- `xpcena`: the Cen A phase of 8 December for the same sub-channels.
+
+If V comes back and U goes to about 0 at the source, the scattered 3C444 solution is the
+cause in this pair.
 
 ## Open
 
