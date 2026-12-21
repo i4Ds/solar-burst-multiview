@@ -297,3 +297,53 @@ by `scripts/weakbursts_vis_check.py` from `vis_reduce.py` output.
   That cause is not confirmed; the fixed-reference test below checks it.
 - Limits: one scan, one band; the 99 come from our detector run on his maps,
   not his own list (which we do not have); his maps' orientation is a fit.
+
+## Fixed-reference test: Sharma's maps reproduced (21 December 2026)
+
+Our data (base.ms) with Rohit's subtraction: the mean of one fixed second
+subtracted from every integration (03:24:37-03:24:38; his 03:24:36 is the
+flagged start of the scan in this set), then CASA tclean every 1 s with natural
+weighting, niter 20000, 50″ (his `tclean.last`). Steps `F` and `fimage` in
+`prep.py` / `routeB.sbatch`. Figure: `figures/weakbursts/fixedref_vs_sharma.png`,
+made by `scripts/weakbursts_fixedref.py`.
+
+| | Sharma's residual maps | Our fixed-reference remake |
+|---|---|---|
+| Frame-by-frame correlation within 2500″ (median) | | 0.95 (ours 30 s later: 0.91) |
+| Correlation of the rms-over-time maps | | 0.96 |
+| Off-Sun noise, 95th / 5th percentile over the scan | ×11.6 | ×9.2 |
+| Bursts found by our detector | 99 | 169 |
+| Sharma's bursts also found in ours (±1 s, one beam) | | 39 |
+| Beam | 4.55′ × 4.25′ | 2.94′ × 2.68′ |
+
+- The maps look the same (panels a, b), with the same large-scale pattern over
+  the disk and the same steady rise of the noise through the scan (panel d).
+  Our running-median remake has flat noise.
+- So Sharma's residual maps are what this subtraction gives on these data. The
+  difference from our remakes is the subtraction, not the data or the imaging.
+  Together with the visibility check, the 99 bursts in his maps are artefacts of
+  that subtraction (the slowly changing Sun and ionosphere left in), not
+  impulsive emission.
+- Our fixed-reference remake has a smaller beam than his (natural weighting in
+  both); his 2020 set merges six scans and may differ in flags or uv coverage.
+  Not checked.
+- Open: whether the paper's figures and numbers (§4.3-4.5, Figs 7-12) came from
+  these maps or from a running-median product we have not found. The paper
+  describes the running median (§4.1).
+
+## Our P-AIRCARS run with the phase centre on the Sun (21 December 2026)
+
+Rerun 424700: copy of base.ms moved to the Sun with P-AIRCARS's own
+`move_to_sun` (`prep.py sun`), then self-cal, apply, residual and imaging as
+before, WSClean capped to the job's 16 CPUs (`CPU_FRAC`). Work folder
+`/scratch/andre_csillaghy/mwa/weakbursts/1133148288_187-188_sun/`. P-AIRCARS
+again reported "No image is made" after WSClean wrote all 592 frames.
+Figures: `paircars_sun_vs_casa.png`, `vis_check_sun.png`.
+
+| | First run (phase centre off the Sun) | Rerun (on the Sun) |
+|---|---|---|
+| Image shift against the headers | 2107″ W, 109″ N | none (bursts within 17-35″ of CASA) |
+| Off-Sun noise per frame (median) | 10.7 mJy/beam | 10.4 mJy/beam |
+| Brightest burst, peak / σ_map | 66 | 90 (CASA 62) |
+| Bursts / found also by our CASA remake | 45 / 19 | 47 / 22 |
+| Spike > 5σ in the visibilities (Rohit's calibration) | 42% | 30% (controls 9%) |

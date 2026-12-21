@@ -20,6 +20,7 @@ Bursts tested:
   of second HH:MM:SS covers HH:MM:SS to +1 s).
 
     python scripts/weakbursts_vis_check.py   # writes figures/weakbursts/vis_check.{json,png,svg}
+    WB_PAIR=sun python scripts/weakbursts_vis_check.py   # P-AIRCARS rerun on the Sun: vis_check_sun.*
 """
 
 from __future__ import annotations
@@ -37,7 +38,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from solarburst.bursts import detect  # noqa: E402
-from weakbursts_paircars import CASA, CELL_CASA, CELL_PAIR, PAIR, load  # noqa: E402
+from weakbursts_paircars import CASA, CELL_CASA, CELL_PAIR, PAIR, SFX, load  # noqa: E402
 from weakbursts_routeB import rot_xy  # noqa: E402
 
 VIS = ROOT / "data/weakbursts/vis_base.npz"
@@ -149,7 +150,7 @@ def main() -> int:
         }
         print(src, res["summary"][src])
     res["events"] = [{k: v for k, v in e.items()} for e in ev]
-    (OUT / "vis_check.json").write_text(json.dumps(res, indent=1) + "\n")
+    (OUT / f"vis_check{SFX}.json").write_text(json.dumps(res, indent=1) + "\n")
     figure(P, ev, top, series, res)
     return 0
 
@@ -204,7 +205,7 @@ def figure(P, ev, top, series, res):
     fig.suptitle("240 MHz, scan 1133148288, 3 December 2015: detected bursts checked in the visibilities", fontsize=12)
     fig.tight_layout()
     for e in ("png", "svg"):
-        fig.savefig(OUT / f"vis_check.{e}", dpi=110)
+        fig.savefig(OUT / f"vis_check{SFX}.{e}", dpi=110)
 
 
 if __name__ == "__main__":

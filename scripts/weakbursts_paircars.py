@@ -36,7 +36,12 @@ from solarburst.bursts import detect
 
 ROOT = Path(__file__).resolve().parents[1]
 CASA = ROOT / "data/weakbursts/B_crop_sun.npz"
-PAIR = ROOT / "data/weakbursts/C_crop_sun.npz"
+import os  # noqa: E402
+
+# WB_PAIR=sun: the rerun with the phase centre moved to the Sun first
+# (P-AIRCARS move_to_sun; crop_frames.py ... 112 4 -4 on the _sun frames).
+SFX = "_sun" if os.environ.get("WB_PAIR") == "sun" else ""
+PAIR = ROOT / ("data/weakbursts/C_sun_crop_sun.npz" if SFX else "data/weakbursts/C_crop_sun.npz")
 OUT = ROOT / "figures/weakbursts"
 CELL_CASA, CELL_PAIR = 50.0, 26.8
 RSUN = 973.0
@@ -115,7 +120,7 @@ def main() -> int:
     print(json.dumps({k: v for k, v in res.items() if k != "pairs"}, indent=1))
     for p in sorted(res["pairs"], key=lambda p: -p["casa_snr"]):
         print(p)
-    (OUT / "paircars_vs_casa.json").write_text(json.dumps(res, indent=2) + "\n")
+    (OUT / f"paircars{SFX}_vs_casa.json").write_text(json.dumps(res, indent=2) + "\n")
     figure(B, C, dB, dC, mBC, mCB, sigB, sigC)
     return 0
 
@@ -196,10 +201,10 @@ def figure(B, C, dB, dC, mBC, mCB, sigB, sigC):
     ax[1, 2].set_title(f"f  Bursts found by both: {len(pairs)}", fontsize=10)
 
     fig.suptitle("240 MHz, scan 1133148288, 3 December 2015, 03:24:33–03:29:29 UT: residual images, "
-                 "our P-AIRCARS run against our CASA remake", fontsize=12)
+                 "our P-AIRCARS run" + (" (phase centre on the Sun)" if SFX else "") + " against our CASA remake", fontsize=12)
     fig.tight_layout()
     for e in ("png", "svg"):
-        fig.savefig(OUT / f"paircars_vs_casa.{e}", dpi=110)
+        fig.savefig(OUT / f"paircars{SFX}_vs_casa.{e}", dpi=110)
 
 
 if __name__ == "__main__":
