@@ -113,7 +113,7 @@ linear polarisation: both **not confirmed**). Possible causes of the scatter, **
 tested**: 3C444 is much fainter than Cen A, so the beam-made XY signal it gives is
 weak; and no smoothing across frequency at 160 kHz.
 
-## 5. Test: 195–197 MHz again with a replaced cross-hand phase (running)
+## 5. Test: 195–197 MHz again with a replaced cross-hand phase
 
 Job `scripts/calculon/deepdive/xp_test.sbatch`, same data and options as the pipeline,
 only the cross-hand phase table replaced (`xp_tables.py`):
@@ -122,8 +122,37 @@ only the cross-hand phase table replaced (`xp_tables.py`):
   (−31° and −32° in this pair, black line above);
 - `xpcena`: the Cen A phase of 8 December for the same sub-channels.
 
-If V comes back and U goes to about 0 at the source, the scattered 3C444 solution is the
-cause in this pair.
+Both runs finished Successful (21 December 2026).
+
+![](../figures/quiet2015/mar26_deepdive/mar26_iquv_maps_test.svg)
+
+At the brightest point (fraction of Stokes I, mean of 28 frames):
+
+| | 195.84 MHz V | 195.84 MHz U | 197.12 MHz V | 197.12 MHz U |
+|---|---|---|---|---|
+| pipeline run (3C444 phase as solved) | −0.01 | +0.47 | +0.56 | +0.21 |
+| 3C444 phase smoothed | **+0.61** | +0.20 | +0.58 | +0.23 |
+| Cen A phase of 8 December | +0.08 | −0.62 | +0.55 | −0.24 |
+
+- With the smoothed phase, 195.84 MHz looks like its pair partner and like 144.63 MHz:
+  V +0.61 at the source. The scattered 3C444 solution caused the V-to-U swap in this
+  channel. **Confirmed by this test.**
+- U of about +0.2 stays in both channels with the smoothed phase. That is what a phase
+  about 20° off would leave (atan(0.2/0.6) ≈ 18°), or real linear polarisation. **Not
+  confirmed.**
+- The Cen A phase of 8 December does not fit 26 March (U −0.62 at 195.84 MHz). The
+  cross-hand phase cannot be carried from one day to another.
+
+Side finding: when P-AIRCARS finds existing calibrator tables and reuses them, it does
+not apply the attenuator correction (26 March: Sun 14 dB, calibrator 1 dB). The test maps
+are 20.8 times fainter than the pipeline's (195.84 MHz peak 171 against 3552 Jy/beam;
+13 dB is a factor 19.95), and no `.att14.0` table was written. Fractions of Stokes I are not
+affected. All pipeline runs have their `.att` tables. To report to the P-AIRCARS developers
+(André).
+
+What this means for the pipeline: with 160 kHz calibrator data, P-AIRCARS uses the
+cross-hand phase unsmoothed. A fix to test next: smooth it across frequency as P-AIRCARS
+does at 40 kHz, for every day (a fix library entry), and check with test C06.
 
 ## Open
 
