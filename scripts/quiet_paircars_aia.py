@@ -84,19 +84,44 @@ EVENTS = {
 }
 
 
+def _aia193_synoptic(t: Time, dest: Path) -> Path | None:
+    """JSOC AIA synoptic 193 Å (1024 x 1024, one image every 2 min), plain https: reachable from
+    calculon's compute nodes, unlike the export server behind Fido (sdo7.nascom.nasa.gov timed out
+    on 21 Dec 2026). Enough resolution for contour overlays."""
+    import urllib.request
+    from datetime import timedelta
+    d = t.datetime.replace(second=0, microsecond=0)
+    d -= timedelta(minutes=d.minute % 2)                 # synoptic images are on even minutes
+    for dm in (0, 2, -2, 4, -4):
+        u_ = d + timedelta(minutes=dm)
+        url = (f"https://jsoc1.stanford.edu/data/aia/synoptic/{u_:%Y/%m/%d}/H{u_:%H}00/"
+               f"AIA{u_:%Y%m%d_%H%M}_0193.fits")
+        try:
+            with urllib.request.urlopen(url, timeout=60) as r, open(dest, "wb") as fh:
+                shutil.copyfileobj(r, fh)
+            if dest.stat().st_size > 500_000:
+                return dest
+        except Exception:  # noqa: BLE001
+            continue
+    dest.unlink(missing_ok=True)
+    return None
+
+
 def ensure_aia193(iso: str) -> Path:
     AIA_DIR.mkdir(parents=True, exist_ok=True)
     dest = AIA_DIR / f"aia193_{Time(iso).strftime('%Y%m%dT%H%M%S')}.fits"
-    if dest.is_file() and dest.stat().st_size > 1_000_000:
+    if dest.is_file() and dest.stat().st_size > 500_000:
         return dest
     # an image already fetched within 2 min of this time (the VSO search fails now and then)
     t = Time(iso)
     for f in sorted(AIA_DIR.glob(f"aia193_{t.strftime('%Y%m%d')}T*.fits")):
-        if f.stat().st_size > 1_000_000 and abs((Time.strptime(f.stem[7:22], "%Y%m%dT%H%M%S") - t).to_value("s")) < 120:
+        if f.stat().st_size > 500_000 and abs((Time.strptime(f.stem[7:22], "%Y%m%dT%H%M%S") - t).to_value("s")) < 120:
             return f
+    syn = _aia193_synoptic(t, dest)
+    if syn:
+        return syn
     from sunpy.net import Fido, attrs as a
 
-    t = Time(iso)
     res = Fido.search(a.Time((t - 40 * u.s).isot, (t + 40 * u.s).isot),
                       a.Instrument.aia, a.Wavelength(193 * u.angstrom))
     if res.file_num == 0:
