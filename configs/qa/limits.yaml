@@ -65,8 +65,10 @@ steps:
   # fix; 0.99 -> 1.26 in polarisation round 1 as released.
   ratio_change: {warn: 0.05, fail: 0.10}
   # Flux change of one channel across the polarisation self-calibration
-  # (first to last round). set from: 4 Dec 2015 as released, +56 % at
-  # 98.56 MHz, +2-12 % elsewhere.
+  # (first to last round). set from: 4 Dec 2015 as released, +37 % at
+  # 98.56 MHz measured by this test (docs/qa-validation-dec4.md), +2-12 %
+  # elsewhere. The often quoted x1.56 is a different measure: the ratio of two
+  # 24-band runs with and without polcal, which also differ in Cen A flagging.
   pol_flux_change: {warn: 0.15, fail: 0.30}
 
 calibrator:

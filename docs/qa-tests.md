@@ -322,8 +322,10 @@ first, as a fraction.
 
 **Why.** the polarisation self-calibration corrects leakage between the Stokes
 parameters; it should hardly change Stokes I. As released, P-AIRCARS raised
-the flux of one channel by 56 % in this step, through the rescaling of its
-solutions.
+the flux of one channel (98.56 MHz) by 37 % in this step, through the
+rescaling of its solutions (measured by this test; the ×1.56 quoted elsewhere
+compares two separate runs with and without the step, which also differ in
+the calibrator's flags).
 
 **Passes when.** the change is at most steps.pol_flux_change.
 

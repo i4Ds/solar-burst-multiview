@@ -11,18 +11,21 @@ sabbatical. Two pieces live in this tree:
 
 This is not a multi-instrument project. STIX and e-Callisto live elsewhere.
 
-## Status (1 October 2026)
+## Status (21 December 2026)
 
 | Phase | Gate | State |
 |-------|------|--------|
 | 0 Foundations | conda env, `src/solarburst/`, stage from calculon | done |
 | 1 Subtraction | `python -m solarburst.subtract` vs Sharma `_sub.ms` | done (scan-mean, bit-exact) |
-| 2 Figures | `python -m solarburst.figures` vs paper Figs 3, 5, 7, 9, 11, 12 | done (Table 2 counts still approximate) |
-| 3 Re-image from visibilities | WSClean on calculon vs `new_ms/fits` | not started |
+| 2 Figures | `python -m solarburst.figures` vs paper Figs 3, 5, 7, 9, 11, 12 | done (Table 2 counts still approximate; Figs 7, 11, 12 remade on 20 Dec 2026 with the 50″ pixel of Sharma's residual maps, was 25″) |
+| 3 Re-image from visibilities | CASA and P-AIRCARS on calculon, weak-burst method at 240 MHz, one scan | in progress, see [docs/weak-bursts-paircars-plan.md](docs/weak-bursts-paircars-plan.md) |
 
 The paper’s 15 s running median is implemented as `--method running_median` but
 was **not** what produced the validation `_sub.ms`. CASA logs show a scan-long
-complex mean (`scan_mean`).
+complex mean (`scan_mean`). Sharma's residual maps (`Tb_*_sub.p`) were made
+with yet another subtraction, one fixed second subtracted from the whole scan
+(CASA `subvs`, found 20 Dec 2026); on the one scan checked, the bursts in
+them do not show in the visibilities.
 
 The non-solar demo is how the stack is installed: Docker on the laptop,
 Singularity on calculon GPU nodes, Podman on CSCS. Operational notes:
