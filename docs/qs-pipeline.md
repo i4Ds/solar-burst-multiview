@@ -39,9 +39,11 @@ What the NAS copies of the three new days are (locate, 19 Dec 2026):
 | 26 Mar 2015 | 0.5 s / 160 kHz, AOFlagger off: used (see below) | 4 s / 160 kHz, off: accepted |
 | 8 Dec 2015 | 0.5 s / 160 kHz, AOFlagger off: used (see below) | 4 s / 160 kHz, off: accepted |
 
-Sun data already on the NAS at 0.5 s / 160 kHz with AOFlagger off are used as
-they are (André, 19 Dec 2026; recipe `data.target_also_accept_on_nas`, test
-D02 `sun_also_accept`). New ASVO requests stay at 0.5 s / 40 kHz. 12 Jul 2014
+Every observation needs 0.5 s / 40 kHz. The 160 kHz NAS copies of 26 March and
+8 December 2015 (Sun and calibrator) are exceptions for these observations only,
+so they are not downloaded again (André, 21 Dec 2026; `controller.yaml`
+`resolution_exceptions`, test D02 `sun_exceptions` / `calibrator_exceptions`,
+reported as a warning). No other day accepts 160 kHz. 12 Jul 2014
 had AOFlagger on in both NAS copies; André allowed a new ASVO request for its
 Sun and calibrator (19 Dec 2026, `controller.yaml` `rerequest`, the only
 exceptions to the never-re-request rule).

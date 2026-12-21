@@ -53,18 +53,20 @@ def resolution(run, lim):
     calibrators). A different conversion would change the time range, the
     smearing and the flags, so results would not be comparable between days.
 
-    Passes when: the Sun data have data.integration_s and data.channel_kHz (or one
-    of data.sun_also_accept, for data already on the NAS); an observation listed
-    in data.sun_exceptions with that resolution gives a warning, not a pass; the
-    calibrator data have one of data.calibrator_resolutions (1 % tolerance).
+    Passes when: the Sun data have data.integration_s and data.channel_kHz, and the
+    calibrator data one of data.calibrator_resolutions (1 % tolerance). An
+    observation listed in data.sun_exceptions or data.calibrator_exceptions with
+    that resolution (André's decision, for data already on the NAS) gives a
+    warning, not a pass.
 
     Walkthrough: B2.4 (averaging and the ends of the observation)."""
     from casacore.tables import table
     d = lim["data"]
     out = []
-    for role, mss, ok_list in (("Sun", run.sun_input_ms, [(d["integration_s"], d["channel_kHz"])]
-                                + [tuple(x) for x in d.get("sun_also_accept", [])]),
-                               ("calibrator", run.cal_input_ms, [tuple(x) for x in d["calibrator_resolutions"]])):
+    for role, mss, ok_list, oid, exc_key in (
+            ("Sun", run.sun_input_ms, [(d["integration_s"], d["channel_kHz"])], run.sun_obsid, "sun_exceptions"),
+            ("calibrator", run.cal_input_ms, [tuple(x) for x in d["calibrator_resolutions"]],
+             run.cal_obsid, "calibrator_exceptions")):
         for ms in mss:
             t = ms_times(ms)
             dt = float(np.median(np.diff(t))) if len(t) > 1 else float("nan")
@@ -73,11 +75,11 @@ def resolution(run, lim):
             def match(lst):
                 return any(abs(dt - a) <= 0.01 * a and abs(dk - b) <= 0.01 * b for a, b in lst)
             ok = match(ok_list)
-            exc = [tuple(x) for x in (d.get("sun_exceptions") or {}).get(str(run.sun_obsid), [])]
-            if not ok and role == "Sun" and match(exc):
+            exc = [tuple(x) for x in (d.get(exc_key) or {}).get(str(oid), [])]
+            if not ok and match(exc):
                 out.append(Result(WARN, f"{role} {ms.name}", f"{dt:g} s / {dk:g} kHz",
                                   " or ".join(f"{a:g} s / {b:g} kHz" for a, b in ok_list),
-                                  message="accepted as an exception (data.sun_exceptions)"))
+                                  message=f"accepted as an exception (data.{exc_key})"))
                 continue
             out.append(Result(PASS if ok else FAIL, f"{role} {ms.name}", f"{dt:g} s / {dk:g} kHz",
                               " or ".join(f"{a:g} s / {b:g} kHz" for a, b in ok_list)))

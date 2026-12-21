@@ -155,20 +155,13 @@ def load_catalogue(path: Path = CATALOGUE_PATH, max_dt_h: float | None = None) -
 def accepted_resolutions(obsid: str) -> list[tuple[float, float]]:
     """(integration s, channel kHz) a conversion of this observation may have.
 
-    Targets: the requested resolution, and on the NAS also the resolutions in
-    recipe data.target_also_accept_on_nas (locate only searches the NAS and the
-    ASVO download folder, and ASVO downloads have the requested resolution).
-    Calibrators also accept the extra
-    resolutions in recipe data.calibrator_also_accept: their bandpass is one
-    solution over the whole scan, so coarser averaging does not change it, and
-    existing tars can be used without a new ASVO conversion.
+    The recipe's resolution (data.time_res_s / freq_res_khz) for every observation.
+    Another resolution only for the observations André names in controller.yaml
+    resolution_exceptions: data already on the NAS that are not downloaded again
+    (André, 21 December 2026: an exception per observation, not a general rule).
     """
     r = recipe()["data"]
     res = [(float(r["time_res_s"]), float(r["freq_res_khz"]))]
-    res += [(float(t), float(f)) for t, f in r.get("target_also_accept_on_nas", [])]
-    if obsid in {d.cal for d in load_catalogue() if d.cal}:
-        res += [(float(t), float(f)) for t, f in r.get("calibrator_also_accept", [])]
-    # André's exceptions for single observations (controller.yaml resolution_exceptions)
     exc = (controller_cfg().get("resolution_exceptions") or {}).get(str(obsid)) or []
     res += [(float(t), float(f)) for t, f in exc]
     return res

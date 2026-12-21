@@ -73,10 +73,11 @@ calibration test · walkthrough B2.2
 calibrators). A different conversion would change the time range, the
 smearing and the flags, so results would not be comparable between days.
 
-**Passes when.** the Sun data have data.integration_s and data.channel_kHz (or one
-of data.sun_also_accept, for data already on the NAS); an observation listed
-in data.sun_exceptions with that resolution gives a warning, not a pass; the
-calibrator data have one of data.calibrator_resolutions (1 % tolerance).
+**Passes when.** the Sun data have data.integration_s and data.channel_kHz, and
+the calibrator data one of data.calibrator_resolutions (1 % tolerance). An
+observation listed in data.sun_exceptions or data.calibrator_exceptions with
+that resolution (André's decision, for data already on the NAS) gives a
+warning, not a pass.
 
 **Walkthrough.** B2.4 (averaging and the ends of the observation).
 
