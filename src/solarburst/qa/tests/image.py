@@ -270,6 +270,16 @@ def image_time(run, lim):
     return out
 
 
+def _cutout_size(want: tuple[int, int], cdelt_deg: float, rsun: float) -> tuple[int, int]:
+    """Map size after P-AIRCARS cutout_image (same integer steps as its code)."""
+    if rsun <= 0:
+        return want
+    half = int((rsun * 2 * 16.0 / 60.0 / cdelt_deg) / 2)
+    hx = min(half, want[0] // 2)
+    hy = min(hx, want[1] // 2)
+    return (2 * hx, 2 * hy)
+
+
 @check("I09", "Image size as requested", step="B8.4", kind="software")
 def image_size(run, lim):
     """What: the pixel size of each final image against the -size given to
@@ -279,9 +289,16 @@ def image_size(run, lim):
     were asked for. A different grid changes the pixel scale assumed later
     (flux sums, helioprojective maps).
 
-    Passes when: NAXIS1 and NAXIS2 equal the requested size.
+    P-AIRCARS then cuts every final map to 2 x cutout_rsun solar radii
+    (16 arcmin each) around the centre (`cutout_image` in image_utils.py),
+    so a map larger than that is expected to come out smaller: 26 Mar 2015,
+    133.12 MHz, 376 pixels at 52.7 arcsec asked, 364 kept.
+
+    Passes when: NAXIS1 and NAXIS2 equal the requested size, or the
+    P-AIRCARS cutout of it (software.cutout_rsun).
 
     Walkthrough: B8.4, open questions."""
+    rsun = float(lim["software"].get("cutout_rsun", 10.0))
     out = []
     for ch in run.channels:
         log = run.logs / f"imaging_{run.sun_obsid}_ch_{ch}.log"
@@ -294,8 +311,9 @@ def image_size(run, lim):
         for p in run.images(ch) or run.pbcor_images(ch):   # same grid after beam correction
             h = read_map(p).header
             got = (int(h["NAXIS1"]), int(h["NAXIS2"]))
-            out.append(Result(PASS if got == want else FAIL, f"ch {ch} {p.name}", f"{got[0]}×{got[1]}",
-                              f"{want[0]}×{want[1]}"))
+            exp = _cutout_size(want, abs(float(h["CDELT1"])), rsun)
+            out.append(Result(PASS if got in (want, exp) else FAIL, f"ch {ch} {p.name}", f"{got[0]}×{got[1]}",
+                              f"{want[0]}×{want[1]}" + (f" (cutout {exp[0]}×{exp[1]})" if exp != want else "")))
     return out
 
 
