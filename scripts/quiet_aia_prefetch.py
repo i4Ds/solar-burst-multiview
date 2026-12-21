@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Fetch AIA 193 Å for every quiet-Sun catalogue day and copy it to the pipeline's cache on calculon.
 
-calculon finds AIA images (VSO search works) but cannot download them (the NASA export
-server times out from there, 21 Dec 2026), so the figures of the pipeline read AIA from
-/scratch/<user>/qs/aia/, filled from this laptop once:
+Not needed in normal use: the pipeline's figure stage fetches the JSOC synoptic 193 Å image
+itself (quiet_paircars_aia.ensure_aia193, https, works from calculon's compute nodes). Kept to
+fill /scratch/<user>/qs/aia/ ahead of time, for example with full-resolution images:
 
     python scripts/quiet_aia_prefetch.py [--first OBSID ...] [--no-sync]
 
