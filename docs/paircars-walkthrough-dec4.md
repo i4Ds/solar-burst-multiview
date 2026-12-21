@@ -9,6 +9,8 @@ The pipeline is described in Kansabanik, Bera, Oberoi & Mondal 2023, ApJS (arXiv
 
 Online copy of this document: https://claude.ai/artifact/2shXZ8iUBdvNvzx5SaBpS2
 
+Gallery page of this observation, with all images, movies and the AIA 193 Å comparison: https://jubilant-dollop-5y88y7y.pages.github.io/o/1133236216.html
+
 **The main finding.**
 We use two frequencies only 1.3 % apart, 97.28 and 98.56 MHz.
 The quiet Sun should be equally bright at both.
@@ -916,6 +918,7 @@ The polarisation self-calibration now raises the flux at 98.56 MHz by ×1.15, cl
 It still raises the flux by 1–15 % at the other channels below 170 MHz, and changes it by less than 4 % above, except at 240.63 MHz (×1.10). Why it raises the flux at all is not confirmed.
 The hand flags only survive if P-AIRCARS is started without its flag reset (option `--do_forcereset_weightflag`), because that reset also clears the Cen A flags. Our first rerun of pair 76-77 had the reset on and gave exactly the old images.
 The movie of all 24 channels is Highlight 2 on the [project page](https://github.com/i4Ds/solar-radio-imaging-spectroscopy#readme).
+It is also on the [gallery page of this observation](https://jubilant-dollop-5y88y7y.pages.github.io/o/1133236216.html).
 
 ![B9](../figures/quiet2015/dec4_walkthrough/B9_two_frequencies.svg)
 
