@@ -16,6 +16,7 @@ with sunpy Fido when missing.
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 from pathlib import Path
 
@@ -33,12 +34,14 @@ from solarburst.config import REPO_ROOT
 from solarburst.maps import aia_hpc_cutout, beam_solid_angle_sr
 
 DATA = REPO_ROOT / "data" / "quiet2015"
-AIA_DIR = DATA / "aia"
+AIA_DIR = Path(os.environ.get("QS_AIA_DIR") or DATA / "aia")   # the pipeline sets its own cache on calculon
 OUTDIR = REPO_ROOT / "figures" / "quiet2015"
 RSUN = 958.0
 FOV = 2500.0
 AIA_FOV = 1400.0
 CUT_FRAC = 0.12
+LEVELS = (0.3, 0.5, 0.7, 0.9)                       # contours on AIA, of each band's peak
+LEVEL_COLOURS = ("#4fc3f7", "white", "#ffd54f", "#ff5252")
 K_B, C = 1.380649e-23, 299792458.0
 BANDS = (
     ("108", "84-85", 108.0),
@@ -86,6 +89,11 @@ def ensure_aia193(iso: str) -> Path:
     dest = AIA_DIR / f"aia193_{Time(iso).strftime('%Y%m%dT%H%M%S')}.fits"
     if dest.is_file() and dest.stat().st_size > 1_000_000:
         return dest
+    # an image already fetched within 2 min of this time (the VSO search fails now and then)
+    t = Time(iso)
+    for f in sorted(AIA_DIR.glob(f"aia193_{t.strftime('%Y%m%d')}T*.fits")):
+        if f.stat().st_size > 1_000_000 and abs((Time.strptime(f.stem[7:22], "%Y%m%dT%H%M%S") - t).to_value("s")) < 120:
+            return f
     from sunpy.net import Fido, attrs as a
 
     t = Time(iso)
@@ -147,7 +155,7 @@ def plot(obsid: str) -> Path:
         im = ax.imshow(np.where(tb > CUT_FRAC * peak, tb, np.nan), origin="lower",
                        extent=r["extent"], cmap="jet", vmin=0.0, vmax=vmax,
                        interpolation="nearest", rasterized=True)
-        ax.contour(tb, levels=[f * peak for f in (0.5, 0.8)], extent=r["extent"],
+        ax.contour(tb, levels=[f * peak for f in LEVELS], extent=r["extent"],
                    origin="lower", colors="black", linewidths=0.7)
         limbs(ax)
         bmaj, bmin, bpa = r["beam"]
@@ -164,10 +172,8 @@ def plot(obsid: str) -> Path:
         ax = axes[1, j]
         ax.imshow(np.clip(aia, lo, hi), origin="lower", extent=aia_ext,
                   cmap="sdoaia193", norm=matplotlib.colors.PowerNorm(0.35, lo, hi), rasterized=True)
-        ax.contour(tb, levels=[0.5 * peak], extent=r["extent"], origin="lower",
-                   colors="white", linewidths=0.9, linestyles="dashed")
-        ax.contour(tb, levels=[0.8 * peak], extent=r["extent"], origin="lower",
-                   colors="cyan", linewidths=1.1)
+        ax.contour(tb, levels=[f * peak for f in LEVELS], extent=r["extent"], origin="lower",
+                   colors=list(LEVEL_COLOURS), linewidths=1.0)
         ax.add_patch(Circle((0, 0), RSUN, fill=False, color="white", lw=0.6, alpha=0.6))
         ax.set_xlim(-AIA_FOV, AIA_FOV)
         ax.set_ylim(-AIA_FOV, AIA_FOV)
@@ -183,7 +189,7 @@ def plot(obsid: str) -> Path:
         f"{ev['title']}. P-AIRCARS: {ev['cal']}, then intensity self-calibration; "
         f"mean of {recs[0][1]['dur_s']:.0f} s of Stokes I maps from {t[8:10]}:{t[10:12]}:{t[12:14]} UT, Briggs 0.\n"
         f"AIA 193 Å at {aia_path.stem[16:18]}:{aia_path.stem[18:20]}:{aia_path.stem[20:22]} UT. "
-        "Contours at 50 % (dashed) and 80 % of each band's peak.",
+        "Contours on AIA at 30 (blue), 50 (white), 70 (yellow) and 90 % (red) of each band's peak.",
         fontsize=11,
     )
     out = OUTDIR / f"{ev['tag']}_paircars_aia.png"

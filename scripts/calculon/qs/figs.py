@@ -220,12 +220,31 @@ def fig_pc_maps(root, day, d, out, label):
             "Rayleigh–Jeans T_B with each map's restoring beam.")
 
 
+def fig_aia24(root, day, d, out):
+    """All coarse channels, scan mean, with AIA 193 Å (scripts/quiet_aia24.py): two figures,
+    25_pc_aia24_maps (the maps) and 26_pc_aia24_overlay (AIA with 30/50/70/90 % contours)."""
+    import os
+    import subprocess
+    cubes = Path(f"/scratch/{user()}/overnight/analysis")
+    if not list(cubes.glob(f"qs2_{day.obsid}_ch*_qs.npz")):
+        return None
+    aia = Path(os.environ.get("QS_AIA_DIR") or f"/scratch/{user()}/qs/aia")
+    aia.mkdir(parents=True, exist_ok=True)
+    bin_ = Path(__file__).resolve().parents[1]
+    subprocess.run(["python", str(bin_ / "quiet_aia24.py"), day.obsid, "--cubes", str(cubes), "--out", str(out.parent),
+                    "--names", "25_pc_aia24_maps", "26_pc_aia24_overlay"],
+                   env=dict(os.environ, QS_AIA_DIR=str(aia), MPLBACKEND="Agg"), check=True)
+    return ("P-AIRCARS", "All channels with AIA 193 Å",
+            "Stokes I of every coarse channel, mean over the scan; AIA 193 Å with each band's 30, 50, 70 and 90 % contours.")
+
+
 FIGS = [
     ("00_data_dynspec", fig_dynspec),
     ("20_pc_bcal", lambda r, day, d, o: fig_pc_solutions(r, day, d, o, "bcal")),
     ("21_pc_selfcheck", lambda r, day, d, o: _selfcheck(r, day, d, o, "paircars", "P-AIRCARS")),
     ("22_pc_gcal", lambda r, day, d, o: fig_pc_solutions(r, day, d, o, "gcal")),
     ("24_pc_self", lambda r, day, d, o: fig_pc_maps(r, day, d, o, "self")),
+    ("25_pc_aia24_maps", fig_aia24),
 ]
 
 
@@ -249,6 +268,8 @@ def main(argv: list[str] | None = None) -> int:
             if res:
                 col, step, lede = res
                 index.append({"file": out.name, "column": col, "step": step, "lede": lede})
+                if name == "25_pc_aia24_maps":
+                    index[-1]["files"] = ["25_pc_aia24_maps.svg", "26_pc_aia24_overlay.svg"]
         except Exception as e:  # noqa: BLE001
             index.append({"file": out.name, "error": f"{type(e).__name__}: {e}"})
             traceback.print_exc()
