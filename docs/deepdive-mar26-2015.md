@@ -68,13 +68,52 @@ Test C06 (cross-hand phase smooth across fine channels) fails on 6 of the 12 pai
 this day. So the polarisation calibration from 3C444 is wrong in several channels.
 **Found in the data, cause not confirmed.**
 
+## 4. Check 3: the cross-hand phase solved on 3C444
+
+Script: `scripts/calculon/deepdive/crossphase.py` (reads
+`calibrator_<cal>_ch_<n>.kcrosscal`, one value per fine channel of 160 kHz, 6 per
+coarse channel). Tables in `data/quiet2015/deepdive/<obsid>_xphase.tsv`.
+
+How P-AIRCARS solves it (`utils/crossphasecal.py`): one phase per fine channel, from
+the XY and YX visibilities of the calibrator against its model's XY and YX. The
+calibrator is taken as unpolarised, so the model's XY and YX come only from the MWA
+beam. A smooth polynomial fit across frequency is applied only when the calibrator
+data have channels of 40 kHz or less. The 26 March and 8 December calibrators are
+4 s / 160 kHz, so their per-channel values are used as solved, without smoothing.
+
+Spread of the 6 fine-channel values inside each coarse channel (circular std):
+
+| | 26 Mar, 3C444 | 8 Dec, Cen A |
+|---|---|---|
+| channels with spread below 10° | 14 of 24 | 20 of 24 |
+| worst channels | 195.8 MHz: −159° to +170° (60°); 177.9 MHz: +23° to −164° (54°); 239–241 MHz: 42–43°; 131.8 MHz: one value at −101° (33°) | 195.8 MHz (50° to 92°), 197.1 MHz (−19° to 37°) |
+
+- The channels where the phase is scattered on 26 March are those where V at the
+  source turned most into U: 195.84 MHz (91°) and 240.63 MHz (−94°).
+- But the link does not hold everywhere: at 98.6–108.8 MHz the phase is smooth
+  (spread 2–4°) and U/I at the source is still −0.28 to −0.40. Over all channels
+  above 95 MHz, the correlation between phase spread and the linear share of the
+  polarisation is only 0.33.
+- The phase itself differs a lot between days: at 97 MHz 58° (26 Mar), 17° (8 Dec),
+  −8° (12 Jul); at 216 MHz 8°, 150°, 139°. If the MWA cross-hand phase were the same
+  from day to day, at least one of these would be wrong. Whether it should be the same
+  is **not confirmed**.
+
+So: scattered solutions from 3C444 explain the worst channels. The smooth low channels
+with strong U are not explained yet (a wrong overall phase in those channels, or real
+linear polarisation: both **not confirmed**). Possible causes of the scatter, **not
+tested**: 3C444 is much fainter than Cen A, so the beam-made XY signal it gives is
+weak; and no smoothing across frequency at 160 kHz.
+
 ## Open
 
 - Is there a noise storm in other data at 03:46–03:50 UT (Learmonth spectrograph,
   other MWA observations of that morning)?
-- Why is the cross-hand phase from 3C444 wrong? Next: look at the 3C444 cross-hand
-  phase solutions per fine channel against those of Cen A on 8 December, and the
-  polarisation of 3C444 itself (the model assumes it unpolarised).
+- Signal for the cross-hand solve: the ratio of the model's XY to XX for 3C444 and
+  Cen A. The calibrator measurement sets are deleted after the run, so this needs
+  a rerun of the calibrator step of one pair (for example 195–197 MHz).
+- Test: apply the 8 December Cen A cross-hand phase to 26 March, or smooth the 3C444
+  phase across frequency, and image again one pair; see whether U at the source drops.
 - 88 MHz (pair 69–70): why is it empty?
 - The flat top and bottom edges of the disk (also on 12 July 2014).
 - Test I04 needs a way to tell real circular polarisation from leakage (for example:
