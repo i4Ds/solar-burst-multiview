@@ -3,6 +3,11 @@
 
     python -m qs.controller [--dry-run] [--only OBSID ...]
 
+--dry-run: read the real queue, ASVO list and state, print what this tick would
+submit, and change nothing (no job, no state file, no status page, no log line).
+Controller(dry=True) is the tests' simulation (fake queue and ASVO, writes to a
+temporary root); it is not what --dry-run uses.
+
 Each tick reads the state files under <root>/<obsid>/state, moves every
 observation forward by whatever is possible now, submits Slurm jobs
 (qs-stage.sbatch), rewrites ~/qs/status.md and ~/qs/status.json, and exits.
@@ -29,7 +34,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from qs import fixes  # noqa: E402
+from qs import common, fixes  # noqa: E402
 from qs.columns import all_stages  # noqa: E402
 from qs.common import (  # noqa: E402
     FINAL, Day, State, asvo_options, controller_cfg, giant_squid, load_catalogue, pair_channels, read_json, recipe,
@@ -55,17 +60,21 @@ class Ctx:
 
 
 class Controller:
-    def __init__(self, dry: bool = False, only: list[str] | None = None, now: float | None = None):
+    def __init__(self, dry: bool = False, only: list[str] | None = None, now: float | None = None,
+                 readonly: bool = False):
         self.cfg = controller_cfg()
         self.r = recipe()
         self.root: Path = self.cfg["root"]
         self.dry = dry
+        self.readonly = readonly
+        common.READONLY = readonly
         self.only = set(only or [])
         self.now = now or time.time()
         self.lines: list[str] = []
         self.submitted: list[list[str]] = []
-        self.cfg["status_dir"].mkdir(parents=True, exist_ok=True)
-        self.cfg["logs"].mkdir(parents=True, exist_ok=True)
+        if not readonly:
+            self.cfg["status_dir"].mkdir(parents=True, exist_ok=True)
+            self.cfg["logs"].mkdir(parents=True, exist_ok=True)
         self.days = load_catalogue()
         self.by_id = {d.obsid: d for d in self.days}
         self.stages = all_stages()
@@ -133,7 +142,7 @@ class Controller:
                 f"--export=ALL,QS_LOG={log}", str(BIN / "qs" / "qs-stage.sbatch"),
                 str(self.root), obsid, key, "--", *cmd]
         st = State(self.root, obsid)
-        if self.dry:
+        if self.dry or self.readonly:
             jid = f"dry{time.time_ns() % 10**12}"
             self.submitted.append(argv)
         else:
@@ -164,7 +173,8 @@ class Controller:
             jid = st.jobid(key)
             if jid not in self.jobs:
                 st.set(key, "fail", f"job {jid} ended without a result (wall time, node failure or cancel)")
-                (st.dir / f"{key}.jobid").unlink(missing_ok=True)
+                if not self.readonly:
+                    (st.dir / f"{key}.jobid").unlink(missing_ok=True)
                 s = "fail"
         if s == "stale":
             return None
@@ -197,13 +207,15 @@ class Controller:
             for k, s in st.all().items():
                 if k.split("@")[0] not in DATA_STAGES and s in ("ok", "poor", "fail", "skip"):
                     st.set(k, "stale", f"recipe {vf.read_text().strip()} -> {cur}")
-                    (st.dir / f"{k}.attempts").unlink(missing_ok=True)
+                    if not self.readonly:
+                        (st.dir / f"{k}.attempts").unlink(missing_ok=True)
             self.note(f"{obsid}: products of recipe {vf.read_text().split()[0]} marked stale")
             if not any((self.root / obsid / "raw").glob("*.ms")):
                 for k in ("extract", "derive"):     # visibilities were cleaned up: extract again
                     st.clear(k)
-        st.dir.mkdir(parents=True, exist_ok=True)
-        vf.write_text(cur)
+        if not self.readonly:
+            st.dir.mkdir(parents=True, exist_ok=True)
+            vf.write_text(cur)
 
     # ------------------------------------------------------------ disk and ASVO
 
@@ -315,7 +327,7 @@ class Controller:
             if "no_rfi=true" not in params:
                 raise SystemExit("recipe asvo_params without no_rfi=true")
             opts = asvo_options(params)
-            if self.dry:
+            if self.dry or self.readonly:
                 job = f"9{obsid[-6:]}"
                 self.note(f"[dry] giant-squid submit-preprocess {' '.join(opts)} {obsid}")
             else:
@@ -580,7 +592,8 @@ class Controller:
                         n["run not finished"] += 1
                         continue
                     if self.sbatch(ent, key, "qa_ext", ["python", "-m", "qs.steps", "qa_ext", str(self.root), ent, tag]):
-                        cf.write_text(commit)
+                        if not self.readonly:
+                            cf.write_text(commit)
                         s = "running"
                 n[{"ok": "tested", "running": "running", "fail": "failed"}.get(s or "", "run not finished")] += 1
             lines.append(f"Validation {label}: {len(tags)} runs; " + ", ".join(f"{k} {x}" for k, x in n.items() if x)
@@ -610,7 +623,7 @@ class Controller:
                 continue
             if all(State(self.root, o).get("cleanup") == "ok" or o not in report for o in days) \
                     and any(State(self.root, o).get("cleanup") == "ok" for o in days):
-                if self.dry:
+                if self.dry or self.readonly:
                     self.note(f"[dry] remove calibrator MSs {raw}")
                 else:
                     for ms in raw.glob("*.ms"):
@@ -632,6 +645,8 @@ class Controller:
         return line + "."
 
     def write_status(self, report: dict) -> None:
+        if self.readonly:
+            return
         sd = self.cfg["status_dir"]
         write_json(sd / "status.json", {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "recipe": self.r["version"],
                                         "recipe_hash": recipe_hash(), "mode": self.r.get("status"),
@@ -674,7 +689,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--only", nargs="*")
     a = p.parse_args(argv)
-    c = Controller(dry=a.dry_run, only=a.only)
+    c = Controller(readonly=a.dry_run, only=a.only)
     c.tick()
     for s in c.submitted:
         print("DRY", " ".join(s[s.index("--") - 3:]))

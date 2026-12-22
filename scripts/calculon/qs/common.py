@@ -43,6 +43,11 @@ CATALOGUE_PATH = CONFIGS / "quiet" / "quiet_noon_2013_2015.csv"
 REFERENCE_PATH = CONFIGS / "quiet" / "reference_days.csv"
 
 STATES = ("ok", "poor", "fail", "skip", "stale")
+
+# Read-only mode (controller --dry-run): State and write_json change nothing on disk.
+# A dry run used to write job ids "dry..." into the real state files, which the
+# next tick then waited on (22 Dec 2026).
+READONLY = False
 FINAL = ("ok", "poor", "skip")
 
 
@@ -204,6 +209,8 @@ class State:
         return p.read_text() if p.exists() else ""
 
     def set(self, k: str, s: str, text: str = "") -> None:
+        if READONLY:
+            return
         self.dir.mkdir(parents=True, exist_ok=True)
         for old in STATES:
             if old != s:
@@ -213,6 +220,8 @@ class State:
         tmp.rename(self.dir / f"{k}.{s}")
 
     def submitted(self, k: str, jobid: str) -> None:
+        if READONLY:
+            return
         self.dir.mkdir(parents=True, exist_ok=True)
         (self.dir / f"{k}.jobid").write_text(f"{jobid} {time.strftime('%Y-%m-%dT%H:%M:%S')}\n")
         for s in ("fail", "stale"):
@@ -224,11 +233,15 @@ class State:
 
     def bump(self, k: str) -> int:
         n = self.attempts(k) + 1
+        if READONLY:
+            return n
         self.dir.mkdir(parents=True, exist_ok=True)
         (self.dir / f"{k}.attempts").write_text(str(n))
         return n
 
     def clear(self, k: str) -> None:
+        if READONLY:
+            return
         for p in self.dir.glob(f"{k}.*"):
             p.unlink(missing_ok=True)
 
@@ -274,6 +287,8 @@ def asvo_options(params: str) -> list[str]:
 
 
 def write_json(p: Path, data: dict) -> None:
+    if READONLY:
+        return
     p.parent.mkdir(parents=True, exist_ok=True)
     # one temporary file per process: two jobs writing the same file at once crashed with a
     # shared name (19 Dec 2026, metrics.json.tmp not found)

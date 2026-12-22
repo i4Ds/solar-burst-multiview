@@ -311,6 +311,29 @@ def main() -> int:
         else:
             commit.write_text(had)
 
+    # 12. read-only tick (--dry-run) changes no file, even with an empty queue that
+    #     makes every running stage look dead and with work it would submit
+    #     (22 Dec 2026: a dry run wrote "dry..." job ids into the real state).
+    from qs import common
+    from qs.controller import Controller
+
+    def snapshot():
+        return {p: (p.stat().st_mtime_ns, p.stat().st_size, p.read_bytes()) for p in tmp.rglob("*") if p.is_file()}
+
+    (tmp / "squeue").write_text("")
+    before = snapshot()
+    try:
+        c = Controller(dry=True, readonly=True)
+        c.cfg["limits"]["asvo_outstanding"] = 3
+        c.cfg["limits"]["asvo_running"] = 3
+        c.tick()
+    finally:
+        common.READONLY = False
+    after = snapshot()
+    changed = sorted(str(p) for p in before.keys() | after.keys() if before.get(p) != after.get(p))
+    assert not changed, f"read-only tick changed files: {changed[:10]}"
+    assert c.submitted, "read-only tick should still report what it would submit"
+
     print(f"ALL CONTROLLER TESTS PASSED ({tmp})")
     return 0
 
