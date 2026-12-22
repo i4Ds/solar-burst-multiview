@@ -30,10 +30,16 @@ done
 for x in $SUN $CAL; do
   [[ -f $W/${x}_2s/PREP_OK ]] || { log "$W/${x}_2s not ready; stopping"; exit 1; }
 done
-if [[ ! -d $D || ! -d $CD ]]; then
-  timeout 7200 srun -M calc-cpu -p cpu-daily -n 1 -c 2 --mem=2G --time=01:30:00 -J copy-$TAG bash -c \
-    "rm -rf $D $CD && mkdir -p $D $CD && cp -a $W/${SUN}_2s/*.ms $W/${SUN}_2s/$SUN.metafits $D/ && \
-     cp -a $W/${CAL}_2s/*.ms $W/${CAL}_2s/$CAL.metafits $CD/" || { log "copy failed"; exit 1; }
+# Copy on a compute node with sbatch --wrap (21 Dec: `srun ... bash -c "..."` failed after 10 s and
+# the srun client then hung "queued" for 2 h). COPY_OK marks a complete copy.
+if [[ ! -f $D/COPY_OK ]]; then
+  j=$(sbatch -M calc-cpu --parsable -p cpu-daily --time=01:30:00 -n1 -c2 --mem=2G -J copy-$TAG \
+      -o "$P/logs/%x_%j.log" --wrap "rm -rf $D $CD && mkdir -p $D $CD && \
+      cp -a $W/${SUN}_2s/*.ms $W/${SUN}_2s/$SUN.metafits $D/ && \
+      cp -a $W/${CAL}_2s/*.ms $W/${CAL}_2s/$CAL.metafits $CD/ && touch $D/COPY_OK" | cut -d';' -f1)
+  log "copy job $j"
+  while squeue -M calc-cpu -h -j "$j" 2>/dev/null | grep -q .; do sleep 60; done
+  [[ -f $D/COPY_OK ]] || { log "copy failed (job $j)"; exit 1; }
 fi
 log "data: $(ls -d $D/*.ms | wc -l) Sun MSs in $D, $(ls -d $CD/*.ms | wc -l) 3C444 MSs in $CD"
 
