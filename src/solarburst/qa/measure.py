@@ -129,14 +129,45 @@ def dynamic_range(m: Map, exclude_arcmin: float) -> float:
 
 
 def centroid_offset_rsun(m: Map, lim: dict, level: float = 0.5) -> float:
-    """Distance of the centroid of the emission above `level` x peak (within the
-    flux radius) from the Sun's centre, in solar radii."""
+    """Distance of the centroid of the disk emission from the Sun's centre, in
+    solar radii. Within the flux radius, the map is clipped at its
+    quiet_sun.centroid_ref_percentile percentile (the disk level), and the
+    centroid is taken over the pixels above `level` x that level, weighted with
+    the clipped map. A compact bright source (a noise storm or burst, a few beams
+    wide) is clipped to the disk level, so it cannot pull the centroid; a
+    calibration error moves the whole disk and still shows. (Before 22 Dec 2026:
+    above `level` x the peak, unclipped; 1 Dec 2015 197-218 MHz then gave 0.9 R_sun
+    from a noise storm at the north-west limb.)"""
     x0, y0, rpix = sun_pixels(m, lim)
-    d = np.nan_to_num(m.data) * disk_mask(m, lim, lim["quiet_sun"]["flux_radius_rsun"])
-    sel = d >= level * d.max()
+    msk = disk_mask(m, lim, lim["quiet_sun"]["flux_radius_rsun"])
+    d = np.nan_to_num(m.data) * msk
+    pos = d[msk & (d > 0)]
+    ref = float(np.percentile(pos, lim["quiet_sun"]["centroid_ref_percentile"])) if pos.size else float(d.max())
+    w_all = np.clip(d, 0, ref)
+    sel = d >= level * ref
     yy, xx = np.indices(d.shape)
-    w = d[sel]
+    w = w_all[sel]
     return float(np.hypot((xx[sel] * w).sum() / w.sum() - x0, (yy[sel] * w).sum() / w.sum() - y0) / rpix)
+
+
+def disk_leakage(mi: Map, mq: np.ndarray, lim: dict) -> tuple[float, float]:
+    """(median |S| / I over the pixels on the solar disk, brightest |S| over the
+    Stokes I peak). The median is taken within
+    polarisation.leakage_disk_rsun of the centre, I above half the disk median),
+    and the brightest |S| over the Stokes I peak, for one Stokes plane S given as
+    an array on the same grid. Leakage from a calibration error copies a
+    fraction of I into S everywhere I is bright, so the disk median shows it; a
+    polarised source on the Sun (a noise storm) covers a few beams and leaves the
+    median unchanged."""
+    msk = disk_mask(mi, lim, lim["polarisation"]["leakage_disk_rsun"])
+    i = np.nan_to_num(mi.data)
+    s = np.abs(np.nan_to_num(mq))
+    on = msk & (i > 0)
+    if not on.any():
+        return float("nan"), float("nan")
+    on &= i >= 0.5 * float(np.median(i[on]))
+    peak_msk = disk_mask(mi, lim, lim["quiet_sun"]["flux_radius_rsun"])
+    return float(np.median(s[on] / i[on])), float(s[peak_msk].max() / i[peak_msk].max())
 
 
 def resample_onto(b: Map, a: Map) -> np.ndarray:

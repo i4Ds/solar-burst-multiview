@@ -146,37 +146,40 @@ def dyn_range(run, lim):
 
 @check("I04", "Polarisation leakage in the final maps", step="B8.4", kind="calibration")
 def map_leakage(run, lim):
-    """What: the brightest |Q|, |U| and |V| pixel within the flux radius, over
-    the Stokes I peak.
+    """What: circular polarisation as the median |V|/I over the solar disk
+    (pixels within polarisation.leakage_disk_rsun of the centre whose Stokes I
+    is above half the disk median), and linear polarisation as the brightest
+    |Q| and |U| pixel over the Stokes I peak.
 
-    Why: the quiet Sun is hardly polarised at these frequencies. Polarised
-    signal at the level of a few per cent of Stokes I is leakage that the
-    polarisation calibration did not remove.
+    Why: a calibration error leaks part of Stokes I into V wherever the Sun is
+    bright, which raises the disk median. A circularly polarised source on the
+    Sun (a noise storm or burst) is real and covers only a few beams, so it
+    leaves the median unchanged. Linear polarisation is not expected anywhere at
+    these frequencies (Faraday rotation in the corona removes it), so any Q or U,
+    also on a compact source, is an error: a wrong cross-hand phase turns part of
+    a source's V into U (26 March 2015, fix F23). (Before 22 Dec 2026 V was
+    also tested by its brightest pixel; 1 Dec 2015 197-241 MHz then failed at
+    10-19 % from a noise storm at the north-west limb, with 0.2 % on the disk.)
 
-    Passes when: the largest of the three is at most
-    polarisation.leakage_fraction. In a burst frame (peak at least
-    quiet_sun.burst_peak_factor times the channel's median frame) a larger
-    value is a warning: bursts are often circularly polarised, and their real
-    Stokes V is not leakage.
+    Passes when: the disk median of |V|/I and the brightest |Q| and |U| are all
+    at most polarisation.leakage_fraction.
 
     Walkthrough: A5 (polarisation), B7."""
-    from solarburst.qa.measure import disk_mask
+    from solarburst.qa.measure import disk_leakage
     if "Q" not in str(run.option("--pol", "I")).upper():
         raise Skip("Stokes I run")
     c = lim["polarisation"]["leakage_fraction"]
     out = []
     for ch in run.channels:
         frames = _frames(run, ch)
-        burst = _burst_frames(frames, lim)
         for p in frames:
             mi = read_map(p, "I")
-            msk = disk_mask(mi, lim, lim["quiet_sun"]["flux_radius_rsun"])
-            peak = float(np.nanmax(mi.data[msk]))
-            frac = {s: float(np.nanmax(np.abs(read_map(p, s).data[msk]))) / peak for s in "QUV"}
-            k = max(frac, key=frac.get)
-            r = Result.compare_max(frac[k], c["warn"], c["fail"], _where(ch, p, len(frames)), "", "{:.3f}",
-                                   " ".join(f"{s} {v:.1%}" for s, v in frac.items()))
-            out.append(_burst_result(r, burst[p], "polarised burst") if p in burst else r)
+            res = {s: disk_leakage(mi, read_map(p, s).data, lim) for s in "QUV"}
+            val = {"Q": res["Q"][1], "U": res["U"][1], "V": res["V"][0]}
+            k = max(val, key=val.get)
+            out.append(Result.compare_max(val[k], c["warn"], c["fail"], _where(ch, p, len(frames)), "", "{:.3f}",
+                                          f"V disk median {res['V'][0]:.2%} (brightest pixel {res['V'][1]:.1%}); "
+                                          f"Q brightest {res['Q'][1]:.1%}, U brightest {res['U'][1]:.1%}"))
     return out
 
 
@@ -247,12 +250,16 @@ def pair_correlation(run, lim):
 
 @check("I07", "Emission centred on the Sun", step="B8.6", kind="calibration", fix="F9")
 def centroid(run, lim):
-    """What: the distance between the centroid of the emission above half its
-    peak and the Sun's centre from the ephemeris, in solar radii.
+    """What: the distance between the centroid of the disk emission and the
+    Sun's centre from the ephemeris, in solar radii.
 
     Why: a phase error in the calibration shifts the whole map. Bright regions
     can pull the centroid off-centre a little, but a large offset means the
     position is wrong.
+
+    The map is clipped at the disk level first
+    (quiet_sun.centroid_ref_percentile), so a compact bright source such as a
+    noise storm does not pull the centroid.
 
     Passes when: the offset is at most quiet_sun.centroid_offset_rsun. In a
     burst frame (peak at least quiet_sun.burst_peak_factor times the channel's

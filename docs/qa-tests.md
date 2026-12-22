@@ -414,18 +414,23 @@ Code: [src/solarburst/qa/tests/image.py:121](../src/solarburst/qa/tests/image.py
 **Polarisation leakage in the final maps**  
 calibration test · walkthrough B8.4
 
-**What.** the brightest |Q|, |U| and |V| pixel within the flux radius, over
-the Stokes I peak.
+**What.** circular polarisation as the median |V|/I over the solar disk
+(pixels within polarisation.leakage_disk_rsun of the centre whose Stokes I
+is above half the disk median), and linear polarisation as the brightest
+|Q| and |U| pixel over the Stokes I peak.
 
-**Why.** the quiet Sun is hardly polarised at these frequencies. Polarised
-signal at the level of a few per cent of Stokes I is leakage that the
-polarisation calibration did not remove.
+**Why.** a calibration error leaks part of Stokes I into V wherever the Sun is
+bright, which raises the disk median. A circularly polarised source on the
+Sun (a noise storm or burst) is real and covers only a few beams, so it
+leaves the median unchanged. Linear polarisation is not expected anywhere at
+these frequencies (Faraday rotation in the corona removes it), so any Q or U,
+also on a compact source, is an error: a wrong cross-hand phase turns part of
+a source's V into U (26 March 2015, fix F23). (Before 22 Dec 2026 V was
+also tested by its brightest pixel; 1 Dec 2015 197-241 MHz then failed at
+10-19 % from a noise storm at the north-west limb, with 0.2 % on the disk.)
 
-**Passes when.** the largest of the three is at most
-polarisation.leakage_fraction. In a burst frame (peak at least
-quiet_sun.burst_peak_factor times the channel's median frame) a larger
-value is a warning: bursts are often circularly polarised, and their real
-Stokes V is not leakage.
+**Passes when.** the disk median of |V|/I and the brightest |Q| and |U| are all
+at most polarisation.leakage_fraction.
 
 **Walkthrough.** A5 (polarisation), B7.
 
@@ -451,7 +456,7 @@ pair.ratio_tolerance.
 
 **Walkthrough.** B9.
 
-Code: [src/solarburst/qa/tests/image.py:189](../src/solarburst/qa/tests/image.py#L189)
+Code: [src/solarburst/qa/tests/image.py:192](../src/solarburst/qa/tests/image.py#L192)
 
 ### I06
 
@@ -469,19 +474,23 @@ distorts emission), even if the fluxes agree.
 
 **Walkthrough.** B9.
 
-Code: [src/solarburst/qa/tests/image.py:223](../src/solarburst/qa/tests/image.py#L223)
+Code: [src/solarburst/qa/tests/image.py:226](../src/solarburst/qa/tests/image.py#L226)
 
 ### I07
 
 **Emission centred on the Sun**  
 calibration test · walkthrough B8.6 · fix F9
 
-**What.** the distance between the centroid of the emission above half its
-peak and the Sun's centre from the ephemeris, in solar radii.
+**What.** the distance between the centroid of the disk emission and the
+Sun's centre from the ephemeris, in solar radii.
 
 **Why.** a phase error in the calibration shifts the whole map. Bright regions
 can pull the centroid off-centre a little, but a large offset means the
 position is wrong.
+
+The map is clipped at the disk level first
+(quiet_sun.centroid_ref_percentile), so a compact bright source such as a
+noise storm does not pull the centroid.
 
 **Passes when.** the offset is at most quiet_sun.centroid_offset_rsun. In a
 burst frame (peak at least quiet_sun.burst_peak_factor times the channel's
@@ -490,7 +499,7 @@ for that frame only, while a calibration error moves every frame.
 
 **Walkthrough.** B5.2 (position of the Sun), B8.6 (solar coordinates).
 
-Code: [src/solarburst/qa/tests/image.py:248](../src/solarburst/qa/tests/image.py#L248)
+Code: [src/solarburst/qa/tests/image.py:251](../src/solarburst/qa/tests/image.py#L251)
 
 ### I08
 
@@ -509,7 +518,7 @@ most images.time_before_start_s before its start (one integration).
 
 **Walkthrough.** B8.4, open questions.
 
-Code: [src/solarburst/qa/tests/image.py:275](../src/solarburst/qa/tests/image.py#L275)
+Code: [src/solarburst/qa/tests/image.py:282](../src/solarburst/qa/tests/image.py#L282)
 
 ### I09
 
@@ -533,7 +542,7 @@ P-AIRCARS cutout of it (software.cutout_rsun).
 
 **Walkthrough.** B8.4, open questions.
 
-Code: [src/solarburst/qa/tests/image.py:316](../src/solarburst/qa/tests/image.py#L316)
+Code: [src/solarburst/qa/tests/image.py:323](../src/solarburst/qa/tests/image.py#L323)
 
 ### I10
 
@@ -554,7 +563,7 @@ the centroids differ by at most software.pixel_shift pixels.
 
 **Walkthrough.** B8.5 (correct for the primary beam), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:353](../src/solarburst/qa/tests/image.py#L353)
+Code: [src/solarburst/qa/tests/image.py:360](../src/solarburst/qa/tests/image.py#L360)
 
 ### I11
 
@@ -572,4 +581,4 @@ and every radius-based measurement.
 
 **Walkthrough.** B8.6 (convert to solar coordinates), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:393](../src/solarburst/qa/tests/image.py#L393)
+Code: [src/solarburst/qa/tests/image.py:400](../src/solarburst/qa/tests/image.py#L400)
