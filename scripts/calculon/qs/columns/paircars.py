@@ -6,6 +6,13 @@ Per coarse-channel pair:
             self-calibration on the Sun, 10 s full-Stokes images over the
             interior scan (recipe paircars.options). Without a calibrator:
             self-calibration only.
+  pc_xfit   (per day, once every pc_self is final) the calibrator's cross-hand
+            phase fitted over all coarse channels with P-AIRCARS's own
+            fitted_crossphase, when P-AIRCARS did not smooth it itself (calibrator
+            channels wider than 40 kHz; fix library F23). Otherwise nothing.
+  pc_xp     the pair run again with the fitted phase, only when pc_xfit fitted it;
+            the first run is kept under out/pass1/. pc_check and pc_qa then use
+            this run.
   pc_check  the calibrator imaged with its own P-AIRCARS bandpass (test C07).
   pc_qa     the tests of solarburst.qa on the finished run; a failed test marks
             the band poor (recipe quality.not_poor lists the exceptions).
@@ -28,18 +35,77 @@ def _base(ctx, pair):
     return deps
 
 
+def _state(ctx, key):
+    from qs.common import State
+    return State(ctx.root, ctx.day.obsid).get(key)
+
+
+def _xfit(ctx):
+    from qs.common import read_json
+    return read_json(ctx.root / ctx.day.obsid / "xfit.json") or None
+
+
+def _xfit_needs(ctx, _key):
+    """Once every pair's first run is final; the fit uses the pairs that finished."""
+    if not ctx.r["paircars"]["enabled"]:
+        return "P-AIRCARS column disabled in the recipe"
+    if not ctx.day.cal:
+        return "no calibrator"
+    if ctx.derive is None:
+        return [(ctx.day.obsid, "derive")]
+    pairs = list(ctx.derive["pairs"])
+    states = {p: _state(ctx, f"pc_self@{p}") for p in pairs}
+    pending = [p for p, s in states.items() if s not in ("ok", "poor", "fail", "skip")]
+    if pending:
+        return [(ctx.day.obsid, f"pc_self@{p}") for p in pending]
+    done = [p for p, s in states.items() if s in ("ok", "poor")]
+    if not done:
+        return "no pair finished its first run"
+    return [(ctx.day.obsid, f"pc_self@{p}") for p in done]
+
+
+def _xp_needs(ctx, pair):
+    b = _base(ctx, pair)
+    if isinstance(b, str):
+        return b
+    if not ctx.day.cal:
+        return "no calibrator"
+    if _state(ctx, "pc_xfit") == "skip":
+        return "no cross-hand phase fit for this day"
+    x = _xfit(ctx)
+    if x is None:
+        if _state(ctx, "pc_xfit") in ("ok", "poor"):
+            return "pc_xfit wrote no xfit.json"
+        return [(ctx.day.obsid, "pc_xfit")]
+    if not x.get("applied"):
+        return "not needed: " + x.get("reason", "")
+    return b + [(ctx.day.obsid, f"pc_self@{pair}"), (ctx.day.obsid, "pc_xfit")]
+
+
+def _final_run(ctx, pair):
+    """The run the checks look at: the second run (pc_xp) when there is one."""
+    if not ctx.day.cal or _state(ctx, "pc_xfit") == "skip":
+        return [(ctx.day.obsid, f"pc_self@{pair}")]
+    x = _xfit(ctx)
+    if x is None:
+        return [(ctx.day.obsid, f"pc_self@{pair}"), (ctx.day.obsid, "pc_xfit")]
+    if x.get("applied") and pair in x.get("pairs", {}):
+        return [(ctx.day.obsid, f"pc_xp@{pair}")]
+    return [(ctx.day.obsid, f"pc_self@{pair}")]
+
+
 def _check_needs(ctx, pair):
     if not ctx.day.cal:
         return "no calibrator"
     b = _base(ctx, pair)
-    return b if isinstance(b, str) else [(ctx.day.obsid, f"pc_self@{pair}")]
+    return b if isinstance(b, str) else _final_run(ctx, pair)
 
 
 def _qa_needs(ctx, pair):
     b = _base(ctx, pair)
     if isinstance(b, str):
         return b
-    deps = [(ctx.day.obsid, f"pc_self@{pair}")]
+    deps = _final_run(ctx, pair)
     if ctx.day.cal:
         deps.append((ctx.day.obsid, f"pc_check@{pair}"))
     return deps
@@ -51,6 +117,9 @@ def stages(Stage):
 
     return [
         Stage("pc_self", COLUMN, "pair", _base, "pc_run", step("pc_run", "self")),
+        Stage("pc_xfit", COLUMN, "day", _xfit_needs, "pc_xfit",
+              lambda ctx, _k: ["python", "-m", "qs.steps", "pc_xfit", str(ctx.root), ctx.day.obsid]),
+        Stage("pc_xp", COLUMN, "pair", _xp_needs, "pc_run", step("pc_xp")),
         Stage("pc_check", COLUMN, "pair", _check_needs, "pc_check", step("pc_check")),
         Stage("pc_qa", COLUMN, "pair", _qa_needs, "pc_qa", step("pc_qa")),
     ]

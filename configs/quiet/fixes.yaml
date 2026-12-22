@@ -82,6 +82,16 @@
   action: retry
   limit: 1
 
+- id: F23
+  title: Cross-hand phase not smoothed for wide calibrator channels
+  source: 26 Mar 2015 deep dive (docs/deepdive-mar26-2015.md), test on pair 153-154 (21 Dec 2026)
+  kind: preventive
+  symptom:
+    tests: [C06]
+  cause: "confirmed by the test: P-AIRCARS smooths the cross-hand phase over frequency only for calibrator channels of 40 kHz or less (more than 8 per coarse channel). With the 160 kHz copies it keeps one raw value per channel; on 26 Mar 2015 (3C444) they scatter by up to 330 deg inside 195.8 MHz and Stokes V came out as U (V/I -0.01, U/I +0.47)"
+  remedy: "pc_xfit fits the phase over all coarse channels of the day with P-AIRCARS's own fitted_crossphase; pc_xp runs each pair again with it, the first run kept under out/pass1/. The attenuator-scaled bandpass tables are copied too, because P-AIRCARS skips the attenuator scaling when it reuses tables (x19.95 on 26 Mar 2015); a run that warns about them fails. Test on 153-154: V/I -0.01 -> +0.61, U/I +0.47 -> +0.20. Nothing is done when the calibrator channels are 40 kHz or less"
+  action: none
+
 - id: F3
   title: Prefect database timeouts
   source: 9 Oct 2026

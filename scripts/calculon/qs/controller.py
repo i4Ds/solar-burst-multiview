@@ -84,7 +84,7 @@ class Controller:
     # ------------------------------------------------------------ cluster
 
     def _squeue(self) -> tuple[set[str], int]:
-        self.pc_running = 0     # P-AIRCARS drivers (qs-pc_self) running or pending
+        self.pc_running = 0     # P-AIRCARS drivers (qs-pc_self, qs-pc_xp) running or pending
         if self.dry:
             f = os.environ.get("QS_FAKE_SQUEUE")
             ids = set(Path(f).read_text().split()) if f and Path(f).exists() else set()
@@ -99,7 +99,7 @@ class Controller:
                 ids.add(parts[0].split("_")[0])
                 if parts[1].startswith("qs-"):
                     cpus += int(parts[2])
-                if parts[1] == "qs-pc_self":
+                if parts[1] in ("qs-pc_self", "qs-pc_xp"):
                     self.pc_running += 1
         return ids, cpus
 

@@ -117,10 +117,17 @@ def main() -> int:
     assert State(root, sun).get(k4) == "fail"
     assert rep[sun]["stages"]["pc_qa@84-85"] == "skip", rep[sun]["stages"]
 
-    # 5. the other pair: P-AIRCARS ok -> calibrator check, then the tests; poor counts as done
+    # 5. the other pair: P-AIRCARS ok -> the cross-hand phase fit over the day (every first run
+    #    is final; 84-85 failed), then the calibrator check, then the tests; poor counts as done
     mark(root, sun, "pc_self@125-126")
     c, rep = run(tmp, only=[sun])
+    assert any(s[s.index("--") - 1] == "pc_xfit" for s in c.submitted), c.submitted
+    assert not any("pc_check@125-126" in s for s in c.submitted), "check waits for the fit"
+    mark(root, sun, "pc_xfit")
+    (root / sun / "xfit.json").write_text(json.dumps({"applied": False, "reason": "P-AIRCARS fitted it"}))
+    c, rep = run(tmp, only=[sun])
     assert any("pc_check@125-126" in s for s in c.submitted), c.submitted
+    assert rep[sun]["stages"]["pc_xp@125-126"] == "skip", rep[sun]["stages"]
     mark(root, sun, "pc_check@125-126", "poor")
     c, rep = run(tmp, only=[sun])
     assert any("pc_qa@125-126" in s for s in c.submitted), c.submitted
@@ -136,6 +143,42 @@ def main() -> int:
         c, rep = run(tmp, only=[sun])
         got += [s[s.index("--") - 1] for s in c.submitted]
     assert "cleanup" in got, (got, st.all())
+
+    # 6b. wide calibrator channels: the fit was applied -> each pair runs again (pc_xp, counted
+    #     as a P-AIRCARS run), and the check and tests wait for that second run
+    xs = "1111376776"
+    xc = days[xs].cal
+    for o in (xs, xc):
+        for k in ("locate", "extract", "derive"):
+            mark(root, o, k)
+        fake_derive(root, o, pairs)
+    for p in pairs:
+        mark(root, xs, f"pc_self@{p}")
+    mark(root, xs, "pc_xfit")
+    (root / xs / "xfit.json").write_text(json.dumps({"applied": True, "pairs": {p: {"max_dev_deg": 99} for p in pairs}}))
+    c, rep = run(tmp, only=[xs])
+    got = sorted(s[s.index("--") - 1] for s in c.submitted if s[s.index("--") - 1] != "figs")
+    assert got == sorted(f"pc_xp@{p}" for p in pairs), got
+    assert all(r[r.index("-J") + 1] == "qs-pc_xp" for r in c.submitted if "pc_xp@" in " ".join(r))
+    assert c.pc_running == len(pairs), c.pc_running
+    mark(root, xs, "pc_xp@84-85")
+    c, rep = run(tmp, only=[xs], squeue=[State(root, xs).jobid("pc_xp@125-126")])
+    got = [s[s.index("--") - 1] for s in c.submitted]
+    assert "pc_check@84-85" in got and "pc_check@125-126" not in got, got
+    # a day held from the fit (pc_xfit marked skip by hand): checks on the first run
+    hs = "1133581016"
+    hc = days[hs].cal
+    for o in (hs, hc):
+        for k in ("locate", "extract", "derive"):
+            mark(root, o, k)
+        fake_derive(root, o, pairs)
+    for p in pairs:
+        mark(root, hs, f"pc_self@{p}")
+    mark(root, hs, "pc_xfit", "skip")
+    c, rep = run(tmp, only=[hs], gate=[hs])
+    got = sorted(s[s.index("--") - 1] for s in c.submitted if s[s.index("--") - 1] != "figs")
+    assert got == sorted(f"pc_check@{p}" for p in pairs), got
+    assert all(rep[hs]["stages"][f"pc_xp@{p}"] == "skip" for p in pairs), rep[hs]["stages"]
 
     # 7. a day without calibrator: self-calibration only, no calibrator check
     nocal = next(o for o, d in days.items() if d.cal is None and d.year == 2013)

@@ -320,6 +320,185 @@ def pc_run(root: Path, obsid: str, pair: str, label: str) -> int:
     return 0 if ok and fits_ else 1
 
 
+# ------------------------------------------------------------------ cross-hand phase across the band (F23)
+#
+# P-AIRCARS solves one cross-hand phase per fine channel of each coarse channel and
+# smooths it over frequency (fitted_crossphase) only when the calibrator has more than
+# 8 channels of at most 40 kHz per coarse channel. With the 160 kHz calibrator copies
+# (26 Mar and 8 Dec 2015) it uses the raw values; on 26 Mar 2015 they scatter by up to
+# 330 deg inside 195.8 MHz, and Stokes V came out as U there (docs/deepdive-mar26-2015.md).
+# pc_xfit fits the phase of all coarse channels of the day together, with P-AIRCARS's own
+# fitted_crossphase; pc_xp runs each pair again with these tables (the test of 21 Dec 2026
+# on 153-154: V/I -0.01 -> +0.61). Nothing is done when P-AIRCARS smoothed it itself.
+
+XP_ATT_WARNING = "No bandpass solution with target attenuation is found"
+
+
+def _pc_caltables(obsid: str, pair: str, datedir: str, base: Path | None = None) -> Path:
+    return (base or P / "out") / pc_tag(obsid, pair, "self") / datedir / "calibrators" / "caltables"
+
+
+def _read_kcross(path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """Frequencies (Hz) and cross-hand phase (deg, NaN where flagged) of one kcrosscal table."""
+    from casacore.tables import table
+    with table(str(path / "SPECTRAL_WINDOW"), ack=False) as t:
+        f = np.asarray(t.getcol("CHAN_FREQ")[0], float)
+    with table(str(path), ack=False) as t:
+        g, fl = t.getcol("CPARAM")[:, :, 0], t.getcol("FLAG")[:, :, 0]
+    g = np.where(fl, np.nan, g)
+    with np.errstate(invalid="ignore"):
+        ph = np.angle(np.nanmean(g, axis=0), deg=True)
+    ph[np.all(fl, axis=0)] = np.nan
+    return f, ph
+
+
+def pc_xfit(root: Path, obsid: str) -> int:
+    """Fit the calibrator's cross-hand phase over all coarse channels of the day.
+    Writes <root>/<obsid>/xfit.json, xfit.tsv and xfit/<pair>/ (the pair's bandpass
+    tables, with the attenuator-scaled ones, and its kcrosscal with the fitted phase)."""
+    day = day_of(obsid)
+    d = read_json(root / obsid / "derive.json")
+    xdir = root / obsid / "xfit"
+    rows, have, fitted_by_paircars = [], [], []
+    for pair in sorted(d["pairs"], key=lambda p: int(p.split("-")[0])):
+        ct = _pc_caltables(obsid, pair, d["datedir"])
+        tabs = sorted(ct.glob(f"calibrator_{day.cal}_ch_*.kcrosscal"))
+        if not tabs:
+            continue
+        have.append(pair)
+        for tab in tabs:
+            f, ph = _read_kcross(tab)
+            df = float(np.median(np.diff(f))) if len(f) > 1 else float("inf")
+            fitted_by_paircars.append(len(f) > 8 and df <= 40e3)    # P-AIRCARS's own condition
+            ch = int(tab.name.split("_ch_")[1].split(".")[0])
+            rows += [(pair, ch, fk, pk) for fk, pk in zip(f, ph)]
+    out = {"pairs_with_tables": have, "missing_pairs": sorted(set(d["pairs"]) - set(have))}
+    if not have:
+        print(f"PC_XFIT {obsid}: no cross-hand phase tables")
+        return 1
+    if all(fitted_by_paircars):
+        out.update(applied=False, reason="P-AIRCARS fitted the cross-hand phase itself (calibrator channels <= 40 kHz)")
+    else:
+        rows.sort(key=lambda r: r[2])
+        f = np.array([r[2] for r in rows])
+        ph = np.array([r[3] for r in rows])
+        n_ok = int(np.isfinite(ph).sum())
+        if n_ok < 12:
+            out.update(applied=False, reason=f"only {n_ok} unflagged channels, too few to fit")
+        else:
+            fit = _fitted_crossphase(f, ph)
+            # fitted_crossphase leaves the ends without a value: nearest fitted value
+            ok = np.where(np.isfinite(fit))[0]
+            fit[: ok[0]] = fit[ok[0]]
+            fit[ok[-1] + 1:] = fit[ok[-1]]
+            dev = np.abs((ph - fit + 180) % 360 - 180)
+            with open(root / obsid / "xfit.tsv", "w") as fh:
+                fh.write("pair\tch\tmhz\tphase_deg\tfit_deg\tdev_deg\n")
+                for (pair, ch, fk, pk), fi, dv in zip(rows, fit, dev):
+                    fh.write(f"{pair}\t{ch}\t{fk / 1e6:.4f}\t{pk:.2f}\t{fi:.2f}\t{dv:.2f}\n")
+            shutil.rmtree(xdir, ignore_errors=True)
+            per_pair = {}
+            for pair in have:
+                ct = _pc_caltables(obsid, pair, d["datedir"])
+                dst = xdir / pair
+                dst.mkdir(parents=True)
+                for t in sorted(ct.glob(f"calibrator_{day.cal}_ch_*.bcal*")) \
+                        + sorted(ct.glob(f"calibrator_{day.cal}_ch_*.kcrosscal")):
+                    shutil.copytree(t, dst / t.name)
+                for tab in sorted(dst.glob("*.kcrosscal")):
+                    _write_kcross(tab, f, fit)
+                sel = np.array([r[0] == pair for r in rows])
+                per_pair[pair] = {"max_dev_deg": round(float(np.nanmax(dev[sel])), 1),
+                                  "median_dev_deg": round(float(np.nanmedian(dev[sel])), 1),
+                                  "att_tables": len(list(dst.glob("*.bcal.att*")))}
+            out.update(applied=True, pairs=per_pair,
+                       fit="paircars.utils.crossphasecal.fitted_crossphase over all coarse channels, "
+                           "ends filled with the nearest fitted value")
+    write_json(root / obsid / "xfit.json", out)
+    merge_metrics(root, obsid, ["xfit"], out)
+    provenance(root, obsid, "pc_xfit", {"applied": out["applied"]})
+    print(f"PC_XFIT {obsid}: applied={out['applied']} {out.get('reason', '')}")
+    return 0
+
+
+def _fitted_crossphase(f: np.ndarray, ph: np.ndarray) -> np.ndarray:
+    """P-AIRCARS's fitted_crossphase, in its own process: P-AIRCARS loads casatools, and
+    casatools with python-casacore in one process aborts ("free(): invalid pointer")."""
+    code = ("import json,sys,warnings; warnings.simplefilter('ignore'); import numpy as np;"
+            "from paircars.utils.crossphasecal import fitted_crossphase;"
+            "a=json.load(sys.stdin); f=fitted_crossphase(np.array(a['f']), np.array(a['ph'],float));"
+            "print(json.dumps([None if not np.isfinite(x) else float(x) for x in f]))")
+    inp = json.dumps({"f": f.tolist(), "ph": [None if not np.isfinite(x) else float(x) for x in ph]})
+    out = subprocess.run([sys.executable, "-c", code], input=inp, capture_output=True, text=True, check=True)
+    return np.array([np.nan if x is None else x for x in json.loads(out.stdout.strip().splitlines()[-1])], float)
+
+
+def _write_kcross(tab: Path, f_all: np.ndarray, fit_all: np.ndarray) -> None:
+    from casacore.tables import table
+    with table(str(tab / "SPECTRAL_WINDOW"), ack=False) as t:
+        f = np.asarray(t.getcol("CHAN_FREQ")[0], float)
+    with table(str(tab), readonly=False, ack=False) as t:
+        v = t.getcol("CPARAM")
+        for k, fk in enumerate(f):
+            j = int(np.argmin(np.abs(f_all - fk)))
+            if abs(f_all[j] - fk) > 1.0:
+                raise RuntimeError(f"{tab.name}: no fitted value at {fk / 1e6:.4f} MHz")
+            v[:, k, 0] = np.exp(1j * np.radians(fit_all[j]))
+        t.putcol("CPARAM", v)
+
+
+def pc_xp(root: Path, obsid: str, pair: str) -> int:
+    """Run the pair again with the tables of pc_xfit. The first run is kept under
+    out/pass1/ and work/pass1/. P-AIRCARS reuses tables found in the output folder and
+    then skips its attenuator scaling, so the scaled tables (.bcal.att<dB>) are copied
+    too; a run that warns about them fails (its flux would be wrong by the attenuation
+    difference, x19.95 on 26 Mar 2015)."""
+    x = read_json(root / obsid / "xfit.json")
+    if not x.get("applied") or pair not in x.get("pairs", {}):
+        print(f"PC_XP {obsid} {pair}: no fitted tables for this pair")
+        return 1
+    d = read_json(root / obsid / "derive.json")
+    tag = pc_tag(obsid, pair, "self")
+    out, work = P / "out" / tag, P / "work" / tag
+    p1o, p1w = P / "out" / "pass1" / tag, P / "work" / "pass1" / tag
+    if not p1o.exists():
+        p1o.parent.mkdir(parents=True, exist_ok=True)
+        p1w.parent.mkdir(parents=True, exist_ok=True)
+        if out.exists():
+            shutil.move(str(out), str(p1o))
+        if work.exists():
+            shutil.move(str(work), str(p1w))
+        npz = Path(f"/scratch/{user()}/overnight/analysis/{tag}_qs.npz")
+        if npz.exists():
+            shutil.copy2(npz, p1o / npz.name)
+    else:                       # an earlier second run that failed
+        shutil.rmtree(out, ignore_errors=True)
+        shutil.rmtree(work, ignore_errors=True)
+    shutil.rmtree(P / "data" / tag, ignore_errors=True)      # fresh copy of the Sun data
+    ct = _pc_caltables(obsid, pair, d["datedir"])
+    shutil.copytree(root / obsid / "xfit" / pair, ct)
+    want = {t.name: _read_kcross(t)[1] for t in ct.glob("*.kcrosscal")}
+    rc = pc_run(root, obsid, pair, "self")
+    logs = [p for p in work.rglob("*.log")] if work.exists() else []
+    att_warn = any(XP_ATT_WARNING in p.read_text(errors="ignore") for p in logs)
+    changed = [n for n, ph in want.items()
+               if not (ct / n).exists() or np.nanmax(np.abs((_read_kcross(ct / n)[1] - ph + 180) % 360 - 180)) > 0.1]
+    m = {"result": rc, "att_warning": att_warn, "tables_replaced_by_paircars": changed,
+         "pass1": str(p1o), **x["pairs"][pair]}
+    merge_metrics(root, obsid, ["xfit", "runs", pair], m)
+    provenance(root, obsid, f"pc_xp@{pair}", {"tag": tag, "pass1": str(p1o)})
+    if att_warn or changed:
+        print(f"PC_XP {obsid} {pair}: attenuation warning={att_warn}, tables replaced={changed}")
+        return 1
+    if rc == 0:
+        # the calibrator check and the tests of the first run no longer describe this run
+        st = State(root, obsid)
+        for k in (f"pc_check@{pair}", f"pc_qa@{pair}"):
+            st.clear(k)
+    print(f"PC_XP {obsid} {pair}: rc={rc}")
+    return rc
+
+
 def pc_check(root: Path, obsid: str, pair: str) -> int:
     day = day_of(obsid)
     d = read_json(root / obsid / "derive.json")
@@ -381,11 +560,14 @@ def cleanup(root: Path, obsid: str) -> int:
     # the calibrated Sun MSs kept for the tests (--keep_calibrated_ms) go too; images stay
     paths = (list((root / obsid / "raw").glob("*.ms"))
              + list((P / "data").glob(f"qs{v}_{obsid}_ch*")) + list((P / "work").glob(f"qs{v}_{obsid}_ch*"))
-             + list((P / "out").glob(f"qs{v}_{obsid}_ch*/*/{obsid}_target/calibrated_ms")))
+             + list((P / "out").glob(f"qs{v}_{obsid}_ch*/*/{obsid}_target/calibrated_ms"))
+             # first runs of pairs run again with the fitted cross-hand phase (pc_xp)
+             + list((P / "work" / "pass1").glob(f"qs{v}_{obsid}_ch*"))
+             + list((P / "out" / "pass1").glob(f"qs{v}_{obsid}_ch*/*/{obsid}_target/calibrated_ms")))
     # P-AIRCARS logs live in the work folder; keep them next to the images, so a failed run
     # can still be read after the clean-up (19 Dec 2026: the logs of 8 failed runs were lost)
-    for w in (P / "work").glob(f"qs{v}_{obsid}_ch*"):
-        keep = P / "out" / w.name / "logs"
+    for w in list((P / "work").glob(f"qs{v}_{obsid}_ch*")) + list((P / "work" / "pass1").glob(f"qs{v}_{obsid}_ch*")):
+        keep = (P / "out" / "pass1" if w.parent.name == "pass1" else P / "out") / w.name / "logs"
         keep.mkdir(parents=True, exist_ok=True)
         for f in w.rglob("*.log"):
             shutil.copy2(f, keep / f.relative_to(w).as_posix().replace("/", "__"))
@@ -450,7 +632,7 @@ def validation_summary(root: Path, entity: str) -> None:
             shutil.copy(src, dest / name)
 
 
-STEPS = {f.__name__: f for f in (locate, download, extract, derive, pc_run, pc_check, pc_qa, qa_ext, cleanup)}
+STEPS = {f.__name__: f for f in (locate, download, extract, derive, pc_run, pc_xfit, pc_xp, pc_check, pc_qa, qa_ext, cleanup)}
 
 
 def main(argv: list[str] | None = None) -> int:

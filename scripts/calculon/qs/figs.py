@@ -195,6 +195,40 @@ def fig_pc_solutions(root, day, d, out, kind):
     return ("P-AIRCARS", "Self-calibration gains", "P-AIRCARS intensity self-calibration on the Sun; amplitude and phase.")
 
 
+def fig_pc_xfit(root, day, d, out):
+    """Cross-hand phase per fine channel (pass 1) and the fit over the day (pc_xfit, F23)."""
+    tsv = root / day.obsid / "xfit.tsv"
+    if not tsv.exists():
+        return None
+    import csv
+    rows = list(csv.DictReader(open(tsv), delimiter="\t"))
+    f = np.array([float(r["mhz"]) for r in rows])
+    ph = np.array([float(r["phase_deg"]) for r in rows])
+    fit = np.array([float(r["fit_deg"]) for r in rows])
+    dev = np.array([float(r["dev_deg"]) for r in rows])
+    fig, (a1, a2) = plt.subplots(2, 1, figsize=(8.0, 5.2), sharex=True, constrained_layout=True,
+                                 gridspec_kw={"height_ratios": [2, 1]})
+    a1.plot(f, ph, "o", ms=3, color=fs.C1, label="P-AIRCARS, per fine channel (used in the first run)")
+    a1.plot(f, fit, "-", lw=1.2, color=fs.C2, label="fit over all channels (used in the second run)")
+    a1.set_ylabel("cross-hand phase (deg)")
+    a1.set_ylim(-185, 185)
+    a1.legend(loc="lower left", fontsize=8)
+    a2.plot(f, dev, "o", ms=3, color=fs.C4)
+    a2.set_ylabel("difference (deg)")
+    a2.set_xlabel("frequency (MHz)")
+    a2.set_ylim(0, 185)
+    fs.suptitle(fig, f"{_heading(day, d)}: cross-hand phase of {day.cal_name} {day.cal}")
+    svg = out.with_suffix(".svg")
+    fig.savefig(svg)
+    plt.close(fig)
+    big = sorted({r["pair"] for r, dv in zip(rows, dev) if dv > 30}, key=lambda p: int(p.split("-")[0]))
+    return ("P-AIRCARS", "Cross-hand phase fitted over the day",
+            f"The calibrator's cross-hand phase per fine channel, as P-AIRCARS solved it, and its fit over all coarse "
+            f"channels (P-AIRCARS's own fitted_crossphase). P-AIRCARS fits it itself only for calibrator channels of "
+            f"40 kHz or less; here the calibrator has wider channels, so every pair was run again with the fit. "
+            f"Pairs with a channel more than 30° from the fit: {', '.join(big) or 'none'}.")
+
+
 def fig_pc_maps(root, day, d, out, label):
     pairs = []
     for p in _pairs(d):
@@ -243,6 +277,7 @@ FIGS = [
     ("20_pc_bcal", lambda r, day, d, o: fig_pc_solutions(r, day, d, o, "bcal")),
     ("21_pc_selfcheck", lambda r, day, d, o: _selfcheck(r, day, d, o, "paircars", "P-AIRCARS")),
     ("22_pc_gcal", lambda r, day, d, o: fig_pc_solutions(r, day, d, o, "gcal")),
+    ("23_pc_xfit", fig_pc_xfit),
     ("24_pc_self", lambda r, day, d, o: fig_pc_maps(r, day, d, o, "self")),
     ("25_pc_aia24_maps", fig_aia24),
 ]
@@ -268,6 +303,9 @@ def main(argv: list[str] | None = None) -> int:
             if res:
                 col, step, lede = res
                 index.append({"file": out.name, "column": col, "step": step, "lede": lede})
+                if not out.exists() and out.with_suffix(".svg").exists():
+                    index[-1]["file"] = out.with_suffix(".svg").name
+                    index[-1]["files"] = [out.with_suffix(".svg").name]
                 if name == "25_pc_aia24_maps":
                     index[-1]["files"] = ["25_pc_aia24_maps.svg", "26_pc_aia24_overlay.svg"]
         except Exception as e:  # noqa: BLE001

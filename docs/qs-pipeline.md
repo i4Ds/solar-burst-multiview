@@ -14,12 +14,21 @@ P-AIRCARS is the only method (decided 10 December 2026).
 3. **pc_self**, per channel pair: P-AIRCARS with the calibrator, polarisation
    calibration, self-calibration, full Stokes, 10 s maps over the scan
    (the 4 December 2015 recipe, `configs/quiet/recipe.yaml`).
-4. **pc_check**, per pair: the calibrator imaged with its own solutions
+4. **pc_xfit**, per day, once every pair has run: the calibrator's cross-hand
+   phase fitted over all coarse channels with P-AIRCARS's own fit
+   (`fitted_crossphase`). P-AIRCARS fits it itself only when the calibrator
+   channels are 40 kHz or less; then this step does nothing. Figure
+   `23_pc_xfit`: the phase per channel and the fit.
+   **pc_xp**, per pair, only when the fit was made: the pair run again with the
+   fitted phase (fix F23). The first run is kept under `out/pass1/`. The
+   attenuator-scaled bandpass tables go with it; a run that warns that they
+   are missing fails.
+5. **pc_check**, per pair: the calibrator imaged with its own solutions
    (test C07). Skipped without a calibrator.
-5. **pc_qa**, per pair: the 26 tests of `docs/qa-tests.md`. A failed test
+6. **pc_qa**, per pair: the 26 tests of `docs/qa-tests.md`. A failed test
    marks the pair `poor`, except the known ones in `quality.not_poor`
    (I09, I10). D04 (broken tiles) counts since the patch was installed on 19 Dec 2026.
-6. **figs**, **cleanup**: figures for the page; visibilities removed.
+7. **figs**, **cleanup**: figures for the page; visibilities removed.
 
 ## Data on the NAS (19 Dec 2026)
 
@@ -103,7 +112,7 @@ It is listed in `controller.yaml` `resolution_exceptions`; test D02 shows it as 
 
 ## Fix library
 
-`configs/quiet/fixes.yaml` lists every problem solved by hand so far (F1–F20),
+`configs/quiet/fixes.yaml` lists every problem solved by hand so far (F1–F23),
 with its symptom and what the pipeline does about it.
 
 - A failed stage is retried only if a library entry says a retry helps
@@ -134,3 +143,19 @@ home (same content, new file time). A bash on a compute node that is still readi
 then stops without an error at its next read. A test on calc-c-004 showed this: the lines after
 the loop never ran, exit code 0. Now each run copies the wrapper to `/scratch/<user>/qs/jobs/` and
 runs the copy, `install.sh` keeps file times and compares content, and such a failure is retried once.
+
+## Cross-hand phase over the band (22 Dec 2026, fix F23)
+
+On 26 Mar 2015 the calibrator 3C444 is a 160 kHz copy. P-AIRCARS then keeps one
+raw cross-hand phase per channel, and inside 195.8 MHz these scatter by up to
+330°. Stokes V came out as U there. Fitted over the whole band, the same pair
+gave V/I +0.61 instead of −0.01 (deep dive, `docs/deepdive-mar26-2015.md`).
+The steps `pc_xfit` and `pc_xp` now do this for every day whose calibrator
+channels are wider than 40 kHz.
+
+- 26 Mar 2015: all 12 pairs run again with the fit (André, 22 Dec 2026). The
+  visibilities are extracted again from the NAS tars (the clean-up had removed them).
+- 1 Dec 2015 (Cen A, 160 kHz): held. `pc_xfit` is marked `skip` by hand, so its
+  checks use the first run, until André decides.
+- 8 Dec 2015 (Cen A, 160 kHz) and the other finished days: not touched. A
+  finished day runs new steps only when its states are reopened.

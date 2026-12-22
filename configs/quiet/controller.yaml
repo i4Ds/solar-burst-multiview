@@ -73,6 +73,7 @@ resources:
   extract:    {cpus: 2,  mem: 4G,   time: "06:00:00"}
   derive:     {cpus: 2,  mem: 8G,   time: "01:00:00"}
   pc_run:     {cpus: 1,  mem: 4G,   time: "23:59:00"}   # driver only; P-AIRCARS submits its own workers
+  pc_xfit:    {cpus: 1,  mem: 4G,   time: "00:30:00"}   # cross-hand phase fit over the day (F23)
   pc_check:   {cpus: 4,  mem: 16G,  time: "03:00:00"}
   pc_qa:      {cpus: 4,  mem: 32G,  time: "02:00:00"}   # the tests read the calibrated MS (D04)
   qa_ext:     {cpus: 4,  mem: 48G,  time: "02:00:00"}   # tests on a reference run (validate)
