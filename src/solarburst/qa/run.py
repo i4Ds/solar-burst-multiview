@@ -37,6 +37,17 @@ def load_limits() -> dict:
     return yaml.safe_load((_configs() / "limits.yaml").read_text())
 
 
+def load_resolution_exceptions() -> dict[str, list[tuple[float, float]]]:
+    """Per-observation resolution exceptions André accepted: controller.yaml
+    resolution_exceptions (configs/quiet, next to configs/qa). The one list the
+    controller and test D02 both read. Empty if the file is not there."""
+    f = _configs().parent / "quiet" / "controller.yaml"
+    if not f.exists():
+        return {}
+    exc = (yaml.safe_load(f.read_text()) or {}).get("resolution_exceptions") or {}
+    return {str(k): [(float(a), float(b)) for a, b in v] for k, v in exc.items()}
+
+
 def load_calibrators() -> dict:
     return yaml.safe_load((_configs() / "calibrators.yaml").read_text())
 

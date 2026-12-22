@@ -32,7 +32,7 @@ rerequest:
   - 1097380880   # 15 Oct 2014 Sun: NAS copy 10 s / 160 kHz, AOFlagger on (André, 21 Dec 2026)
 
 # Exceptions to the recipe resolution, per observation (integration s, channel kHz).
-# Recorded in the provenance; test D02 reports them as a warning, not a pass.
+# Recorded in the provenance; test D02 reads this list and reports them as a warning, not a pass.
 resolution_exceptions:
   "1089174016": [[2.0, 40.0]]   # 12 Jul 2014 Sun: ASVO job 1152009, website, AOFlagger off; 0.5 s later if needed (André, 20 Dec 2026)
   # NAS copies used as they are, not requested again (André, 21 Dec 2026)

@@ -39,11 +39,11 @@ What the NAS copies of the three new days are (locate, 19 Dec 2026):
 | 26 Mar 2015 | 0.5 s / 160 kHz, AOFlagger off: used (see below) | 4 s / 160 kHz, off: accepted |
 | 8 Dec 2015 | 0.5 s / 160 kHz, AOFlagger off: used (see below) | 4 s / 160 kHz, off: accepted |
 
-Every observation needs 0.5 s / 40 kHz. The 160 kHz NAS copies of 26 March and
-8 December 2015 (Sun and calibrator) are exceptions for these observations only,
-so they are not downloaded again (André, 21 Dec 2026; `controller.yaml`
-`resolution_exceptions`, test D02 `sun_exceptions` / `calibrator_exceptions`,
-reported as a warning). No other day accepts 160 kHz. 12 Jul 2014
+Every observation needs 0.5 s / 40 kHz. The 160 kHz NAS copies of 26 March,
+1 December and 8 December 2015 (Sun and calibrator) are exceptions for these
+observations only, so they are not downloaded again (André, 21 Dec 2026;
+`controller.yaml` `resolution_exceptions`, the one list the controller and test
+D02 both read; D02 reports them as a warning). No other day accepts 160 kHz. 12 Jul 2014
 had AOFlagger on in both NAS copies; André allowed a new ASVO request for its
 Sun and calibrator (19 Dec 2026, `controller.yaml` `rerequest`, the only
 exceptions to the never-re-request rule).
@@ -99,8 +99,7 @@ The new ASVO default time step is 2 s; we always give `--avg-time-res`.
 
 **12 July 2014 Sun, 2 s.** André accepted ASVO job 1152009 (2 s / 40 kHz,
 AOFlagger off) for 1089174016 as an exception; 0.5 s can be requested later.
-It is listed in `controller.yaml` `resolution_exceptions` and in
-`configs/qa/limits.yaml` `data.sun_exceptions`; test D02 shows it as a warning.
+It is listed in `controller.yaml` `resolution_exceptions`; test D02 shows it as a warning.
 
 ## Fix library
 

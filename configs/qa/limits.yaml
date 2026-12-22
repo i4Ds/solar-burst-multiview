@@ -96,15 +96,8 @@ data:
   integration_s: 0.5       # expected conversion of the target
   channel_kHz: 40.0
   calibrator_resolutions: [[0.5, 40.0]]
-  # single observations, by André's decision: reported as a warning, not a pass
-  # (same list as controller.yaml resolution_exceptions)
-  sun_exceptions:
-    "1089174016": [[2.0, 40.0]]   # 12 Jul 2014, ASVO job 1152009 (20 Dec 2026)
-    "1111376776": [[0.5, 160.0]]  # 26 Mar 2015, NAS copy (21 Dec 2026)
-    "1133581016": [[0.5, 160.0]]  # 8 Dec 2015, NAS copy (21 Dec 2026)
-  calibrator_exceptions:
-    "1111367952": [[4.0, 160.0]]  # 3C444 for 26 Mar 2015, NAS copy (21 Dec 2026)
-    "1133571896": [[4.0, 160.0]]  # Cen A for 8 Dec 2015, NAS copy (21 Dec 2026)
+  # Per-observation exceptions (warning, not a pass): configs/quiet/controller.yaml
+  # resolution_exceptions, the one list the controller and test D02 both read.
 
 software:
   rsun_fraction: 0.01      # solar radius in the map header against the ephemeris

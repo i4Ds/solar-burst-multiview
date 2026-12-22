@@ -73,11 +73,11 @@ calibration test · walkthrough B2.2
 calibrators). A different conversion would change the time range, the
 smearing and the flags, so results would not be comparable between days.
 
-**Passes when.** the Sun data have data.integration_s and data.channel_kHz, and
-the calibrator data one of data.calibrator_resolutions (1 % tolerance). An
-observation listed in data.sun_exceptions or data.calibrator_exceptions with
-that resolution (André's decision, for data already on the NAS) gives a
-warning, not a pass.
+**Passes when.** the Sun data have data.integration_s and data.channel_kHz, and the
+calibrator data one of data.calibrator_resolutions (1 % tolerance). An
+observation listed in configs/quiet/controller.yaml resolution_exceptions
+with that resolution (André's decision, per observation) gives a warning,
+not a pass.
 
 **Walkthrough.** B2.4 (averaging and the ends of the observation).
 
@@ -98,7 +98,7 @@ provide valid time range", after the whole calibration has run.
 
 **Walkthrough.** B2.4 (the ends of the observation).
 
-Code: [src/solarburst/qa/tests/data.py:87](../src/solarburst/qa/tests/data.py#L87)
+Code: [src/solarburst/qa/tests/data.py:90](../src/solarburst/qa/tests/data.py#L90)
 
 ### D04
 
@@ -120,7 +120,7 @@ calibrator.channel_flagged_fraction of its data flagged.
 
 **Walkthrough.** B2.5 (all flags are removed at the start), B3.2, B8.3.
 
-Code: [src/solarburst/qa/tests/data.py:113](../src/solarburst/qa/tests/data.py#L113)
+Code: [src/solarburst/qa/tests/data.py:116](../src/solarburst/qa/tests/data.py#L116)
 
 ## B3. The calibrator
 
@@ -322,10 +322,8 @@ first, as a fraction.
 
 **Why.** the polarisation self-calibration corrects leakage between the Stokes
 parameters; it should hardly change Stokes I. As released, P-AIRCARS raised
-the flux of one channel (98.56 MHz) by 37 % in this step, through the
-rescaling of its solutions (measured by this test; the ×1.56 quoted elsewhere
-compares two separate runs with and without the step, which also differ in
-the calibrator's flags).
+the flux of one channel by 56 % in this step, through the rescaling of its
+solutions.
 
 **Passes when.** the change is at most steps.pol_flux_change.
 
@@ -519,11 +517,17 @@ WSClean in the imaging log of that channel.
 were asked for. A different grid changes the pixel scale assumed later
 (flux sums, helioprojective maps).
 
-**Passes when.** NAXIS1 and NAXIS2 equal the requested size.
+P-AIRCARS then cuts every final map to 2 x cutout_rsun solar radii
+(16 arcmin each) around the centre (`cutout_image` in image_utils.py),
+so a map larger than that is expected to come out smaller: 26 Mar 2015,
+133.12 MHz, 376 pixels at 52.7 arcsec asked, 364 kept.
+
+**Passes when.** NAXIS1 and NAXIS2 equal the requested size, or the
+P-AIRCARS cutout of it (software.cutout_rsun).
 
 **Walkthrough.** B8.4, open questions.
 
-Code: [src/solarburst/qa/tests/image.py:273](../src/solarburst/qa/tests/image.py#L273)
+Code: [src/solarburst/qa/tests/image.py:283](../src/solarburst/qa/tests/image.py#L283)
 
 ### I10
 
@@ -544,7 +548,7 @@ the centroids differ by at most software.pixel_shift pixels.
 
 **Walkthrough.** B8.5 (correct for the primary beam), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:302](../src/solarburst/qa/tests/image.py#L302)
+Code: [src/solarburst/qa/tests/image.py:320](../src/solarburst/qa/tests/image.py#L320)
 
 ### I11
 
@@ -562,4 +566,4 @@ and every radius-based measurement.
 
 **Walkthrough.** B8.6 (convert to solar coordinates), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:342](../src/solarburst/qa/tests/image.py#L342)
+Code: [src/solarburst/qa/tests/image.py:360](../src/solarburst/qa/tests/image.py#L360)
