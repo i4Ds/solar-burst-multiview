@@ -4,6 +4,7 @@ This document follows one rapthor run step by step, from the raw MWA data to a m
 The run is **raw_A5** on **coarse channel 84 (107.5 MHz)** of the Sun scan of 3 December 2015, 03:39–03:44 UT (observation 1133149192).
 It is the run shown in Highlight 1.
 The notebook `walkthrough/rapthor_walkthrough.ipynb` makes every figure here from the run's own files; its sections have the same numbers.
+An online copy with the figures is at https://claude.ai/artifact/6hgq2uLCeWLRkBPqABEtZQ; keep it in step with this file.
 
 The background on interferometers (visibilities, baselines, cleaning, flux units) is in Part A of the [P-AIRCARS walkthrough](paircars-walkthrough-dec4.md) and is not repeated here.
 
@@ -183,7 +184,7 @@ The catalogue (GGSM) lists only about 2 kJy of real sources within 10° of the S
 Rapthor first groups sources that lie close together into clumps; around the Sun it finds 339 clumps.
 It then forms the calibration patches.
 To stay within the one direction we allowed, it raises its flux threshold until only one patch is left (11 383 Jy here), so every source ends up in the same patch.
-The clumps around the Sun lie on rings about 0.25° and 0.5° from its centre, which also points to sidelobes rather than real sources.
+The clumps around the Sun lie on rings about 0.25° and 0.5° from its centre; this too looks like sidelobes rather than real sources (not confirmed).
 
 ![B7](../figures/quiet2015/rapthor_walkthrough/B7_patches.svg)
 
@@ -200,7 +201,7 @@ The figure shows the 10 s phases.
 In round 1 the phases stay within about 10° of zero: the 3C444 calibration was already close.
 In rounds 2 and 3 the outer tiles, more than 500 m from the centre of the array, take a fixed offset that grows from round to round (Tile121, 1.4 km out: −10°, −30°, −60°).
 Within each round the phases move by only 1–7° over the 5 minutes, more for the outer tiles.
-A fixed phase offset on the long baselines shifts fine structure in the image; this is how self-calibration moves emission between rounds (B12).
+A fixed phase offset on the long baselines shifts fine structure in the image; it may be what moves brightness between rounds in B12 (not confirmed).
 
 ![B8](../figures/quiet2015/rapthor_walkthrough/B8_phases.svg)
 
@@ -237,7 +238,7 @@ In earlier runs with a shallower clean, this missing faint corona made a false b
 PyBDSF looks for islands of emission in the image and fits each with Gaussians.
 On the Sun it finds one island and describes it with 34 Gaussians, 27.5 kJy in total.
 This list replaces the starting model for the next round.
-Five components are negative, the largest −999 Jy, a sign that Gaussians fit a shape this smooth only roughly.
+Five components are negative, the largest −999 Jy, probably because Gaussians fit a shape this smooth only roughly.
 
 ![B11](../figures/quiet2015/rapthor_walkthrough/B11_pybdsf.svg)
 
@@ -300,8 +301,8 @@ After round 3, rapthor's brightest emission is a ridge south of disc centre, as 
 
 | | |
 |---|---|
-| rapthor | no paper. Documentation: rapthor.readthedocs.io; code: git.astron.nl/RD/rapthor. Developers: D. Rafferty, M. Loose, A. Offringa, A. G. Dijkstra, T. J. Dijkema, M. de Wever, F. Sweijen, S. Yatawatta |
-| method (facet calibration) | van Weeren, R. J., et al. 2016, ApJS 223, 2 (arXiv:1601.05422) |
+| rapthor | no paper. Documentation: [rapthor.readthedocs.io](https://rapthor.readthedocs.io/en/latest/); code: git.astron.nl/RD/rapthor. Developers: D. Rafferty, M. Loose, A. Offringa, A. G. Dijkstra, T. J. Dijkema, M. de Wever, F. Sweijen, S. Yatawatta |
+| method (facet calibration) | van Weeren, R. J., et al. 2016, ApJS 223, 2 ([arXiv:1601.05422](https://arxiv.org/abs/1601.05422)) |
 | WSClean | Offringa, A. R., et al. 2014, MNRAS 444, 606; multiscale cleaning: Offringa & Smirnov 2017, MNRAS 471, 301 |
 | DP3 | van Diepen, Dijkema & Offringa 2018, Astrophysics Source Code Library, ascl:1804.003 |
 | PyBDSF | Mohan & Rafferty 2015, Astrophysics Source Code Library, ascl:1502.007 |
@@ -328,5 +329,5 @@ Once, to copy the data (about 250 MB) from calculon:
 bash walkthrough/get_rapthor_data.sh
 ```
 
-Then open `walkthrough/rapthor_walkthrough.ipynb` in VS Code and choose the kernel **Python (solar-burst-multiview)**.
+Then open `walkthrough/rapthor_walkthrough.ipynb` in VS Code and choose the kernel **Python 3.14.6 (solar-burst-multiview)**.
 The raw-data figures (B1, B4) read 6 time steps from the middle of each scan, cut on calculon; everything else reads the run's own files.
