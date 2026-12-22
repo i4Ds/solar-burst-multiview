@@ -347,3 +347,36 @@ Figures: `paircars_sun_vs_casa.png`, `vis_check_sun.png`.
 | Brightest burst, peak / σ_map | 66 | 90 (CASA 62) |
 | Bursts / found also by our CASA remake | 45 / 19 | 47 / 22 |
 | Spike > 5σ in the visibilities (Rohit's calibration) | 42% | 30% (controls 9%) |
+
+## Rohit's reply and what it changes (22 December 2026)
+
+Rohit (via André): our rebuild of his method is wrong; the rms map of the
+fixed-reference rebuild (panel e of `fixedref_vs_sharma.png`) is obviously not
+a residual.
+
+He is right that it is not a residual of impulsive emission. But it is what his
+2020 product looks like. `figures/weakbursts/rms_three.png` shows the rms over
+time of: (a) `Tb_20151203_187-188_sub.p`, the file we have called Sharma's
+residual maps; (b) our rebuild with his 2020 settings; (c) our CASA remake with
+the paper's §4.1 running median. (a) and (b) correlate at 0.94 and both show
+the disk and limb structure; (c) is noise-like.
+
+What his 2020 files record, checked on 22 December:
+
+- `subvs` (his copy of suncasa, `scripts/suncasa-master/tasks/task_subvs.py`),
+  `mode="linear"` with only `subtime1`: the average of the `subtime1`
+  visibilities is subtracted from every integration. The smoothing parameters
+  in `subvs.last` (flat, width 5) are used only in the lowpass and highpass
+  modes. This is what our rebuild does.
+- After the subtraction he applied six self-cal tables
+  (`selfsol_soln_1133148288`, `casa-20200205-105241.log`) and imaged the
+  corrected column (`casa-20200205-174509.log`). Our rebuild lacks this step.
+  Each table holds one solution per antenna (fixed in time), so it cannot remove
+  the time-varying disk structure.
+
+So our earlier conclusion holds only for that file: the bursts our detector
+finds in `Tb_20151203_187-188_sub.p` are not in the visibilities. It does not
+show that Rohit's method or the paper is wrong. The paper's method (§4.1) is
+what our CASA remake and our P-AIRCARS run implement; its bursts are in the
+visibilities. Open, for Rohit: which files hold the residual images behind the
+paper's Figures 6-12, and does `Tb_*_sub.p` belong to them.
