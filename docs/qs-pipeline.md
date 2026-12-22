@@ -155,7 +155,8 @@ channels are wider than 40 kHz.
 
 - 26 Mar 2015: all 12 pairs run again with the fit (André, 22 Dec 2026). The
   visibilities are extracted again from the NAS tars (the clean-up had removed them).
-- 1 Dec 2015 (Cen A, 160 kHz): held. `pc_xfit` is marked `skip` by hand, so its
-  checks use the first run, until André decides.
-- 8 Dec 2015 (Cen A, 160 kHz) and the other finished days: not touched. A
-  finished day runs new steps only when its states are reopened.
+- 1 and 8 Dec 2015 (Cen A, 160 kHz): also run again with the fit (André,
+  22 Dec 2026). 8 Dec is extracted again from the NAS tars; 1 Dec still had its
+  visibilities.
+- The other finished days are not touched. A finished day runs new steps only
+  when its states are reopened.
