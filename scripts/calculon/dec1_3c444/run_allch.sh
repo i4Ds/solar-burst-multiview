@@ -15,7 +15,9 @@ SUN=1132976944; CAL=1132988648
 W=/scratch/$USER/test_allch_dec1_3c444
 P=/scratch/$USER/paircars
 D=$P/data/$TAG; CD=$P/data/${TAG}_cal
-TRANGE="2015/12/01/03:48:55~2015/12/01/03:53:34"; TRES=280
+# On the 2 s grid of the averaged data (03:48:50 + 2n s). 03:48:55 (from the 0.5 s Cen A runs) lies
+# before the first 2 s sample inside the split, and P-AIRCARS imaging refused every channel (22 Dec).
+TRANGE=${TRANGE:-2015/12/01/03:48:56~2015/12/01/03:53:34}; TRES=280
 MEMFRAC=${MEMFRAC:-0.10}; WALL=${WALL:-23:59:00}; SILENT_MIN=${SILENT_MIN:-120}
 ST=$HOME/mwa/dec1_3c444/$TAG.md
 log() { echo "- $(date '+%Y-%m-%d %H:%M') $*" | tee -a "$ST"; }
