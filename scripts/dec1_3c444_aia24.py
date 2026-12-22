@@ -122,9 +122,12 @@ def compare(runs: dict, cena: list[dict]) -> tuple[Path, Path]:
         cols = [("Cen A, per-pair run (gallery)", c)]
         for name, recs in runs.items():
             r = min(recs, key=lambda q: abs(q["f"] - c["f"]))
-            assert abs(r["f"] - c["f"]) < 0.05, (r["f"], c["f"])
-            cols.append((f"3C444, {name}", r))
+            cols.append((f"3C444, {name}", r if abs(r["f"] - c["f"]) < 0.05 else None))
         for j, (lab, r) in enumerate(cols):
+            if r is None:
+                axes[i, j].set_axis_off()
+                axes[i, j].set_title(f"{c['f']:.2f} MHz, {lab}: no image", fontsize=9)
+                continue
             im = panel(axes[i, j], r, f"{r['f']:.2f} MHz, {lab}", vmax)
             q = measure(r["tb"], r["ext"])
             rows.append(f"{r['f']:.2f}\t{lab}\t{q['peak_mk']:.3f}\t{q['peak_x']:.0f}\t{q['peak_y']:.0f}\t"
