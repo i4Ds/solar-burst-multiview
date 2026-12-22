@@ -19,6 +19,8 @@ gate:
   - 1097380880   # 15 Oct 2014, calibrator Her A 1097391680
 # 21 Dec 2026 (André): 1 December 2015 through the recipe, all 12 pairs, NAS copies.
   - 1132976944   # 1 Dec 2015, calibrator Cen A 1132966928
+# 21 Dec 2026 (André): 3 December 2015 (Figure 4 scan) again, all 24 channels, NAS copies.
+  - 1133149192   # 3 Dec 2015 03:39 UT, calibrator 3C444 1133161488
 
 # Exceptions to "data on the NAS are never requested again": requested from
 # ASVO with the recipe parameters although a tar is on the NAS.
@@ -43,7 +45,6 @@ resolution_exceptions:
 
 # Days finished elsewhere: never processed or requested again.
 done_elsewhere:
-  - 1133149192   # 3 December 2015 (Figure 4, Rapthor run A)
   - 1133236216   # 4 December 2015 (CASA session)
 
 limits:
