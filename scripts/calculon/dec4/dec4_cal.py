@@ -4,7 +4,7 @@
 Variant "raw":   the 4/8 December recipe (solve_cena_bandpass.py): no model, Cen A at the
                  metafits delay centre, 4.2 deg from NGC 5128.
 Variant "shift": the Cen A MS is first phase-shifted to NGC 5128, so the implicit 1 Jy
-                 point-source model sits on the source.
+                 point-source model lies on the source.
 
     VARIANT=raw python dec4_cal.py 84-85
 """

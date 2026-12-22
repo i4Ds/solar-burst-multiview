@@ -19,7 +19,7 @@ tars=( "$archive"/${OBSID}_*_ms.tar )
 tar="${TAR:-${tars[0]}}"
 mkdir -p "$dest"
 tar -xf "$tar" -C "$dest"
-# files may sit in a sub-directory of the tar: move them up
+# files may be in a sub-directory of the tar: move them up
 find "$dest" -mindepth 2 -maxdepth 2 \( -name "*.ms" -o -name "*.metafits" \) -exec mv {} "$dest"/ \;
 ls "$dest" | head -40
 echo "$tar" > "$dest/EXTRACT_OK"

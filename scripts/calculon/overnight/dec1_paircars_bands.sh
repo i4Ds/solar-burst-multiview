@@ -1,7 +1,7 @@
 #!/bin/bash
 # P-AIRCARS of 1 December 2015 noon (1132976944). Measurement sets are
 # already on scratch (0.5 s Sun, 4 s Cen A). The first run used
-# 03:48:50–03:53:39, which sits outside the split MS
+# 03:48:50–03:53:39, which lies outside the split MS
 # (03:48:54.50–03:53:34.50). Interior window matches the 4 December fix.
 #
 #   setsid nohup bash ~/overnight/bin/dec1_paircars_bands.sh \

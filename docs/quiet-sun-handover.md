@@ -173,6 +173,6 @@ A 23-tar rsync from the laptop dropped twice (broken pipe); resume with
 ## Git
 
 Workhorse branch for this handover: `cursor/quiet-pipelines`. Do not
-commit the dirty files already sitting in the shared
+commit the dirty files already in the shared
 `cursor/sharma2020-fig4` checkout. Gallery and umbrella logs are separate
 commits in their own worktrees.

@@ -302,7 +302,7 @@ def merge_metrics(root: Path, obsid: str, path: list[str], values: dict) -> None
     so jobs of different pairs finishing together do not lose each other's values."""
     p = obs_dir(root, obsid) / "metrics.json"
     p.parent.mkdir(parents=True, exist_ok=True)
-    # the lock file sits in the home directory: POSIX locks there work across nodes, on the
+    # the lock file is in the home directory: POSIX locks there work across nodes, on the
     # scratch file system they may not
     lock = Path(os.environ.get("QS_LOCKS", Path.home() / "qs" / "locks")) / f"{obsid}.metrics.lock"
     lock.parent.mkdir(parents=True, exist_ok=True)

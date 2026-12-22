@@ -1,4 +1,4 @@
-"""Raw |V| per 160 kHz channel on short baselines (where the Sun's total flux sits), Sun and Cen A, pair 76-77."""
+"""Raw |V| per 160 kHz channel on short baselines (where the Sun's total flux lies), Sun and Cen A, pair 76-77."""
 import numpy as np
 from casacore.tables import table
 D = "/scratch/andre_csillaghy/paircars/data"

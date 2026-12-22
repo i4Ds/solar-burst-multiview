@@ -38,7 +38,7 @@ def vis_plot(ms: str, path: Path) -> None:
     tb = casa_table()
     tb.open(ms)
     n = tb.nrows()
-    # Mid-scan block so we are not sitting in the flagged start of the file.
+    # Mid-scan block so we are not in the flagged start of the file.
     start = max(0, n // 2 - 4000)
     uvw = tb.getcol("UVW", start, 8000)
     data = tb.getcol("DATA", start, 8000)

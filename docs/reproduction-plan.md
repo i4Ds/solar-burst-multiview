@@ -125,7 +125,7 @@ Two conversion facts that are not in the paper:
   published scale; the pickles already include it. DATE-OBS on every snapshot
   FITS is the scan start, so frame time comes from the filename index / pickle.
 
-**Gate, met for this reproduction:** Figure 3 peaks from the time median sit
+**Gate, met for this reproduction:** Figure 3 peaks from the time median lie
 within ~15% of the caption (0.26…0.47 MK). Figures 7–12 match layout and IDs;
 Table 2 region counts are still approximate.
 

@@ -48,7 +48,7 @@ IMAGES = [
     (
         "pfss_ar13110.png",
         "PFSS from AR 13110 and MWA centroids",
-        "PFSS (GONG 04:04 UT) from AR 13110. Open lines (green) 36, closed (white) 133. MWA centroids 04:28:36–44 sit on open field from the west edge of the region.",
+        "PFSS (GONG 04:04 UT) from AR 13110. Open lines (green) 36, closed (white) 133. MWA centroids 04:28:36–44 lie on open field from the west edge of the region.",
     ),
     (
         "quiet_sun_ch107_compare.png",

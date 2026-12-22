@@ -37,7 +37,7 @@ a.set_title('Raw solar visibilities: phase'); note(a,'instrumental phases: no st
 a=ax[1,0]; a.scatter(L,np.degrees(np.angle(Vc)),s=2,c=C1,lw=0,alpha=0.5,rasterized=True); a.set_xscale('log')
 a.set_ylim(-180,180); a.set_yticks([-180,-90,0,90,180]); a.set_xlabel('baseline length (λ)'); a.set_ylabel('phase (deg)')
 a.set_title('B2: after applying calibrator gains (Pictor A, illustration)')
-note(a,f'phases now coherent but wind with baseline: the Sun sits\n{sep:.1f}′ from the phase centre, giving a phase ramp 2π(ul + vm)')
+note(a,f'phases now coherent but wind with baseline: the Sun lies\n{sep:.1f}′ from the phase centre, giving a phase ramp 2π(ul + vm)')
 a=ax[1,1]; a.scatter(L,np.degrees(np.angle(Vr)),s=2,c=C3,lw=0,alpha=0.5,rasterized=True); a.set_xscale('log')
 a.set_ylim(-180,180); a.set_yticks([-180,-90,0,90,180]); a.set_xlabel('baseline length (λ)'); a.set_ylabel('phase (deg)')
 a.set_title('B1: after moving the phase centre to the Sun')

@@ -32,7 +32,7 @@ class Reference:
 
     Searching on the title rather than the abbreviated journal citation matters:
     the short form pulls back neighbouring articles in the same volume, and two
-    of these references sit one page apart in ApJ 875.
+    of these references are one page apart in ApJ 875.
     """
 
     key: str

@@ -103,7 +103,7 @@ ssh calculon 'cd ~/mwa && sbatch -M calc-cpu --time=23:59:00 --export=ALL,JOBID=
 
 ## After delivery
 
-The extracts sit under `/scratch/$USER/mwa/sharma2020/raw/`. Calibration
+The extracts are under `/scratch/$USER/mwa/sharma2020/raw/`. Calibration
 is CASA `applycal` of Rohit's Cen A bandpass tables
 (`1133139776-%b*.cal.p` on the NAS), with `applymode=calonly` and
 `calwt=False`, as in his `applycal.last`. Those tables are B Jones with

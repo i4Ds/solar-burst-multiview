@@ -30,7 +30,7 @@ for i in np.where(~dead)[0][::4]:
     a.plot(spw,Bn[i],'-',color=C1,alpha=0.35,lw=1)
 a.plot(spw,np.median(Bn[~dead],axis=0),'-o',color=INK,lw=2,ms=4)
 a.set_xlabel('frequency (MHz)'); a.set_ylabel('|B| / tile mean'); a.set_title('.bcal: bandpass shape (amplitude), every 4th tile')
-note(a,f'black: median over tiles. Absolute |B| median {np.median(np.abs(B[~dead,:,0])):.2f};\nthe flux scale sits in B. From quiet-Sun self-cal\n(no calibrator bandpass was available)','tl')
+note(a,f'black: median over tiles. Absolute |B| median {np.median(np.abs(B[~dead,:,0])):.2f};\nthe flux scale is contained in B. From quiet-Sun self-cal\n(no calibrator bandpass was available)','tl')
 a=fig.add_subplot(gs[1,0])
 for i in np.where(~dead)[0][::4]:
     a.plot(spw,np.degrees(np.angle(B[i,:,0])),'-',color=C1,alpha=0.35,lw=1)

@@ -54,7 +54,7 @@ for stage in $STAGES; do
   case $stage in
     extract)
       tar -xvf "$TAR" --wildcards "*${OBSID}.metafits" "*_ch${CHP}_*.fits" | tee "$W/extracted.txt"
-      # files may sit in a sub-directory of the tar: move them up
+      # files may be in a sub-directory of the tar: move them up
       find "$W" -mindepth 2 \( -name "*.fits" -o -name "*.metafits" \) -exec mv {} "$W"/ \;
       ls -la "$W"
       ;;

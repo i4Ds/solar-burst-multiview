@@ -77,7 +77,7 @@ Plots (not committed; the sample is not for publication):
   coarse channel are ~15–20 % low (filterbank roll-off). These are the
   channels the split drops.
 - Phases per baseline are roughly flat across the 2.56 MHz, but each baseline
-  sits at its own offset (instrumental gain phases φᵢ − φⱼ), so phase vs
+  lies at its own offset (instrumental gain phases φᵢ − φⱼ), so phase vs
   baseline length is scrambled. That offset is what the gain solve removes.
 - Baseline matrix shows block structure by receiver group and a few
   low-amplitude tiles: per-tile gain differences before calibration.

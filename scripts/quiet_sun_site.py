@@ -1143,7 +1143,7 @@ def day_body(d: dict, media: dict[str, str]) -> str:
                 "Cen A imaged with each bandpass applied to the calibrator itself. Briggs 0, 40″ "
                 "cells, Hogbom niter 3000, phase centre NGC 5128 (cyan cross). Top: CASA phase-only "
                 "bandpass solved against a 1 Jy point source at the phase centre (the first CASA "
-                "maps): the whole double is shifted by about 256″ so that the north-east lobe sits "
+                "maps): the whole double is shifted by about 256″ so that the north-east lobe lies "
                 "on NGC 5128; peak/rms 426 / 342 / 155 / 41. Middle: the same solve against the "
                 "P-AIRCARS sky model, as now used for the CASA Sun maps: NGC 5128 between the lobes, "
                 "aligned with P-AIRCARS to within one 40″ pixel; peak/rms 577 / 611 / 217 / 57. "

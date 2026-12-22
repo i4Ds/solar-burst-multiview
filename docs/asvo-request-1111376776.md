@@ -1,7 +1,7 @@
 # Quiet-Sun control: 26 March 2015
 
 Same CASA pipeline as 4 December 2015 and Figure 4. A different season, so
-that a co-rotating western bright region cannot sit in the same place.
+that a co-rotating western bright region cannot stay in the same place.
 
 | | Sun | 3C444 |
 |---|---|---|

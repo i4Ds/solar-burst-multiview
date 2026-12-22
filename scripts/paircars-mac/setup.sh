@@ -5,7 +5,7 @@
 #   scripts/paircars-mac/setup.sh --skip-init    # container and Python only
 #
 # PAIRCAR_ROOT and PAIRCAR_DATA override the checkout and the data directory.
-# Defaults sit next to this repository, under ~/Projects.
+# Defaults are next to this repository, under ~/Projects.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"

@@ -1,7 +1,7 @@
 #!/bin/bash
 # SuperUniform maps from the P-AIRCARS-calibrated Figure 4 measurement sets.
 # P-AIRCARS imaging wrote an empty directory (timerange sat outside the data).
-# These visibilities cover 03:39:41–03:44:25; the timerange below sits inside that.
+# These visibilities cover 03:39:41–03:44:25; the timerange below lies inside that.
 #
 #   sbatch -M calc-cpu ~/mwa/sharma2020/sharma2020-raw-casa.sbatch
 #

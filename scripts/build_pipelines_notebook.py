@@ -102,7 +102,7 @@ pprint(paper_2020.CLEAN)
         """\
 ### 2.2 One half-second map, Jy/beam
 
-Frame `.0306` sits in the middle of the 03:39–03:44 UT scan.
+Frame `.0306` lies in the middle of the 03:39–03:44 UT scan.
 """
     ),
     code(

@@ -252,7 +252,7 @@ same detector (§4.3 rules, PSF size rule).
   noise is 1.5–3.9 times the median (frames 83, 578, 579), which the frame
   cut did not drop; 13 lie more than 1500″ from Sun centre.
 - 11 bursts only in our CASA remake, at 5–18σ_map.
-- P-AIRCARS shifted the whole image: its frames sit 2107″ west and 109″ north
+- P-AIRCARS shifted the whole image: its frames lie 2107″ west and 109″ north
   of where their FITS headers put them (same to ±10″ on six bright bursts).
   Cause, confirmed in the P-AIRCARS code: its self-cal starts from a Gaussian
   Sun at the measurement-set phase centre (`make_qs_model`,

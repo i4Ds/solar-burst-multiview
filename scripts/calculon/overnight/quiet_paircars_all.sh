@@ -2,7 +2,7 @@
 # Parallel P-AIRCARS of remaining quiet-Sun bands. Measurement sets are already
 # on scratch (0.5 s Sun and calibrator) or on the NAS (3 December 03:49
 # published MS). Does not wait for ASVO. The login-node watchdog restarts a
-# band that finishes Unsuccessful, up to MAX_RETRY, so the queue does not sit
+# band that finishes Unsuccessful, up to MAX_RETRY, so the queue does not stall
 # idle between agent sessions.
 #
 #   setsid nohup bash ~/overnight/bin/quiet_paircars_all.sh \

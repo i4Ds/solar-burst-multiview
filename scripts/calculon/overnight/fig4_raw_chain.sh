@@ -18,7 +18,7 @@ P=/scratch/$USER/paircars
 SUN=1133149192; SUNJOB=1124199; SUNBYTES=54632642560; SUNDL=216541
 CAL=1133139776; CALJOB=1124200; CALBYTES=2540001280; CALDL=216542
 CHANS="084 085 125 126 169 170 187 188"
-# Must sit inside the unflagged data (03:39:41–03:44:25). A range that
+# Must lie inside the unflagged data (03:39:41–03:44:25). A range that
 # starts at 03:39:37 produced an empty image directory.
 TRANGE="2015/12/03/03:39:44~2015/12/03/03:44:24"
 TRES=280
