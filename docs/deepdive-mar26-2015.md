@@ -168,3 +168,17 @@ does at 40 kHz, for every day (a fix library entry), and check with test C06.
 - Test I04 needs a way to tell real circular polarisation from leakage (for example:
   V on a compact source with one sign at all frequencies), before it can judge days
   with active regions.
+
+## 6. In the pipeline (22 Dec 2026)
+
+The smoothing is now a pipeline step for every day whose calibrator channels are
+wider than 40 kHz (fix F23, `docs/qs-pipeline.md`). It uses the same fit as the
+test, over all 144 sub-channels of 3C444; the pipeline's values agree with the
+test's to 0.02°. All 12 pairs of 26 March run again with it; the first runs are
+kept for comparison.
+
+![Cross-hand phase per sub-channel and the fit used in the second run](../figures/quiet2015/mar26_deepdive/mar26_xfit_pipeline.svg)
+
+Seven of the 12 pairs have a sub-channel more than 30° from the fit: 93-94,
+103-104, 113-114, 139-140, 153-154, 169-170 and 187-188. The largest
+differences are at 195.8 MHz (153-154) and 177.9 MHz (139-140), both about 158°.
