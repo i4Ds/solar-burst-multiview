@@ -179,7 +179,7 @@
   symptom:
     tests: [C02, C03, C05, S02, S03, I05]
   cause: confirmed for C02 (P-AIRCARS reset the flags before bandpass round 2; kept since patch bb30cde). C03 (interference not flagged) not confirmed on other days
-  remedy: band marked poor with the test values; flagging new interference in a calibrator copy and rerunning is by hand for now
+  remedy: "band marked poor with the test values. By hand: scripts/calculon/qs/flag_cal_rfi.py flags the C03 outlier channels in the per-pair calibrator copy (paircars/data/qs_<cal>_ch<pair>), then the pair runs again with its old out/work folders set aside (1 Dec 2015 ch 103-104: 131.275 and 131.595 MHz, 22 Dec 2026)"
   action: none
 
 - id: F12
