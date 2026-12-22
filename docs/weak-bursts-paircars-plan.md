@@ -380,3 +380,77 @@ show that Rohit's method or the paper is wrong. The paper's method (§4.1) is
 what our CASA remake and our P-AIRCARS run implement; its bursts are in the
 visibilities. Open, for Rohit: which files hold the residual images behind the
 paper's Figures 6-12, and does `Tb_*_sub.p` belong to them.
+
+## Our remake of the paper's residual images (§4.1-4.2), all bands and scans
+
+Rohit says the residual images behind the paper are not on the NAS. So we
+remake them with the method of §4.1-4.2, from Rohit's calibrated sets in
+`new_ms/<band>/<obsid>_<ch>.ms`: 8 bands (161 MHz left out, as in the paper),
+6 scans of about 296 s each (about 1,770 s per band, the span of the paper's
+Fig. 10A).
+
+- 15 s running median of Re and Im per baseline, 5σ clip (§4.1).
+- One CASA image every 0.5 s with Rohit's clean settings (1024², 50″,
+  superuniform, Hogbom).
+- Crop around the Sun (ephemeris), T_B with `imaging.tb_scale`, solar north up.
+- Frame cut on jumps of the off-Sun noise (median + 5 MAD): 1.9 % of frames,
+  about 5 % with the empty scan edges (paper: ~8 %).
+
+Code: `scripts/calculon/sharma_remake/` (array job on calculon),
+`scripts/sharma_remake_cubes.py`, `scripts/sharma_remake_vs_paper.py`.
+
+### Noise agrees with the paper's Fig. 6
+
+| | 108 MHz | 240 MHz |
+|---|---|---|
+| Paper Fig. 6, one 0.5 s image | ~1,400 K | ~320 K |
+| Our remake | 1,135 K | 81 K (one scan) |
+| Sharma's residual-map file `Tb_*_sub.p` | 54-127 K | 185-236 K |
+
+At 108 MHz our noise matches the paper. Sharma's file does not, one more
+sign that it is not the paper's product. At 240 MHz our noise is 4× lower;
+our beam is smaller (1.96′ against 3.15′ in Table 1), cause not confirmed.
+
+### Deep dive: why our count map has one region where the paper has many
+
+The oddity: at 108 MHz we find 67 bursts in 29 minutes, almost all in one
+region near (−100″, 450″). The paper's Fig. 7A shows bursts over the whole disc.
+
+**Test 1, the sign of the >5σ samples.** Noise gives both signs; bursts are
+positive only. On the disc at 108 MHz, 912 samples are above +5σ_map and 910
+below −5σ_map. At 240 MHz (one scan): 10,725 and 10,246. Only the one region
+at 108 MHz has a clear positive excess. The rest of the disc has higher noise
+than off the Sun (the self-noise of §4.2.2), but no excess of positive events.
+
+![Positive and negative 5σ samples](../figures/sharma_remake/counts_pos_vs_neg.png)
+
+**Test 2, two readings of criterion 2.** §4.3 says "In time, we impose a
+threshold of 6σ" without saying which σ. We read it as 6× the temporal rms of
+each pixel. It may be 6× σ_map, the off-Sun rms: the threshold was tuned to
+reject features outside the disc. We ran both, and the second also on the
+cube times −1, which holds only noise.
+
+| | ours (5σ_map and 6σ_time) | 6σ_map only | 6σ_map only, cube × −1 |
+|---|---|---|---|
+| 108 MHz, disc pixel-events | 94 | 185 | 130 |
+| 240 MHz (one scan), disc pixel-events | 130 | 4,377 | 3,990 |
+
+At 240 MHz the "6σ_map only" reading gives a disc-filled count map that looks
+like the paper's Fig. 7A. But the negated cube gives almost as many (91 %), so
+most of these events are noise. At 108 MHz neither reading fills the disc.
+
+![Count maps under two readings](../figures/sharma_remake/counts_two_readings.png)
+
+Paper panels: Sharma et al. 2022, ApJ 937, 99, CC BY 4.0.
+
+**Where this leaves us (not confirmed):**
+
+- At 240 MHz the paper's disc-wide counts could come from a σ_map threshold
+  applied where the disc noise is far above the off-Sun noise. Not confirmed:
+  only one of six scans is done, and we do not know which σ the paper used.
+- At 108 MHz the paper finds more bursts than either reading gives us, with
+  the same noise. Not explained yet.
+- Questions for Rohit: which σ is the "6σ" of criterion 2? Was the count of
+  Fig. 7A tested on the negated images?
+
+![108 MHz, our remake against the paper](../figures/sharma_remake/vs_paper_108MHz.png)
