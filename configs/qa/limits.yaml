@@ -28,6 +28,11 @@ quiet_sun:
   # Centroid of the emission above half the peak, distance from the Sun's centre.
   # Warning raised to 0.35 on 19 Dec 2026 (André): 1 Dec 216 MHz at 0.300 (limb sources).
   centroid_offset_rsun: {warn: 0.35, fail: 0.6}
+  # A frame whose Stokes I peak is this many times the median peak of the
+  # channel's frames is a burst frame: tests I04 and I07 give a warning there,
+  # not a failure (22 Dec 2026, André: 1 Dec 2015 160-161 MHz 03:51:24, peak
+  # 1.77 MK against 0.91 MK, compact polarised source at the north-west limb).
+  burst_peak_factor: 1.2
 
 dynamic_range:
   # Peak over the rms outside `exclude_arcmin` of the peak (P-AIRCARS

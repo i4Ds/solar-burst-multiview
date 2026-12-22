@@ -30,6 +30,29 @@ def _frames(run, ch):
     return imgs
 
 
+def _burst_frames(frames, lim) -> dict:
+    """Frames whose Stokes I peak is quiet_sun.burst_peak_factor times the median
+    peak of the channel's frames or more: a short burst (1 Dec 2015, 160-161 MHz,
+    03:51:24: a compact, circularly polarised source at the north-west limb for
+    one 10 s frame). {path: peak / median}. Needs at least 5 frames."""
+    if len(frames) < 5:
+        return {}
+    peaks = {p: float(np.nanmax(read_map(p).data)) for p in frames}
+    med = float(np.median(list(peaks.values())))
+    f = lim["quiet_sun"]["burst_peak_factor"]
+    return {p: v / med for p, v in peaks.items() if med > 0 and v >= f * med}
+
+
+def _burst_result(r: Result, ratio: float, what: str) -> Result:
+    """A failed or warned test in a burst frame: a warning that names the burst."""
+    if r.status == PASS:
+        return r
+    r.status = WARN
+    r.message = (f"burst frame (peak {ratio:.2f} x the median frame): {what}; "
+                 "not a calibration error" + (f"; {r.message}" if r.message else ""))
+    return r
+
+
 def _where(ch, p, n):
     return f"ch {ch} {run_mhz(ch):.2f} MHz" + (f" {_time_key(p)}" if n > 1 else "")
 
@@ -131,7 +154,10 @@ def map_leakage(run, lim):
     polarisation calibration did not remove.
 
     Passes when: the largest of the three is at most
-    polarisation.leakage_fraction.
+    polarisation.leakage_fraction. In a burst frame (peak at least
+    quiet_sun.burst_peak_factor times the channel's median frame) a larger
+    value is a warning: bursts are often circularly polarised, and their real
+    Stokes V is not leakage.
 
     Walkthrough: A5 (polarisation), B7."""
     from solarburst.qa.measure import disk_mask
@@ -141,14 +167,16 @@ def map_leakage(run, lim):
     out = []
     for ch in run.channels:
         frames = _frames(run, ch)
+        burst = _burst_frames(frames, lim)
         for p in frames:
             mi = read_map(p, "I")
             msk = disk_mask(mi, lim, lim["quiet_sun"]["flux_radius_rsun"])
             peak = float(np.nanmax(mi.data[msk]))
             frac = {s: float(np.nanmax(np.abs(read_map(p, s).data[msk]))) / peak for s in "QUV"}
             k = max(frac, key=frac.get)
-            out.append(Result.compare_max(frac[k], c["warn"], c["fail"], _where(ch, p, len(frames)), "", "{:.3f}",
-                                          " ".join(f"{s} {v:.1%}" for s, v in frac.items())))
+            r = Result.compare_max(frac[k], c["warn"], c["fail"], _where(ch, p, len(frames)), "", "{:.3f}",
+                                   " ".join(f"{s} {v:.1%}" for s, v in frac.items()))
+            out.append(_burst_result(r, burst[p], "polarised burst") if p in burst else r)
     return out
 
 
@@ -226,16 +254,21 @@ def centroid(run, lim):
     can pull the centroid off-centre a little, but a large offset means the
     position is wrong.
 
-    Passes when: the offset is at most quiet_sun.centroid_offset_rsun.
+    Passes when: the offset is at most quiet_sun.centroid_offset_rsun. In a
+    burst frame (peak at least quiet_sun.burst_peak_factor times the channel's
+    median frame) a larger offset is a warning: the burst pulls the centroid
+    for that frame only, while a calibration error moves every frame.
 
     Walkthrough: B5.2 (position of the Sun), B8.6 (solar coordinates)."""
     c = lim["quiet_sun"]["centroid_offset_rsun"]
     out = []
     for ch in run.channels:
         frames = _frames(run, ch)
+        burst = _burst_frames(frames, lim)
         for p in frames:
             v = centroid_offset_rsun(read_map(p), lim)
-            out.append(Result.compare_max(v, c["warn"], c["fail"], _where(ch, p, len(frames)), "R_sun", "{:.2f}"))
+            r = Result.compare_max(v, c["warn"], c["fail"], _where(ch, p, len(frames)), "R_sun", "{:.2f}")
+            out.append(_burst_result(r, burst[p], "the burst pulls the centroid") if p in burst else r)
     return out
 
 

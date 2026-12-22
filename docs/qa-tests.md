@@ -368,7 +368,7 @@ or a bad map, whatever the day and frequency.
 
 **Walkthrough.** A4 (units), B8.4 (make the image).
 
-Code: [src/solarburst/qa/tests/image.py:41](../src/solarburst/qa/tests/image.py#L41)
+Code: [src/solarburst/qa/tests/image.py:64](../src/solarburst/qa/tests/image.py#L64)
 
 ### I02
 
@@ -387,7 +387,7 @@ by quiet_sun.flux_factor.
 
 **Walkthrough.** B3.6 (attenuation), B8.5 (primary beam).
 
-Code: [src/solarburst/qa/tests/image.py:68](../src/solarburst/qa/tests/image.py#L68)
+Code: [src/solarburst/qa/tests/image.py:91](../src/solarburst/qa/tests/image.py#L91)
 
 ### I03
 
@@ -407,7 +407,7 @@ dynamic_range.bands.
 
 **Walkthrough.** B5.3 (what happens in one round), B8.4.
 
-Code: [src/solarburst/qa/tests/image.py:98](../src/solarburst/qa/tests/image.py#L98)
+Code: [src/solarburst/qa/tests/image.py:121](../src/solarburst/qa/tests/image.py#L121)
 
 ### I04
 
@@ -422,11 +422,14 @@ signal at the level of a few per cent of Stokes I is leakage that the
 polarisation calibration did not remove.
 
 **Passes when.** the largest of the three is at most
-polarisation.leakage_fraction.
+polarisation.leakage_fraction. In a burst frame (peak at least
+quiet_sun.burst_peak_factor times the channel's median frame) a larger
+value is a warning: bursts are often circularly polarised, and their real
+Stokes V is not leakage.
 
 **Walkthrough.** A5 (polarisation), B7.
 
-Code: [src/solarburst/qa/tests/image.py:124](../src/solarburst/qa/tests/image.py#L124)
+Code: [src/solarburst/qa/tests/image.py:147](../src/solarburst/qa/tests/image.py#L147)
 
 ### I05
 
@@ -448,7 +451,7 @@ pair.ratio_tolerance.
 
 **Walkthrough.** B9.
 
-Code: [src/solarburst/qa/tests/image.py:161](../src/solarburst/qa/tests/image.py#L161)
+Code: [src/solarburst/qa/tests/image.py:189](../src/solarburst/qa/tests/image.py#L189)
 
 ### I06
 
@@ -466,7 +469,7 @@ distorts emission), even if the fluxes agree.
 
 **Walkthrough.** B9.
 
-Code: [src/solarburst/qa/tests/image.py:195](../src/solarburst/qa/tests/image.py#L195)
+Code: [src/solarburst/qa/tests/image.py:223](../src/solarburst/qa/tests/image.py#L223)
 
 ### I07
 
@@ -480,11 +483,14 @@ peak and the Sun's centre from the ephemeris, in solar radii.
 can pull the centroid off-centre a little, but a large offset means the
 position is wrong.
 
-**Passes when.** the offset is at most quiet_sun.centroid_offset_rsun.
+**Passes when.** the offset is at most quiet_sun.centroid_offset_rsun. In a
+burst frame (peak at least quiet_sun.burst_peak_factor times the channel's
+median frame) a larger offset is a warning: the burst pulls the centroid
+for that frame only, while a calibration error moves every frame.
 
 **Walkthrough.** B5.2 (position of the Sun), B8.6 (solar coordinates).
 
-Code: [src/solarburst/qa/tests/image.py:220](../src/solarburst/qa/tests/image.py#L220)
+Code: [src/solarburst/qa/tests/image.py:248](../src/solarburst/qa/tests/image.py#L248)
 
 ### I08
 
@@ -503,7 +509,7 @@ most images.time_before_start_s before its start (one integration).
 
 **Walkthrough.** B8.4, open questions.
 
-Code: [src/solarburst/qa/tests/image.py:242](../src/solarburst/qa/tests/image.py#L242)
+Code: [src/solarburst/qa/tests/image.py:275](../src/solarburst/qa/tests/image.py#L275)
 
 ### I09
 
@@ -527,7 +533,7 @@ P-AIRCARS cutout of it (software.cutout_rsun).
 
 **Walkthrough.** B8.4, open questions.
 
-Code: [src/solarburst/qa/tests/image.py:283](../src/solarburst/qa/tests/image.py#L283)
+Code: [src/solarburst/qa/tests/image.py:316](../src/solarburst/qa/tests/image.py#L316)
 
 ### I10
 
@@ -548,7 +554,7 @@ the centroids differ by at most software.pixel_shift pixels.
 
 **Walkthrough.** B8.5 (correct for the primary beam), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:320](../src/solarburst/qa/tests/image.py#L320)
+Code: [src/solarburst/qa/tests/image.py:353](../src/solarburst/qa/tests/image.py#L353)
 
 ### I11
 
@@ -566,4 +572,4 @@ and every radius-based measurement.
 
 **Walkthrough.** B8.6 (convert to solar coordinates), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:360](../src/solarburst/qa/tests/image.py#L360)
+Code: [src/solarburst/qa/tests/image.py:393](../src/solarburst/qa/tests/image.py#L393)
