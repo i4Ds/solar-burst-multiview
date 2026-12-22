@@ -138,6 +138,7 @@ class BurstMaps:
     durations: NDArray | None = None
     events: list[dict] | None = None
     frame_index: NDArray | None = None
+    burst_rms: NDArray | None = None
 
 
 def detect(
@@ -153,6 +154,7 @@ def detect(
     noise_clip: float = 5.0,
     ref_npix_beam: float | None = None,
     floor: float = 1.0,
+    jump_mad: float | None = None,
 ) -> BurstMaps:
     """Return count / rms / mean maps from a residual cube (K, or Jy/beam).
 
@@ -163,6 +165,12 @@ def detect(
     ``floor`` is in the cube's unit: frames whose peak |value| is below it are
     empty, and it is the smallest per-pixel σ (1 K for Sharma's cubes; use a
     small value such as 1e-6 for Jy/beam).
+
+    Frame cut (paper §4.2, "~8% showed abrupt jumps"): frames whose off-Sun σ
+    exceeds ``noise_clip`` × median are dropped; with ``jump_mad`` set, also
+    frames above median + ``jump_mad`` × MAD of the off-Sun σ.
+    ``burst_rms`` is the temporal rms of the detected samples only (Fig. 7B
+    caption: "1σ temporal variation map of the 6σ and above features").
     """
     good = np.nanmax(np.abs(cube), axis=(1, 2)) > floor
     frame_index = np.flatnonzero(good)
@@ -180,6 +188,10 @@ def detect(
 
     sig_map = np.array([_frame_sigma(fr) for fr in data])
     keep = sig_map < (np.nanmedian(sig_map) * noise_clip)
+    if jump_mad is not None:
+        med = np.nanmedian(sig_map)
+        mad = 1.4826 * np.nanmedian(np.abs(sig_map - med))
+        keep &= sig_map < med + jump_mad * mad
     data = data[keep]
     sig_map = sig_map[keep]
     frame_index = frame_index[keep]
@@ -213,6 +225,7 @@ def detect(
             warnings.simplefilter("ignore", RuntimeWarning)
             quiet_mean = np.nanmean(quiet, axis=0)
             burst_mean = np.nanmean(burst, axis=0)
+            burst_rms = np.nanstd(burst, axis=0)
     quiet_mean = np.where(np.isfinite(quiet_mean), quiet_mean, 0.0)
     burst_mean = np.where(np.isfinite(burst_mean), burst_mean, 0.0)
 
@@ -232,4 +245,5 @@ def detect(
         durations=run_lengths(det),
         events=island_catalogue(data, det, sig_map, frame_index, cell_arcsec),
         frame_index=frame_index,
+        burst_rms=np.where(np.isfinite(burst_rms), burst_rms, 0.0),
     )

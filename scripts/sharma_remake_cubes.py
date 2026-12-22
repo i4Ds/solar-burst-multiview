@@ -67,7 +67,7 @@ def main() -> int:
             if not f.exists():
                 print(f"{ch}: missing {f.name}")
                 continue
-            z = np.load(f)
+            z = dict(np.load(f))  # unpack once: NpzFile re-reads an array on every access
             t = Time(z["time"] / 86400.0, format="mjd", scale="utc")
             tmid = t[len(t) // 2]
             pa = float(sun.P(tmid).deg)
