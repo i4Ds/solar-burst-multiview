@@ -253,6 +253,17 @@ def load_sub_cube(path: Path | str) -> dict[str, Any]:
     in Tb/pngs_240MHz match the cube only at 50″). Sun at the centre.
     ``[4]`` are time strings, ``[6]``/``[7]``/``[8]`` are BMAJ/BMIN (deg) and BPA.
     """
+    if str(path).endswith(".npz"):
+        # our remake (scripts/sharma_remake_cubes.py): same fields, same grid
+        z = np.load(path)
+        return {
+            "cube": z["cube"].astype(np.float32),
+            "times": [str(t)[11:19] for t in z["times"]],
+            "bmaj_deg": float(z["bmaj_deg"]),
+            "bmin_deg": float(z["bmin_deg"]),
+            "bpa_deg": float(z["bpa_deg"]),
+            "rsun_arcsec": float(z["rsun_arcsec"]),
+        }
     obj = load_sharma_pickle(path)
     cube = np.asarray(obj[0], dtype=np.float32)
     return {

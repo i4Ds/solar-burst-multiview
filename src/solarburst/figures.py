@@ -36,6 +36,13 @@ def _tb_dir(cfg: dict) -> Path:
     return local_path(cfg, cfg["remote"]["paths"]["brightness_temp"])
 
 
+def _sub_path(cfg: dict, ch: str) -> Path:
+    """Residual cube of a band: Sharma's pickle, or our remake (figures.sub_source: ours)."""
+    if _figure_cfg(cfg).get("sub_source") == "ours":
+        return REPO_ROOT / "data/sharma_remake" / f"Tb_20151203_{ch}_ours.npz"
+    return _tb_dir(cfg) / f"Tb_20151203_{ch}_sub.p"
+
+
 def _output_dir(cfg: dict) -> Path:
     spec = _figure_cfg(cfg)
     raw = spec.get("output_dir", "figures/sharma2022")
@@ -214,10 +221,9 @@ def _sub_extent(cfg: dict) -> list[float]:
 
 
 def _ref_npix_beam(cfg: dict) -> float:
-    tbdir = _tb_dir(cfg)
     bands = _published_bands(cfg)
     last = bands[-1]
-    sub = load_sub_cube(tbdir / f"Tb_20151203_{last['channels']}_sub.p")
+    sub = load_sub_cube(_sub_path(cfg, last["channels"]))
     cell = float(_figure_cfg(cfg).get("fig7", {}).get("cell_arcsec", 50.0))
     return pixels_per_beam(sub["bmaj_deg"], sub["bmin_deg"], cell)
 
@@ -226,7 +232,7 @@ def _bursts_for(cfg: dict, band: dict, ref_npix: float) -> BurstMaps:
     ch = band["channels"]
     if ch not in _BURSTS:
         f7 = _figure_cfg(cfg).get("fig7", {})
-        path = _tb_dir(cfg) / f"Tb_20151203_{ch}_sub.p"
+        path = _sub_path(cfg, ch)
         print(f"detect {band['label']:7s}  {path.name}", file=sys.stderr)
         sub = load_sub_cube(path)
         _BURSTS[ch] = detect(
@@ -564,8 +570,17 @@ def main(argv: list[str] | None = None) -> int:
         default="all",
         help="which paper figure to rebuild",
     )
+    parser.add_argument(
+        "--source",
+        choices=("sharma", "ours"),
+        default="sharma",
+        help="residual cubes for Figs 7, 11, 12: Sharma's pickles or our remake",
+    )
     args = parser.parse_args(argv)
     cfg = load(args.config)
+    if args.source == "ours":
+        cfg.setdefault("figures", {})["sub_source"] = "ours"
+        cfg["figures"]["output_dir"] = "figures/sharma2022_ours"
     if not DATA_DIR.joinpath(cfg["event"]["name"]).exists():
         print("staged data missing; run python -m solarburst.stage --bulk", file=sys.stderr)
         return 1
