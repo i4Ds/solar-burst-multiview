@@ -133,9 +133,9 @@ def compare(runs: dict, cena: list[dict]) -> tuple[Path, Path]:
             rows.append(f"{r['f']:.2f}\t{lab}\t{q['peak_mk']:.3f}\t{q['peak_x']:.0f}\t{q['peak_y']:.0f}\t"
                         f"{q['c50_x']:.0f}\t{q['c50_y']:.0f}\t{r['beam'][0]:.0f}\t{r['beam'][1]:.0f}")
     fig.colorbar(im, ax=axes, fraction=0.02, pad=0.01).set_label("Stokes I brightness temperature (MK)")
-    fig.suptitle("1 December 2015, 280 s maps: Cen A 1132966928 (0.5 s data, one run per pair) against "
+    fig.suptitle("1 December 2015, 280 s maps: Cen A 1132966928 (0.5 s data, one run per pair) against\n"
                  "3C444 1132988648 (2 s data, all 24 channels in one run).\nRayleigh–Jeans T_B with each "
-                 "map's beam, 0–1.4 MK; contours 50 / 80 % of each map's peak; circles 1 and 2 R☉.",
+                 "map's beam, 0–1.4 MK;\ncontours 50 / 80 % of each map's peak; circles 1 and 2 R☉.",
                  fontsize=11)
     png = OUT / "dec1_3c444_vs_cena.png"
     fig.savefig(png, dpi=90)
