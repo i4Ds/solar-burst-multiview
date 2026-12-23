@@ -104,5 +104,5 @@ Activity explains 15 October, not the failures of 12 July and 17 September.
 - The exactly unpolarised bright source above 144 MHz (polarisation self-calibration?).
 - 120.31 MHz empty; one channel did not finish self-calibration in 62-63 and 125-126 (S01).
 - Source positions 330–400″ from the regions.
-- 12 July and 17 September 2014 fail without reported activity: their own look.
+- 12 July and 17 September 2014: see [deepdive-jul12-sep17-2014.md](deepdive-jul12-sep17-2014.md) (17 September is a noise storm NOAA does not list).
 - The catalogue: check the NOAA radio events for every day before it counts as quiet.

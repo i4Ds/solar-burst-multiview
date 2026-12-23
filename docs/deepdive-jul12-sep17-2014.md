@@ -1,0 +1,127 @@
+# Deep dive: 12 July 2014 (1089174016) and 17 September 2014 (1094959208)
+
+Follows [deep-dive-template.md](deep-dive-template.md). Started 23 December 2026.
+Working files on calculon: `/scratch/andre_csillaghy/qs/deepdive/<obsid>/`.
+
+## 1. The oddity
+
+Both days are marked `poor` on all 12 channel pairs. Two different pictures:
+
+| | 12 July 2014 | 17 September 2014 |
+|---|---|---|
+| Sun scan | 04:20–04:24 UT, 2 s / 40 kHz | 03:20–03:25 UT, 0.5 s / 40 kHz |
+| calibrator | Vir A 1089193288, 09:41 UT (5.4 h later) | Hyd A 1094949488, 00:37 UT (2.7 h earlier) |
+| calibrator interference test (C03) | fails on every pair, 600–3,500 σ (limit 6) | fails on every pair, 16–720 σ, rising with frequency |
+| image tests | most pass; peak 0.20 MK at 131.84 MHz (I01); source off centre at 161–239 MHz (I07) | peak 0.65–44 MK (I01 fails from 107 MHz); Stokes V up to 0.9 of I (I04) |
+
+The tracked numbers: C03 on both days, and the peak brightness on 17 September.
+
+## 2. The calibrator interference test (C03)
+
+C03 takes the median Stokes I amplitude of the calibrator in each 40 kHz channel and
+compares it with its neighbours. It ignores flagged channels. The channels it reports are
+the same on both days, in every coarse channel (1.28 MHz):
+
+- the first two and the last channel;
+- the centre channel (channel 16 of 32), for example 107.535 and 108.815 MHz.
+
+Calibrator spectrum in coarse channel 84 (107.52 MHz), amplitude over the median:
+
+| channel | 0 | 1 | 15 | 16 | 30 | 31 |
+|---|---|---|---|---|---|---|
+| 12 Jul, Vir A | 0.91 | 0.94 | flagged | **4.79** | 0.98 | 0.93 |
+| 17 Sep, Hyd A | 0.93 | 0.96 | 0.98 | 1.03 | 0.98 | 0.95 |
+| 15 Oct, Her A (passes) | 1.11 | 0.99 | 0.93 | 1.21 | 1.15 | 1.00 |
+
+Two causes, both found in the code and the flags:
+
+1. **Edge channels are not flagged where C03 looks.** The ASVO conversion flagged 80 kHz at
+   each coarse-channel edge. P-AIRCARS clears all flags of its input at the start
+   (`reset_weights_and_flags`), and C03 reads that same input after the run. The edges fall
+   5–9 % below their neighbours. On a calibrator spectrum as smooth as Hyd A's this is
+   many sigma, and more at higher frequency, where the noise is lower. On 15 October the
+   spectrum ripples from channel to channel, so the same edges do not stand out and C03
+   passes. This part is a test artefact.
+2. **The centre channel is flagged one channel too low.** On 12 July channel 15 is flagged
+   in every row, and channel 16, the real centre channel, is 4.8 times its neighbours and
+   unflagged. P-AIRCARS computes the centre as `int((0 + 31) / 2) = 15`
+   (`do_target_split.py`; `get_bad_chans` in `mwa_utils.py` does the same). For 32
+   channels the centre channel is 16. On 17 September and 15 October channel 16 is only
+   3 % and 21 % high and channel 15 is not flagged. Why only 12 July is flagged is not
+   known.
+
+What this means for the images is not measured: one channel in 32 of the calibrator.
+
+**Proposed changes** (not done):
+
+- C03: also ignore the channels the pipeline does not trust anyway (160 kHz at each
+  edge and the centre channel), so that it reports real interference only.
+- P-AIRCARS: centre channel 16, not 15. This is an upstream change; it needs your review
+  before it goes to the developers.
+
+## 3. What the maps show
+
+Scripts: `scripts/calculon/deepdive/srcpol.py` (Stokes at the brightest point of every
+10 s map), `iquv_mean.py` (scan mean); figures `scripts/deepdive/day_maps.py jul12|sep17`.
+NOAA regions from the SRS of the day, rotated to the scan time.
+
+### 12 July 2014
+
+![](../figures/quiet2014/jul12_deepdive/jul12_maps.svg)
+
+- Below 162 MHz: a broad disk, brightest on the east side (x −380″ to −530″,
+  y −100″ to −260″), where AIA shows no active region. The brightest point changes by
+  4–12 % over the scan below 121 MHz, and by a factor 1.4–2 at 133–161 MHz. Stokes V
+  below 2 % of I.
+- 131.84 MHz: the brightest point varies by a factor of 21 over the scan, and V/I reaches
+  +0.42 in one frame. Its pair partner (133.12 MHz) varies by 1.5. A short event in one
+  channel only. Its cause is not confirmed.
+- 177–241 MHz: the brightest point is a compact source at x +1150″ to +1215″,
+  y −420″ to −480″: 1.3 solar radii, off the west limb. Nearest regions: NOAA 12107
+  (S19W80, x +885″, y −315″) and 12104 (at the limb). The source is 280″ further out
+  than 12107 and unpolarised (V/I −0.02 to +0.07). This is why I07 fails above 160 MHz.
+  It could be the corona above these regions or an artefact. Not confirmed.
+
+NOAA events: many small flares in AR 12108 (S07W66) all morning, the nearest at
+04:36–04:48 UT, 12 minutes after the scan. No radio event reported near the scan.
+
+### 17 September 2014
+
+![](../figures/quiet2014/sep17_deepdive/sep17_maps.svg)
+
+- 79–98 MHz: a broad disk, unpolarised; the brightest point changes by 5–60 % over the scan.
+- 107–109 MHz: a compact source at x −10″ to −75″, y +200″ to +270″, near NOAA 12166;
+  brightness changes by a factor 6–13 within the scan.
+- 119–161 MHz: one compact source, circularly polarised (V/I median +0.2 to +0.56, up to
+  +0.97), whose brightness changes by a factor 6–47 within the scan. Position x +135″ to
+  +305″, y −170″ to −520″, between NOAA 12165 (S08W03) and 12164 (S13W40).
+- 177–179 MHz: U/I reaches ±0.5–0.7 and V/I changes sign between the two channels of
+  the pair. This looks like polarisation leakage (I04). Not confirmed.
+- 196–241 MHz: a compact source at x −40″ to −120″, y +110″ to +175″, V/I +0.7 to
+  +0.8, next to NOAA 12166 (N12E13, x −181″, y +83″).
+
+Compact, strongly circularly polarised sources that flicker, above active regions:
+this is a noise storm. NOAA reports no radio event near the scan, but a C2.6 flare in
+AR 12164 at 03:29–03:44 UT, 5 minutes after it.
+
+## 4. Finding
+
+- **17 September 2014 is not a quiet day.** The pipeline imaged a noise storm over
+  active regions. The quiet-Sun tests (I01, I04) fail as they should. NOAA's event list
+  does not show it, so the NOAA screening proposed for 15 October would not catch this
+  day.
+- **12 July 2014 is mostly quiet.** Below 162 MHz the maps look like a quiet Sun. Above
+  it a compact source off the west limb dominates.
+- **C03 fails on both days for reasons that are not interference**: unflagged edge
+  channels (test artefact) and, on 12 July, a centre channel flagged one channel too low
+  (P-AIRCARS).
+
+## Open
+
+- Measure what the unflagged centre channel does to the 12 July calibration (one
+  channel in 32).
+- Why channel 15 is flagged on 12 July only.
+- The compact source off the west limb on 12 July above 177 MHz: real or artefact.
+- 131.84 MHz on 12 July: the short event in one channel.
+- The catalogue: NOAA lists miss noise storms. A test on the maps themselves (compact,
+  polarised, variable) would catch them.
