@@ -93,9 +93,23 @@ Red arrows: the channels check C03 reports as interference.*
   All 8 channels it names are edge or centre channels.
 - P-AIRCARS does not flag the edges again: its calibrator flagging says
   "Measurement set is already frequency averaged. Not flagging coarse channel edges."
-- On 4 December the Cen A copy carried the `.reset` marker
-  ([walkthrough B2.5](paircars-walkthrough-dec4.md)), so its flags were kept.
-  The quiet-Sun pipeline copies the calibrator fresh, without the marker.
+- The recipe asks for this: its P-AIRCARS options start with `--do_forcereset_weightflag`,
+  which clears the flags even when the `.reset` marker is there.
+
+### B4. Why the earlier fix does not cover this
+
+The 4 December deep dive found flags lost at two places, and the fix (patch bb30cde,
+our P-AIRCARS default since 19 Dec) covers only the second:
+
+| Place | What it does | Fixed? |
+|---|---|---|
+| 1. Start of the run (`reset_weights_and_flags`) | clears all flags of Sun and calibrator, when `--do_forcereset_weightflag` is set | no: the quiet-Sun recipe sets it |
+| 2. Calibrator flagging after each bandpass round (`run_postcal_flag`) | cleared all flags before flagging again | yes: bb30cde keeps the flags already there |
+
+The 4 December reference run of the walkthrough (pair 76-77, `cenaflag`) was started
+*without* the reset option, so the Cen A flags survived place 1 and the patch kept them at place 2.
+The 24-channel 4 December run and the quiet-Sun recipe both run *with* the reset,
+so the patch has nothing left to keep (as noted on 19 Dec: "its Cen A copy had no hand flags to keep").
 
 ## Tracked quantities
 
@@ -117,16 +131,18 @@ Red arrows: the channels check C03 reports as interference.*
 
 ## Where the code differs from the 4 December recipe
 
-- On 4 December the Cen A copy had the `.reset` marker, so P-AIRCARS kept its flags.
-  The quiet-Sun pipeline gives P-AIRCARS a fresh copy without it.
+- The 4 December reference run (pair 76-77) ran without `--do_forcereset_weightflag`, so the Cen A flags were kept.
+  The quiet-Sun recipe runs with it, so they are cleared at the start.
 
 ## Open questions
 
-1. Does putting `.reset` on the Cen A copy (flags kept) change the 3 Dec maps?
-   Test: one pair (93-94) with only that change, everything else identical.
+1. Does keeping the Cen A flags change the 3 Dec maps?
+   Test: one pair (93-94) without `--do_forcereset_weightflag`, everything else identical.
+   That also keeps the Sun's flags (broken tiles); on 4 December that made the PSF 9 % wider
+   (walkthrough B2.5). A reset of the Sun only would keep that part as it is.
 2. Should the default memory per worker be 7.7 GB (recipe `--mem_frac 0.20`),
    so that no day starts with a wasted run?
-3. Why do some days pass C03 although their calibrator copy has no marker either?
+3. Why do some days pass C03 although their calibrator flags are cleared too?
 
 ## Rerun
 
@@ -139,7 +155,7 @@ pairs are made the same way. The test of open question 1 is a separate run.
 
 | What | Where |
 |---|---|
-| Flag reset at the start | P-AIRCARS `master_flow.py:954`, `utils/casatasks.py:39` (`reset_weights_and_flags`) |
+| Flag reset at the start | P-AIRCARS `master_flow.py:954`, `utils/casatasks.py:39` (`reset_weights_and_flags`); switched on by `--do_forcereset_weightflag` in `configs/quiet/recipe.yaml` |
 | Edge flags skipped for the calibrator | P-AIRCARS `pipeline/flows.py:337-348` |
 | Calibrator copy for P-AIRCARS | `scripts/calculon/qs/steps.py` (`pc_run`) |
 | Memory per worker | `configs/quiet/recipe.yaml` (`--mem_frac`), fix F2 in `scripts/calculon/qs/fixes.py` |
