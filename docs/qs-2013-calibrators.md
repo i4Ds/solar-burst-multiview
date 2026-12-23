@@ -27,8 +27,12 @@ the bandpass is over days and months, and recommends a way to calibrate 2013.
 - **Recommendation:** calibrate each channel with the nearest calibrator scan
   that has it (P-AIRCARS already takes several calibrators, each for its own
   channels), and let the solar self-calibration fix the phases. Use a calibrator
-  days or months away only for channels nobody observed nearby. Before running
-  2013, run the full P-AIRCARS test on 1 December 2015 (below, ready to start).
+  days or months away only for channels nobody observed nearby. Before
+  self-calibration, a bandpass 7 days away gives 4–5 times lower dynamic range
+  than a same-day one, and one more than a year away 10–20 times lower. The
+  full P-AIRCARS test on 1 December 2015, which tells whether self-calibration
+  makes up for this, did not run (memory and a node failure); it is fixed and
+  waits for André's go.
 
 ## 1. What the archive has
 
@@ -126,14 +130,38 @@ What this shows:
   matches the 1 December 2015 3C444 finding (commit `92bac0f`): the Sun in the
   3C444 data pulls the bandpass.
 
-### Images before self-calibration
+### Images before self-calibration (job 427430)
 
-Snapshot images of the 1 December 2015 Sun (10 s, pairs 84-85 and 169-170)
-with each bandpass and with none, before any self-calibration
-(`scripts/calculon/qs2013/snap-test.sbatch`): submitted as job 427430 on
-22 December, results not yet in.
+Snapshot images of the 1 December 2015 Sun (1132976944, 10 s from the middle
+of the scan) with each bandpass and with none, before any self-calibration.
+WSClean, 1024 px of 0.5′, Briggs 0, 3000 iterations
+(`scripts/calculon/qs2013/snap-test.sbatch`). Peak within 1° of the Sun; rms
+2–4° from the Sun; DR = peak / rms.
 
-### Full test (started 22 December 2026, array job 427439)
+![Snapshot images with each bandpass](../figures/quiet2013/snapshot_bandpass.svg)
+
+| bandpass | 108 MHz peak (Jy/beam) | DR | 217 MHz peak (Jy/beam) | DR |
+|---|---|---|---|---|
+| Cen A, same day (−2.8 h) | 33.2 | 230 | 45.6 | 154 |
+| Cen A, +7 days | 25.9 | 49 | 33.7 | 36 |
+| Hyd A, −440 days | 14.7 | 14 | 17.4 | 10 |
+| Cen A, −461 days | 17.3 | 11 | 18.5 | 6 |
+| none | 4.6 | 9 | 5.1 | 5 |
+
+What this shows:
+
+- A bandpass 7 days away loses a quarter of the peak and gives 4–5 times
+  lower DR than the same-day one.
+- Bandpasses more than a year away give 10–20 times lower DR. In three of
+  their four images the peak lies 44–48′ from the Sun centre, well outside the
+  disc (only Hyd A at 108 MHz peaks on the Sun, 4′ off). So the brightest
+  feature in those images is not the Sun.
+- With no bandpass the Sun is barely there (DR 5–9).
+- All of this is before self-calibration. Whether self-calibration starting
+  from the far bandpass reaches the same-day result is what the full test
+  measures.
+
+### Full test (array job 427439, 22 December 2026): did not run
 
 `scripts/calculon/qs2013/full-test.sbatch`: 1 December 2015 Sun (1132976944),
 recipe v2 options, pairs 84-85, 125-126, 169-170, four variants:
@@ -153,8 +181,31 @@ result. Compare peak T_B, total flux, dynamic range and the tests of
 Why outside P-AIRCARS: P-AIRCARS drops any calibrator more than 24 h from the
 target (`master_flow.py`, `abs(cal_obsid - target_obsid) < 24 * 3600`).
 
-Cost: 12 P-AIRCARS runs (each a few hours), 12 copies of 4.3 GB on
-`/scratch`. Data and tables are all on calculon; no ASVO request.
+None of the 12 tasks produced an image:
+
+| tasks | what happened | cause |
+|---|---|---|
+| 0–8 (near, d7, d440) | killed after 47 s | out of memory: applying the bandpass read the whole scan (4.8 million rows, about 10 GB of visibilities) at once into an 8 GB job |
+| 9 (none, 84-85) | P-AIRCARS job failed after 0 s, no result | node `calc-c-007` failed at 15:09:51; 36 jobs started on it in that second all failed (exit 0:53) |
+| 10–11 (none, 125-126 and 169-170) | data copy failed after 0 s | same node failure |
+
+Fixes, ready but not submitted:
+
+- `snap_cal.py` applies the bandpass in blocks of 100,000 rows. On 30 s of
+  data it gives the same result as before (largest difference 1e-7 of the
+  peak, same flags). Job memory raised to 16 GB.
+- The calibrated copy is written to a temporary name and renamed when done,
+  so a killed run never leaves an uncalibrated copy that a rerun would take
+  as calibrated. The partial copies of 427439 have to be deleted first.
+- The quiet-Sun controller deleted the raw 1 December 2015 pair data on
+  22 December at 15:45 (its cleanup step, `controller.py` line 630). The
+  three uncalibrated full-scan copies made by the `none` tasks survive
+  (582 time steps, 291 s each) and are now the input.
+
+Cost: 12 P-AIRCARS runs. The controller's self-calibration runs on this day
+took 2.5–3.7 h per pair, so at 4 at a time the test takes about 8–11 h.
+24 copies of 4.2 GB on `/scratch` (39 TB free). Data and tables are all on
+calculon; no ASVO request.
 
 ## 3. Test (b): solar self-calibration without a calibrator
 
@@ -203,7 +254,7 @@ The `none` variant of the full test is test (b).
 
 What this needs:
 
-- André's go for the full test (12 P-AIRCARS runs on calculon).
+- André's go for the full test (12 P-AIRCARS runs on calculon, about 8–11 h).
 - ASVO conversions of the nearby calibrator scans (about 45 GB each in the
   archive, AOFlagger off), only after André's go, at most 3 jobs at a time.
   A day needs 1–8 scans. They are not on André's drive.
@@ -220,4 +271,4 @@ What this needs:
 | bandpass comparison | `scripts/qs2013/bpass_stability.py`, `configs/quiet/calibrators_2013_bandpass_pairs.csv` |
 | snapshot test | `scripts/calculon/qs2013/snap-test.sbatch`, `snap_cal.py`, `snap_metrics.py` |
 | full test | `scripts/calculon/qs2013/full-test.sbatch` |
-| figures | `scripts/qs2013/figures.py` → `figures/quiet2013/` |
+| figures | `scripts/qs2013/figures.py`, `scripts/qs2013/snap_figure.py` → `figures/quiet2013/` |

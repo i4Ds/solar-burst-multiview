@@ -40,13 +40,20 @@ if bcals:
                 near = idx[np.abs(np.arange(len(fr))[:, None] - idx[None, :]).argmin(1)]
                 far = np.abs(fr - fr[near]) > 100e3
                 G[a, :, pol] = np.where(far, np.nan, G[a, near, pol])
+    # In row blocks: a full scan pair is ~4 GB of DATA, and complex128 copies of it ran out
+    # of memory in an 8 GB job (array 427439, tasks 0-8).
     t = table(dst, readonly=False, ack=False)
-    a1 = t.getcol("ANTENNA1"); a2 = t.getcol("ANTENNA2")
-    d = t.getcol("DATA"); f = t.getcol("FLAG")
-    for p, (i, j) in enumerate(((0, 0), (0, 1), (1, 0), (1, 1))):
-        d[..., p] /= G[a1][:, :, i] * np.conj(G[a2][:, :, j])
-    bad = ~np.isfinite(d); f |= bad; d[bad] = 0
-    t.putcol("DATA", d); t.putcol("FLAG", f); t.close()
-    print("calibrated", dst, "flagged", round(f.mean(), 3))
+    G = G.astype(np.complex64); nflag = 0; ntot = 0
+    for r0 in range(0, t.nrows(), 100_000):
+        n = min(100_000, t.nrows() - r0)
+        a1 = t.getcol("ANTENNA1", r0, n); a2 = t.getcol("ANTENNA2", r0, n)
+        d = t.getcol("DATA", r0, n); f = t.getcol("FLAG", r0, n)
+        for p, (i, j) in enumerate(((0, 0), (0, 1), (1, 0), (1, 1))):
+            d[..., p] /= G[a1][:, :, i] * np.conj(G[a2][:, :, j])
+        bad = ~np.isfinite(d); f |= bad; d[bad] = 0
+        t.putcol("DATA", d, r0, n); t.putcol("FLAG", f, r0, n)
+        nflag += f.sum(); ntot += f.size
+    t.close()
+    print("calibrated", dst, "flagged", round(nflag / ntot, 3))
 else:
     print("copied", dst)

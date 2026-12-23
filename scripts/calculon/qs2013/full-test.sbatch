@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH -M calc-cpu -p cpu-daily -n 1 -c 2 --mem=8G -t 23:59:00 -J qs2013-full
+#SBATCH -M calc-cpu -p cpu-daily -n 1 -c 2 --mem=16G -t 23:59:00 -J qs2013-full
 #SBATCH -o /scratch/andre_csillaghy/paircars/logs/%x_%A_%a.log
 # Full P-AIRCARS test for the 2013 calibrators (docs/qs-2013-calibrators.md), 1 December 2015
 # Sun 1132976944, recipe v2 options (configs/quiet/recipe.yaml), one variant and one pair per job:
@@ -13,6 +13,7 @@
 # abs(cal_obsid - target_obsid) < 24*3600), so the far bandpass is applied before P-AIRCARS.
 # Submit as one array, 12 tasks (4 variants x 3 pairs), at most 4 P-AIRCARS runs at once
 # (the quiet-Sun controller runs its own; they share one Prefect server):
+#   rm -rf /scratch/$USER/qs2013_full/{near,d7,d440}   # partial copies from 427439
 #   sbatch --array=0-11%4 ~/mwa/qs2013/full-test.sbatch
 # or one task: sbatch --export=ALL,VARIANT=d7,PAIR=84-85 ~/mwa/qs2013/full-test.sbatch
 set -euo pipefail
@@ -36,13 +37,21 @@ declare -A CAL=(
 O=/scratch/$USER/qs2013_full/$VARIANT; mkdir -p $O
 MS=$O/${SUNOBS}_ch$PAIR.ms
 source ~/paircars/env.sh >/dev/null 2>&1
+# Input: the raw pair MS, or, once the controller's cleanup step has removed it (it did on
+# 22 Dec 2026, 15:45), the full-scan uncalibrated copy that VARIANT=none made from it.
+RAW=$Q/raw/${SUNOBS}_ch$PAIR.ms
+[[ -d $RAW ]] || RAW=/scratch/$USER/qs2013_full/none/${SUNOBS}_ch$PAIR.ms
+# Write to $MS.tmp and rename when done, so a killed run never leaves an uncalibrated
+# copy at $MS that a rerun would take as ready (427439 left such copies; delete them first).
 if [[ ! -d $MS ]]; then
+  rm -rf $MS.tmp
   if [[ -n ${CAL[$VARIANT]} ]]; then
-    python $CODE/snap_cal.py $Q/raw/${SUNOBS}_ch$PAIR.ms $MS 1e6 \
+    python $CODE/snap_cal.py $RAW $MS.tmp 1e6 \
       $B/$(printf "${CAL[$VARIANT]}" $PAIR $lo) $B/$(printf "${CAL[$VARIANT]}" $PAIR $hi)
   else
-    python $CODE/snap_cal.py $Q/raw/${SUNOBS}_ch$PAIR.ms $MS 1e6
+    python $CODE/snap_cal.py $RAW $MS.tmp 1e6
   fi
+  mv $MS.tmp $MS
 fi
 TRANGE=$(python -c "import json;print(json.load(open('$Q/derive.json'))['pairs']['$PAIR']['trange'])")
 OPTS=$(python -c "import yaml;print(' '.join(yaml.safe_load(open('$HOME/mwa/qs/bin/configs/quiet/recipe.yaml'))['paircars']['options'].split()))")
