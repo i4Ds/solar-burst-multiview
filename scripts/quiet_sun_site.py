@@ -165,7 +165,7 @@ EXTRAS = {
     "1133581016": [
         ("P-angle", "+13.4°"),
         ("Images", "CASA SuperUniform, 583 × 0.5 s; P-AIRCARS, one map over the scan, four bands"),
-        ("Flux", "Haslam 1982 at this pointing"),
+        ("Flux", "From the calibrator (Cen A, P-AIRCARS with its GGSM sky model)"),
     ],
     "1132976944": [
         ("P-angle", "+16.2°"),
@@ -180,12 +180,12 @@ EXTRAS = {
     "1111376776": [
         ("P-angle", "−25.7°"),
         ("Images", "CASA SuperUniform, 586 × 0.5 s; Mohan 5σ kept 38 / 583 / 225 / 2; P-AIRCARS, one map over the scan"),
-        ("Flux", "Haslam 1982 at this pointing"),
+        ("Flux", "From the calibrator (3C444, P-AIRCARS with its GGSM sky model)"),
     ],
     "1089174016": [
         ("P-angle", "+2.3°"),
         ("Images", "CASA SuperUniform, 24 × 10 s, Vir A phase-only bandpass, phase centre at the Sun; Mohan 5σ kept 24 of 24 in every band"),
-        ("Flux", "Haslam 1982 at this pointing"),
+        ("Flux", "From the calibrator (Vir A, P-AIRCARS with its GGSM sky model)"),
     ],
     "1093148224": [
         ("P-angle", "+19.7°"),
@@ -344,6 +344,8 @@ def nav(*, root: str = ".", current: str = "") -> str:
   <div>
     {item("images.html", "Images", "images")}
     &ensp;{item("runs.html", "Runs", "runs")}
+    &ensp;{item("data.html", "Data", "data")}
+    &ensp;{item("deepdives.html", "Deep dives", "deepdives")}
   </div>
 </nav>
 """
@@ -520,7 +522,7 @@ def pointing_figure(media: dict[str, str], d: dict, *, prefix: str = "") -> str:
         f"pointing/{d['obsid']}.png",
         "Haslam 1982 at this pointing",
         (
-            f"Haslam et al. 1982 at this pointing, {when}. "
+            f"Sky at 408 MHz (Haslam et al. 1982) around the pointing, for context only (not used for the flux scale), {when}. "
             "Tile beam 90 / 9 / 0.9 % on the right. Sun in yellow."
         ),
         prefix=prefix,

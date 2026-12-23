@@ -269,7 +269,7 @@ def fig_aia24(root, day, d, out):
                     "--names", "25_pc_aia24_maps", "26_pc_aia24_overlay"],
                    env=dict(os.environ, QS_AIA_DIR=str(aia), MPLBACKEND="Agg"), check=True)
     return ("P-AIRCARS", "All channels with AIA 193 Å",
-            "Stokes I of every coarse channel, mean over the scan; AIA 193 Å with each band's 30, 50, 70 and 90 % contours.")
+            "Stokes I of every coarse channel, mean over the scan; first panel AIA 193 Å with every channel's 50 % contour.")
 
 
 FIGS = [
@@ -307,7 +307,7 @@ def main(argv: list[str] | None = None) -> int:
                     index[-1]["file"] = out.with_suffix(".svg").name
                     index[-1]["files"] = [out.with_suffix(".svg").name]
                 if name == "25_pc_aia24_maps":
-                    index[-1]["files"] = ["25_pc_aia24_maps.svg", "26_pc_aia24_overlay.svg"]
+                    index[-1]["files"] = ["25_pc_aia24_maps.svg"]   # the AIA overlay page is not shown (André, 23 Dec)
         except Exception as e:  # noqa: BLE001
             index.append({"file": out.name, "error": f"{type(e).__name__}: {e}"})
             traceback.print_exc()
