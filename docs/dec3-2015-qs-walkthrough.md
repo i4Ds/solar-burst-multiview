@@ -111,6 +111,48 @@ The 4 December reference run of the walkthrough (pair 76-77, `cenaflag`) was sta
 The 24-channel 4 December run and the quiet-Sun recipe both run *with* the reset,
 so the patch has nothing left to keep (as noted on 19 Dec: "its Cen A copy had no hand flags to keep").
 
+### B5. Test: pair 93-94 with the flags kept
+
+On 23 Dec pair 93-94 was run again without `--do_forcereset_weightflag`, with a `.reset`
+marker on both copies (without the marker P-AIRCARS clears the flags of a fresh copy anyway).
+Everything else as in the pipeline run: same recipe, 7.7 GB per worker, 28 images of 10 s.
+
+| Check | Flags reset (pipeline run) | Flags kept (test) |
+|---|---|---|
+| C03, interference in the Cen A data | 50.5 σ, 8 channels (fail) | 6.7 σ, 2 channels (warning) |
+| C06, cross-hand phase step between channels | 0.5° (pass) | 40.5° in ch 93, 16.5° in ch 94 (fail) |
+| I03, dynamic range of single 10 s frames, worst | 249 (warning) | 229 (warning) |
+| I05, flux ratio of the two channels | 1.06 (pass) | 1.10 (warning; expected 1.00-1.03) |
+| Peak of the scan mean, 119.03 / 120.31 MHz | 677 / 715 Jy/beam | 673 / 732 Jy/beam |
+| Dynamic range of the scan mean, 119.03 / 120.31 MHz | 396 / 329 | 470 / 731 |
+| Q, U, V as a fraction of I on the disc | ≤ 0.5 % | ≤ 0.5 % |
+
+C07 (Cen A imaged with its own solutions) was not run in the test; the pipeline makes
+that image in a later stage.
+
+*Figure R3: Stokes I contours of both runs on AIA 193 Å, and their difference.*
+
+![R3](../figures/quiet2015/dec3_rerun/R3_noreset_maps.svg)
+
+*Figure R4: the cross-hand phase solved on Cen A, per averaged channel.*
+
+![R4](../figures/quiet2015/dec3_rerun/R4_noreset_crossphase.svg)
+
+What the test shows:
+
+- **The Cen A flags were kept.** C03 reads the same Cen A copy, and its outliers fell
+  from 8 channels to 2. The flags were not counted directly.
+- **The maps barely change at 119.03 MHz** (at most 2 % of the peak).
+- **At 120.31 MHz the south of the disc is up to 10.5 % brighter** with the flags kept
+  (at x = -166″, y = -956″), and the scan-mean dynamic range doubles.
+- **The cross-hand phase is no longer smooth.** With the reset it falls evenly
+  from -8° to -13°; with the flags kept it jumps between -17° and -60°.
+  Q, U and V stay below 0.5 % of I in both runs, so the jumps do not show in these maps.
+- **The two channels of the pair agree less** (I05 ratio 1.10 instead of 1.06).
+
+Why the cross-hand phase gets noisy is not confirmed. One possible cause: with the edge and
+centre channels flagged, each averaged channel has fewer fine channels left to solve from.
+
 ## Tracked quantities
 
 | Step | Runs that finished | C03, Cen A 93-94 |
@@ -119,15 +161,16 @@ so the patch has nothing left to keep (as noted on 19 Dec: "its Cen A copy had n
 | First tries, 3.85 GB per worker | 0 of 12 | – |
 | Retries, 7.7 GB per worker | 6 of 12 (the other 6 hit cluster faults) | 50.5 σ (fail) |
 | Rerun of the 6 failed pairs (started 23 Dec) | running | – |
+| Test with the flags kept, pair 93-94 (23 Dec) | 1 of 1 | 6.7 σ (warning) |
 
 ## Found in the code, not confirmed by a test
 
 - **The calibrator flags are cleared on every quiet-Sun day.** Shown on 3 Dec
   (Figure R2). Other days pass C03 (1093148224, 1097380880) and fail it
   (1089174016, 1094959208); why they differ is not checked.
-- **Effect on the maps: not confirmed.** The bandpass is solved per fine channel,
-  so weak edge channels may be calibrated out. Flagged tiles that come back could
-  disturb the calibration. Not tested.
+- **Effect on the maps: tested on one pair (B5).** Small at 119.03 MHz, up to 10.5 %
+  in the south at 120.31 MHz. Which of the two kept flag sets (Cen A, or the Sun's
+  broken tiles) causes it is not tested.
 
 ## Where the code differs from the 4 December recipe
 
@@ -136,10 +179,10 @@ so the patch has nothing left to keep (as noted on 19 Dec: "its Cen A copy had n
 
 ## Open questions
 
-1. Does keeping the Cen A flags change the 3 Dec maps?
-   Test: one pair (93-94) without `--do_forcereset_weightflag`, everything else identical.
-   That also keeps the Sun's flags (broken tiles); on 4 December that made the PSF 9 % wider
-   (walkthrough B2.5). A reset of the Sun only would keep that part as it is.
+1. Does keeping the Cen A flags change the 3 Dec maps? Tested on pair 93-94 (B5):
+   C03 is fixed, but the cross-hand phase gets noisy (C06 fails) and the pair ratio
+   gets worse. Still open: is that from the Cen A flags or the Sun's? A run that
+   keeps only the Cen A flags would tell.
 2. Should the default memory per worker be 7.7 GB (recipe `--mem_frac 0.20`),
    so that no day starts with a wasted run?
 3. Why do some days pass C03 although their calibrator flags are cleared too?
@@ -149,7 +192,7 @@ so the patch has nothing left to keep (as noted on 19 Dec: "its Cen A copy had n
 On 23 Dec the 6 failed pairs were reset in the controller with 7.7 GB per worker.
 The visibilities had been cleaned up, so they are unpacked again from the NAS copies
 (no ASVO request). The calibrator is handled exactly as in the first run, so all 12
-pairs are made the same way. The test of open question 1 is a separate run.
+pairs are made the same way. The test of open question 1 is a separate run (B5).
 
 ## Where it is in the code
 
@@ -160,4 +203,5 @@ pairs are made the same way. The test of open question 1 is a separate run.
 | Calibrator copy for P-AIRCARS | `scripts/calculon/qs/steps.py` (`pc_run`) |
 | Memory per worker | `configs/quiet/recipe.yaml` (`--mem_frac`), fix F2 in `scripts/calculon/qs/fixes.py` |
 | Check C03 | `solarburst/qa/tests/calibrator.py` (`calibrator_interference`) |
-| Figures | `scripts/dec3_rerun_figs.py`, data in `figures/quiet2015/dec3_rerun/data/` |
+| Figures | `scripts/dec3_rerun_figs.py`, `scripts/dec3_noreset_figs.py`, data in `figures/quiet2015/dec3_rerun/data/` |
+| Flags-kept test | `scripts/calculon/deepdive/noreset_test.sbatch` |
