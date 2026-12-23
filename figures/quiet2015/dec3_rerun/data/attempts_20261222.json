@@ -1,0 +1,29 @@
+{
+ "note": "P-AIRCARS runs (pc_self) of 3 Dec 2015, Sun 1133149192, calibrator Cen A 1133139776, 22 Dec 2026, from ~/qs/logs and sacct on calculon. why: oom = Dask workers killed in the split of the Sun data (KilledWorker), 3.85 GB per worker; scratch = job died in 10 s, /scratch not reachable from the node; noworkers = Dask cluster had 0 workers for 2 h, cancelled, third try's worker job died in 1 s on calc-c-007 (exit 53); nojob = P-AIRCARS worker job died in 1 s on calc-c-007 (exit 53), no log; ok = 56 images. mem = GB per Dask worker.",
+ "attempts": [
+  {"pair": "62-63",   "start": "10:21:50", "end": "10:45:51", "node": "calc-c-001", "why": "oom",   "mem": 3.85},
+  {"pair": "62-63",   "start": "11:47:08", "end": "11:47:18", "node": "calc-c-005", "why": "scratch", "mem": 7.71},
+  {"pair": "69-70",   "start": "10:21:50", "end": "10:46:20", "node": "calc-c-001", "why": "oom",   "mem": 3.85},
+  {"pair": "69-70",   "start": "11:47:08", "end": "11:47:18", "node": "calc-c-005", "why": "scratch", "mem": 7.71},
+  {"pair": "76-77",   "start": "10:42:03", "end": "11:01:27", "node": "calc-c-001", "why": "oom",   "mem": 3.85},
+  {"pair": "76-77",   "start": "11:47:08", "end": "11:47:18", "node": "calc-c-005", "why": "scratch", "mem": 7.71},
+  {"pair": "84-85",   "start": "11:52:58", "end": "12:36:45", "node": "calc-c-005", "why": "oom",   "mem": 3.85},
+  {"pair": "84-85",   "start": "12:43:05", "end": "15:13:37", "node": "calc-c-005", "why": "noworkers", "mem": 7.71},
+  {"pair": "93-94",   "start": "11:54:58", "end": "12:37:43", "node": "calc-c-005", "why": "oom",   "mem": 3.85},
+  {"pair": "93-94",   "start": "12:43:06", "end": "15:10:48", "node": "calc-c-005", "why": "ok",    "mem": 7.71},
+  {"pair": "103-104", "start": "11:54:58", "end": "12:37:27", "node": "calc-c-005", "why": "oom",   "mem": 3.85},
+  {"pair": "103-104", "start": "12:43:06", "end": "16:25:51", "node": "calc-c-005", "why": "ok",    "mem": 7.71},
+  {"pair": "113-114", "start": "11:54:58", "end": "12:36:29", "node": "calc-c-005", "why": "oom",   "mem": 3.85},
+  {"pair": "113-114", "start": "12:43:06", "end": "14:09:03", "node": "calc-c-005", "why": "ok",    "mem": 7.71},
+  {"pair": "125-126", "start": "11:57:28", "end": "12:55:25", "node": "calc-c-005", "why": "oom",   "mem": 3.85},
+  {"pair": "125-126", "start": "13:03:18", "end": "14:29:06", "node": "calc-c-003", "why": "ok",    "mem": 7.71},
+  {"pair": "139-140", "start": "11:57:28", "end": "12:52:55", "node": "calc-c-005", "why": "oom",   "mem": 3.85},
+  {"pair": "139-140", "start": "12:57:50", "end": "12:58:00", "node": "calc-c-003", "why": "scratch", "mem": 7.71},
+  {"pair": "153-154", "start": "11:57:28", "end": "12:55:11", "node": "calc-c-005", "why": "oom",   "mem": 3.85},
+  {"pair": "153-154", "start": "13:03:18", "end": "15:10:24", "node": "calc-c-003", "why": "ok",    "mem": 7.71},
+  {"pair": "169-170", "start": "13:03:18", "end": "13:24:47", "node": "calc-c-003", "why": "oom",   "mem": 3.85},
+  {"pair": "169-170", "start": "13:35:58", "end": "16:25:25", "node": "calc-c-003", "why": "ok",    "mem": 7.71},
+  {"pair": "187-188", "start": "14:47:29", "end": "15:12:52", "node": "calc-c-003", "why": "nojob", "mem": 3.85},
+  {"pair": "187-188", "start": "15:14:25", "end": "15:32:48", "node": "calc-c-003", "why": "oom",   "mem": 3.85}
+ ]
+}
