@@ -571,6 +571,13 @@ def cleanup(root: Path, obsid: str) -> int:
         keep.mkdir(parents=True, exist_ok=True)
         for f in w.rglob("*.log"):
             shutil.copy2(f, keep / f.relative_to(w).as_posix().replace("/", "__"))
+    # the calibrated Sun MSs of a pair whose tests have not run stay (test D04 reads them;
+    # 22 Dec 2026: a failed calibrator check left the tests of 24 pairs without them)
+    st = State(root, obsid)
+    untested = {pr for pr in (read_json(root / obsid / "derive.json").get("pairs") or {})
+                if st.get(f"pc_qa@{pr}") not in ("ok", "poor")}
+    paths = [p for p in paths
+             if not (p.name == "calibrated_ms" and any(f"_ch{pr}/" in str(p) + "/" for pr in untested))]
     for p in paths:
         freed += sum(f.stat().st_size for f in p.rglob("*") if f.is_file())
         shutil.rmtree(p, ignore_errors=True)

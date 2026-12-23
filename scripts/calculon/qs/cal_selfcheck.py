@@ -71,6 +71,16 @@ def main(argv: list[str] | None = None) -> int:
     out = root / sun / "selfcheck"
     out.mkdir(parents=True, exist_ok=True)
     src = root / cal / "raw" / f"{cal}_ch{pair}.ms"
+    if not src.exists():
+        # the calibrator's raw MSs go once no unfinished day uses it (cal_cleanup); a day
+        # opened again later (pc_xp, 22 Dec 2026) then uses the copy P-AIRCARS calibrated on
+        import os
+        from qs.common import user
+        base = Path(os.environ.get("QS_PAIRCARS_BASE", f"/scratch/{user()}/paircars"))
+        alt = base / "data" / f"qs_{cal}_ch{pair}" / src.name
+        if alt.exists():
+            print(f"calibrator MS: {alt} (raw copy removed)")
+            src = alt
     vis: list[str] = []
     if solver == "paircars":
         ctdir = Path(a[6])
