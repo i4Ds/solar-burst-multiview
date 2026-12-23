@@ -153,6 +153,42 @@ What the test shows:
 Why the cross-hand phase gets noisy is not confirmed. One possible cause: with the edge and
 centre channels flagged, each averaged channel has fewer fine channels left to solve from.
 
+### B6. Second test: only the Cen A flags kept
+
+Same pair, same settings, but the `.reset` marker only on the Cen A copy. P-AIRCARS then
+clears the Sun's flags at its start, as in the pipeline run, and keeps those of Cen A
+(the setup of the 4 December reference run). Checked on calculon: the log restores flags
+on the Sun copy only; the Cen A copy has 12 fully flagged channels, the Sun copy 2.
+(The Cen A copy of the first test also has 12, so B5 kept them too.)
+
+| Check | Flags reset | Both kept (B5) | Only Cen A kept |
+|---|---|---|---|
+| C03, interference in the Cen A data | 50.5 σ (fail) | 6.7 σ (warning) | 6.7 σ (warning) |
+| C06, cross-hand phase step | 0.5° (pass) | 40.5° (fail) | 40.5° (fail), identical values |
+| I03, worst single-frame dynamic range | 249 | 229 | 244 |
+| I05, flux ratio of the pair | 1.06 (pass) | 1.10 (warning) | 1.10 (warning) |
+| Scan-mean dynamic range, 119.03 / 120.31 MHz | 396 / 329 | 470 / 731 | 427 / 629 |
+| Largest map change against the reset run, 119.03 / 120.31 MHz | – | 2.3 % / 10.5 % | 2.7 % / 4.7 % |
+
+*Figure R5: left, Stokes I with only the Cen A flags kept, on AIA 193 Å. Middle: the effect
+of the Cen A flags (only Cen A kept minus reset). Right: the effect of the Sun's flags
+(both kept minus only Cen A kept).*
+
+![R5](../figures/quiet2015/dec3_rerun/R5_cenaonly_maps.svg)
+
+What it separates:
+
+- **The Cen A flags cause the noisy cross-hand phase and the worse pair ratio.** The
+  cross-hand phase is the same to the last digit with and without the Sun's flags
+  (Figure R4), and I05 is 1.10 in both tests. They also make 120.31 MHz up to 4.7 %
+  brighter over most of the disc and 119.03 MHz up to 2.7 % fainter.
+- **The Sun's flags (broken tiles) cause the bright band in the south at 120.31 MHz**
+  (up to 8 % of the peak) and a fainter north.
+- Q, U and V stay below 0.5 % of I in all three runs.
+
+Not confirmed: why keeping the edge and centre channels of Cen A flagged makes the
+cross-hand phase jump, and which of the three versions of the maps is closer to the truth.
+
 ## Tracked quantities
 
 | Step | Runs that finished | C03, Cen A 93-94 |
@@ -162,15 +198,16 @@ centre channels flagged, each averaged channel has fewer fine channels left to s
 | Retries, 7.7 GB per worker | 6 of 12 (the other 6 hit cluster faults) | 50.5 σ (fail) |
 | Rerun of the 6 failed pairs (started 23 Dec) | running | – |
 | Test with the flags kept, pair 93-94 (23 Dec) | 1 of 1 | 6.7 σ (warning) |
+| Test with only the Cen A flags kept (23 Dec) | 1 of 1 | 6.7 σ (warning) |
 
 ## Found in the code, not confirmed by a test
 
 - **The calibrator flags are cleared on every quiet-Sun day.** Shown on 3 Dec
   (Figure R2). Other days pass C03 (1093148224, 1097380880) and fail it
   (1089174016, 1094959208); why they differ is not checked.
-- **Effect on the maps: tested on one pair (B5).** Small at 119.03 MHz, up to 10.5 %
-  in the south at 120.31 MHz. Which of the two kept flag sets (Cen A, or the Sun's
-  broken tiles) causes it is not tested.
+- **Effect on the maps: tested on one pair (B5, B6).** The Cen A flags change the
+  cross-hand phase, the pair ratio and the disc brightness by a few %; the Sun's flags
+  add the bright band in the south at 120.31 MHz. Which version is right is not known.
 
 ## Where the code differs from the 4 December recipe
 
@@ -181,8 +218,9 @@ centre channels flagged, each averaged channel has fewer fine channels left to s
 
 1. Does keeping the Cen A flags change the 3 Dec maps? Tested on pair 93-94 (B5):
    C03 is fixed, but the cross-hand phase gets noisy (C06 fails) and the pair ratio
-   gets worse. Still open: is that from the Cen A flags or the Sun's? A run that
-   keeps only the Cen A flags would tell.
+   gets worse. B6 shows both come from the Cen A flags; the Sun's flags add a bright
+   band in the south at 120.31 MHz. Still open: why the cross-hand phase jumps when the
+   Cen A edge and centre channels are flagged.
 2. Should the default memory per worker be 7.7 GB (recipe `--mem_frac 0.20`),
    so that no day starts with a wasted run?
 3. Why do some days pass C03 although their calibrator flags are cleared too?

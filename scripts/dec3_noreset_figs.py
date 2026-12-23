@@ -76,6 +76,12 @@ for r, colr, name in (("qs2", RESET, "flags reset (pipeline run)"), ("noreset", 
     for ch in (93, 94):
         k = xp[f"{r}_{ch}"]
         ax.plot(k["freq"], k["phase"], "-o", color=colr, lw=2, ms=6, label=name if ch == 93 else None)
+    if r == "noreset":
+        for ch in (93, 94):
+            k = xp.get(f"cenaonly_{ch}")
+            if k:
+                ax.plot(k["freq"], k["phase"], "s", mfc="none", mec="k", ms=10, mew=1,
+                        label="only Cen A flags kept (identical)" if ch == 93 else None)
 ax.axvline(119.675, color="0.6", lw=0.8, ls="--")
 ax.text(118.7, -3, "coarse channel 93", color="0.35"); ax.text(119.95, -3, "coarse channel 94", color="0.35")
 ax.set_xlabel("Frequency (MHz)"); ax.set_ylabel("Cross-hand phase (deg)")
@@ -83,6 +89,43 @@ ax.set_ylim(-65, 0); ax.grid(alpha=0.25)
 ax.legend(loc="lower right", frameon=False)
 ax.set_title("Cross-hand phase solved on Cen A (median over tiles), per averaged channel", fontsize=9)
 fig.savefig(out / "R4_noreset_crossphase.svg"); fig.savefig(Path(sys.argv[1]) / "R4.png", dpi=80)
+
+# R5: which flags cause the map changes: only Cen A kept vs reset, and both kept vs only Cen A kept (= the Sun's flags)
+if (src / "cenaonly_119.03_iquv.npz").exists():
+    CENA = "#6a4ce2"
+    fig, axes = plt.subplots(2, 3, figsize=(10, 6.9), constrained_layout=True)
+    for row, mhz in enumerate(("119.03", "120.31")):
+        d = {r: np.load(src / f"{r}_{mhz}_iquv.npz") for r in ("reset", "noreset", "cenaonly")}
+        x, y = d["reset"]["x"], d["reset"]["y"]
+        ext = [x[0], x[-1], y[0], y[-1]]
+        X, Y = np.meshgrid(x, y); R = np.hypot(X, Y)
+        I = d["cenaonly"]["I"]; rms = np.nanstd(I[R > 2 * R_SUN])
+        summary[f"cenaonly_{mhz}"] = {
+            "peak_Jy_beam": round(float(np.nanmax(I)), 1),
+            "sum_in_1.3Rsun": round(float(np.nansum(I[R < 1.3 * R_SUN])), 0),
+            "dynamic_range_scan_mean": round(float(np.nanmax(I) / rms), 0),
+            **{f"abs{S}_over_I": round(float(np.nansum(np.abs(d["cenaonly"][S][R < 1.3 * R_SUN])) / np.nansum(np.abs(I[R < 1.3 * R_SUN]))), 4) for S in "QUV"},
+        }
+        pk = float(np.nanmax(d["reset"]["I"]))
+        ax = axes[row, 0]
+        ax.imshow(aia_img, origin="lower", extent=aia_ext, cmap="gray", vmin=1.5, vmax=3.6)
+        ax.contour(I, levels=pk * np.array([0.2, 0.4, 0.6, 0.8]), extent=ext, colors=CENA, linewidths=1.0)
+        ax.add_patch(plt.Circle((0, 0), R_SUN, fill=False, color="w", lw=0.6, ls=":"))
+        s_ = summary[f"cenaonly_{mhz}"]
+        ax.set_title(f"{mhz} MHz, only Cen A flags kept\npeak {s_['peak_Jy_beam']:.0f} Jy/beam, dynamic range {s_['dynamic_range_scan_mean']:.0f}", fontsize=9)
+        for col, (a, b, t) in enumerate((("cenaonly", "reset", "only Cen A flags kept minus reset\n(effect of the Cen A flags)"),
+                                         ("noreset", "cenaonly", "both kept minus only Cen A kept\n(effect of the Sun's flags)")), start=1):
+            ax = axes[row, col]
+            diff = (d[a]["I"] - d[b]["I"]) / pk * 100
+            im = ax.imshow(diff, origin="lower", extent=ext, cmap="RdBu_r", vmin=-8, vmax=8, rasterized=True)
+            ax.contour(d["reset"]["I"], levels=[pk * 0.2], extent=ext, colors="k", linewidths=0.6)
+            ax.set_title(f"{mhz} MHz, {t}", fontsize=9)
+        fig.colorbar(im, ax=axes[row, 1:], shrink=0.8, label="% of the reset peak")
+    for ax in axes.flat:
+        ax.set_xlim(-2000, 2000); ax.set_ylim(-2000, 2000); ax.set_aspect("equal")
+        ax.set_xlabel("Solar X (arcsec)"); ax.set_ylabel("Solar Y (arcsec)")
+    fig.suptitle("3 Dec 2015, pair 93-94, mean of 28 frames of 10 s: which kept flags change the maps (AIA 193 Å 03:40 UT; black: 20 % contour)", fontsize=10)
+    fig.savefig(out / "R5_cenaonly_maps.svg"); fig.savefig(src / "R5.jpg", dpi=80, pil_kwargs={"quality": 80})
 
 (out / "data").mkdir(exist_ok=True)
 json.dump({"maps": summary, "crossphase": xp}, open(out / "data/noreset_93-94.json", "w"), indent=1)
