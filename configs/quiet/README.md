@@ -28,3 +28,45 @@ AOFlagger). On hold since 12 Nov for the full list: André brings those data on 
 external drive. One control, 4 December 2015 (`1133236216` + Cen A `1133236576`),
 is requested from ASVO at 0.5 s so that we can run the Figure 4 pipeline before
 the drive arrives. See `docs/asvo-request-1133236216.md`.
+
+# Archive rebuild, GOES status, and Phase III 2024-2026 (22 Dec 2026)
+
+Script: `scripts/quiet_noon_catalogue.py` (`fetch`, `goes`, `build`, `check`). It reads the
+MWA TAP `mwa.observation` table month by month (cache in `data/quiet/tap/`) and the NOAA
+GOES XRS flare summaries (`xrsf-l2-flsum` science files: GOES-15 for 2013-2015, GOES-18
+for 2024-2026, in `data/quiet/goes/`). Phase II (2016-2024) is left out.
+
+Sun scans: G0002, obsname `Sun…` (Phase I) or `…_Sun_Ch[…]` (Phase III, e.g.
+`Oberoi2025A_Sun_Ch[58,61,...,210,226]`), quality Good, archived, not deleted, mode
+HW_LFILES (Phase I) or MWAX_CORRELATOR (Phase III). Triggered flare observations
+(`YAMAGAWA_SolarTrigger_…`) are left out. One per day, smallest |hour angle| at
+mid-observation (astropy, apparent sidereal time).
+
+Check against `quiet_noon_2013_2015.csv` (`check`):
+- The archive has 16,883 such Sun scans in 2013-2015; André's xlsx has 976 of them
+  (about 3 per day). So the archive picks a scan closer to noon on 248 of the 305 days
+  (median 0.09 h closer, at most 3.9 h), and finds 4 more days. Where both pick the same
+  scan, hour angle and elevation agree exactly.
+- The 2013-2015 scans are **kept as they are**: the drive and the finished runs use them.
+- Calibrator rule on the same 305 scans: same calibrator on all 259 days within 24 h.
+  The 14 other differences are 2013 days where both picks are months away.
+
+GOES columns (both files): `goes_n_flares_1h` and `goes_max_class_1h` = flares whose
+start-end overlaps the scan ±1 h (a flare without an end record ends at most 2 h after
+its peak); `goes_bkg_class` = NOAA background flux at the nearest flare;
+`goes_quiet` = no flare of class C1 or above in that window. The rule is ours, chosen
+22 Dec 2026; the old site text "GOES-quiet" had no rule behind it in this repo.
+
+`quiet_noon_2013_2015_goes.csv`: the GOES columns for the 305 scans of
+`quiet_noon_2013_2015.csv` (same obs_id). 187 days GOES-quiet (2013: 30, 2014: 42,
+2015: 115). Of the finished days, 3 and 4 Dec 2015 are quiet; 1 Dec 2015 has a C1.5
+flare in the window and 12 July 2014 a C1.9.
+
+`quiet_noon_phase3_2024_2026.csv`: 506 days (2024: 29, from 21 Nov; 2025: 220;
+2026: 257), all with the same 24 channels, 0.25 s / 160 kHz, 88-176 s scans of about
+48-54 GB. 487 days within 30 min of noon. Calibrator: same rule as Phase I, only named
+sources (`Cal_solar_PicA` etc., project D0006, 296 s at 2 s / 10 kHz, about 150-480 GB
+raw each; the `Cal_solar_pol_RADec…` fields are not used). Nearest calibrator typically
+6.6 h away (4.1-30.8 h); 2 days have none within 24 h. 280 days GOES-quiet; 269 are
+quiet, within 30 min of noon and have a calibrator within 24 h (2024: 6, 2025: 98,
+2026: 165).
