@@ -70,3 +70,33 @@ raw each; the `Cal_solar_pol_RADec…` fields are not used). Nearest calibrator 
 6.6 h away (4.1-30.8 h); 2 days have none within 24 h. 280 days GOES-quiet; 269 are
 quiet, within 30 min of noon and have a calibrator within 24 h (2024: 6, 2025: 98,
 2026: 165).
+
+# Radio check of the GOES-quiet days (23 Dec 2026)
+
+`quiet_noon_radio.csv` (script `scripts/quiet_radio_check.py`): radio bursts around each
+GOES-quiet noon scan of both lists (plus 40 flare days used to test the method), from two
+spectrographs:
+- Learmonth (Bureau of Meteorology, 114.1 E, same local noon as the MWA), 25-180 MHz, 3 s,
+  one file per day. Used for all years; almost no data for April-November 2026.
+- e-Callisto Australia-ASSA, focus codes 62 (15-88 MHz) and 56 (108-377 MHz), 0.5 s
+  averaged to 3 s. Only from 2024 on.
+
+Detection: per channel, minus its 5-min running median (split at receiver level jumps);
+a pixel is bright above 4 robust sigma; channels bright more than 3 % of the time are
+interference and left out. A burst = at least 2 consecutive sweeps (6 s) in which more than
+30 % of a band's clean channels are bright, not within 15 s of a receiver dropout.
+Columns `lm_*` and `assa_*`: bursts and burst minutes within ±1 h (`_1h`) and within the
+scan ±10 min (`_scan`). `radio_quiet_1h`, `radio_quiet_scan`: no burst in any instrument
+with data (at least 80 % of the window covered).
+
+The detector alone cannot tell weak bursts from interference (interference reaches
+40-70 % of Learmonth's upper band; some weak bursts stay under 20 %). So every flagged
+scan was looked at (spectrum ±30 min): `radio_review` = `burst` (20 scans) or `doubtful`
+(8: interference or a data gap). `radio_quiet_scan_final` = no burst near the scan after
+that check. At the 30 % threshold at least 3 weak real events are missed (12 Feb 2014,
+4 May 2014 in Learmonth; 4 Dec 2025 is caught by ASSA).
+
+Result: of 467 GOES-quiet days, 463 have radio data; 20 have a burst within 10 min of
+the scan (2013: 2, 2015: 5, 2024: 1, 2025: 10, 2026: 2). GOES-quiet days that are also
+within 30 min of noon and have a calibrator within 24 h: 2014-2015 117 → 109 radio-quiet;
+2024-2026 269 → 256.
