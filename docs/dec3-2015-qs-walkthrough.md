@@ -141,7 +141,7 @@ that image in a later stage.
 What the test shows:
 
 - **The Cen A flags were kept.** C03 reads the same Cen A copy, and its outliers fell
-  from 8 channels to 2. The flags were not counted directly.
+  from 8 channels to 2. A direct count (B6) finds 12 fully flagged channels in that copy.
 - **The maps barely change at 119.03 MHz** (at most 2 % of the peak).
 - **At 120.31 MHz the south of the disc is up to 10.5 % brighter** with the flags kept
   (at x = -166″, y = -956″), and the scan-mean dynamic range doubles.
