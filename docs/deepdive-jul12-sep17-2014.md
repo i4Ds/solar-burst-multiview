@@ -61,13 +61,16 @@ What this means for the images is not measured: one channel in 32 of the calibra
 
 ## 3. What the maps show
 
-Scripts: `scripts/calculon/deepdive/srcpol.py` (Stokes at the brightest point of every
-10 s map), `iquv_mean.py` (scan mean); figures `scripts/deepdive/day_maps.py jul12|sep17`.
-NOAA regions from the SRS of the day, rotated to the scan time.
+Figures: the pipeline's own (`scripts/quiet_paircars_aia.py <obsid> --quv`): Stokes I of four
+bands with AIA 193 Å, then Stokes Q, U and V of the same bands. Numbers:
+`scripts/calculon/deepdive/srcpol.py` (Stokes at the brightest point of every 10 s map) and
+`iquv_mean.py` (scan mean). NOAA regions from the SRS of the day, rotated to the scan time.
 
 ### 12 July 2014
 
-![](../figures/quiet2014/jul12_deepdive/jul12_maps.svg)
+![](../figures/quiet2014/jul12_deepdive/jul12_2014_qs_paircars_aia.svg)
+
+![](../figures/quiet2014/jul12_deepdive/jul12_2014_qs_paircars_quv.svg)
 
 - Below 162 MHz: a broad disk, brightest on the east side (x −380″ to −530″,
   y −100″ to −260″), where AIA shows no active region. The brightest point changes by
@@ -87,7 +90,9 @@ NOAA events: many small flares in AR 12108 (S07W66) all morning, the nearest at
 
 ### 17 September 2014
 
-![](../figures/quiet2014/sep17_deepdive/sep17_maps.svg)
+![](../figures/quiet2014/sep17_deepdive/sep17_2014_qs_paircars_aia.svg)
+
+![](../figures/quiet2014/sep17_deepdive/sep17_2014_qs_paircars_quv.svg)
 
 - 79–98 MHz: a broad disk, unpolarised; the brightest point changes by 5–60 % over the scan.
 - 107–109 MHz: a compact source at x −10″ to −75″, y +200″ to +270″, near NOAA 12166;

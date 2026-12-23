@@ -81,7 +81,27 @@ EVENTS = {
         "aia_time": "2015-12-08T03:39:07",
         "cal": "Cen A 1133571896",
     },
+    "1093148224": {
+        "tag": "aug27_2014_qs",
+        "title": "27 August 2014, 04:17–04:22 UT",
+        "aia_time": "2014-08-27T04:19:16",
+        "cal": "Cen A 1093159024",
+    },
+    "1094959208": {
+        "tag": "sep17_2014_qs",
+        "title": "17 September 2014, 03:20–03:24 UT",
+        "aia_time": "2014-09-17T03:22:14",
+        "cal": "Hyd A 1094949488",
+    },
+    "1097380880": {
+        "tag": "oct15_2014_qs",
+        "title": "15 October 2014, 04:01–04:05 UT",
+        "aia_time": "2014-10-15T04:03:26",
+        "cal": "Her A 1097391680",
+    },
 }
+# Full-Stokes scan means (scripts/calculon/deepdive/iquv_mean.py): <obsid>/d<obsid>_<MHz>_iquv.npz
+IQUV = REPO_ROOT / "data" / "quiet2015" / "iquv"
 
 
 def _aia193_synoptic(t: Time, dest: Path) -> Path | None:
@@ -229,12 +249,90 @@ def plot(obsid: str) -> Path:
     return out
 
 
+def plot_quv(obsid: str) -> Path | None:
+    """Second figure, same panels as the first: Stokes Q, U and V of the same four bands, mean over
+    the scan, in MK (same conversion and beam as Stokes I), one symmetric colour scale for all
+    panels, black contours of Stokes I at 30/50/70/90 % of its peak. Pixels below 12 % of the
+    Stokes I peak are blank, as in the Stokes I row."""
+    import re
+    ev = EVENTS[obsid]
+    rows = ("Q", "U", "V")
+    recs = []
+    for lab, pair, tgt in BANDS:
+        z = np.load(DATA / f"{obsid}_ch{pair}_quiet.npz")
+        freqs = np.asarray(z["freqs"], dtype=np.float64)
+        chan = int(np.argmin(np.abs(freqs - tgt)))
+        nu = float(freqs[chan])
+        files = list((IQUV / obsid).glob(f"d{obsid}_*_iquv.npz"))
+        if not files:
+            return None
+        f = min(files, key=lambda q: abs(float(re.search(r"_([\d.]+)_iquv", q.name).group(1)) - nu))
+        m = np.load(f)
+        bmaj, bmin = (float(x) for x in z["beams"][chan][:2])
+        k = 1e-26 * C**2 / (2.0 * K_B * (nu * 1e6) ** 2 * beam_solid_angle_sr(bmaj / 3600, bmin / 3600)) / 1e6
+        x, y = m["x"], m["y"]
+        recs.append(dict(lab=lab, mhz=float(re.search(r"_([\d.]+)_iquv", f.name).group(1)),
+                         ext=[x[0], x[-1], y[0], y[-1]], **{s_: m[s_] * k for s_ in ("I",) + rows},
+                         nframes=int(m["nframes"])))
+    vlim = 0.0
+    for r in recs:
+        keep = r["I"] > CUT_FRAC * np.nanmax(r["I"])
+        for s_ in rows:
+            vlim = max(vlim, float(np.nanmax(np.abs(np.where(keep, r[s_], 0)))))
+    vlim = float(np.ceil(vlim * 20) / 20) or 0.05
+    fig, axes = plt.subplots(3, 4, figsize=(17.5, 13.2), constrained_layout=True)
+    im = None
+    for j, r in enumerate(recs):
+        pk = float(np.nanmax(r["I"]))
+        keep = r["I"] > CUT_FRAC * pk
+        for i, s_ in enumerate(rows):
+            ax = axes[i, j]
+            im = ax.imshow(np.where(keep, r[s_], np.nan), origin="lower", extent=r["ext"], cmap="RdBu_r",
+                           vmin=-vlim, vmax=vlim, interpolation="nearest", rasterized=True)
+            ax.contour(r["I"], levels=[f_ * pk for f_ in LEVELS], extent=r["ext"], origin="lower",
+                       colors="black", linewidths=0.7)
+            limbs(ax)
+            ax.set_xlim(-FOV, FOV)
+            ax.set_ylim(-FOV, FOV)
+            ax.set_aspect("equal")
+            ax.set_title(f"P-AIRCARS {r['mhz']:.2f} MHz, Stokes {s_}", fontsize=11)
+            ext = np.where(keep, r[s_], 0)
+            iy, ix = np.unravel_index(np.nanargmax(np.abs(ext)), ext.shape)
+            ax.text(0.03, 0.97, f"strongest {ext[iy, ix]:+.2f} MK = {ext[iy, ix] / pk:+.2f} of the I peak",
+                    transform=ax.transAxes, va="top", fontsize=9, color="black",
+                    bbox=dict(boxstyle="round,pad=0.15", fc="white", alpha=0.7, lw=0))
+            if i == 2:
+                ax.set_xlabel("Solar X (arcsec)", fontsize=9)
+        axes[1, 0].set_ylabel("Solar Y (arcsec)", fontsize=9)
+    for i in range(3):
+        axes[i, 0].set_ylabel("Solar Y (arcsec)", fontsize=9)
+    cb = fig.colorbar(im, ax=axes, fraction=0.02, pad=0.01)
+    cb.set_label("brightness temperature (MK)")
+    fig.suptitle(
+        f"{ev['title']}. P-AIRCARS full Stokes: {ev['cal']}, then intensity and polarisation "
+        f"self-calibration; mean of the {recs[0]['nframes']} frames of 10 s, Briggs 0.\n"
+        "Stokes Q, U and V of the bands of the Stokes I figure. Black contours: Stokes I at 30, 50, 70 "
+        "and 90 % of its peak. Blank where Stokes I is below 12 % of its peak.",
+        fontsize=11,
+    )
+    out = OUTDIR / f"{ev['tag']}_paircars_quv.png"
+    fig.savefig(out, dpi=110)
+    fig.savefig(out.with_suffix(".svg"), dpi=150)
+    plt.close(fig)
+    print(f"wrote {out}")
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("obsid", nargs="+", choices=sorted(EVENTS))
-    for obsid in p.parse_args(argv).obsid:
+    p.add_argument("--quv", action="store_true", help="also the Stokes Q/U/V figure (needs the IQUV scan means)")
+    a = p.parse_args(argv)
+    for obsid in a.obsid:
         plot(obsid)
+        if a.quv:
+            plot_quv(obsid)
     return 0
 
 

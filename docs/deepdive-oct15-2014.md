@@ -26,16 +26,18 @@ The tracked number: peak brightness, 15–145 million K instead of about 1 milli
 | attenuation | 14 dB | 1 dB (same pair as 26 Mar 2015, scaled correctly there) |
 
 The calibrator tests pass on every pair: Her A imaged with its own solutions has
-peak/noise 354–515 and sits at its catalogue position (C07); flags, interference,
+peak/noise 354–515 and is at its catalogue position (C07); flags, interference,
 bandpass and cross-hand phase are within limits (C02–C06; C06 is a warning at 79 MHz).
 The data tests pass (D01–D04). Nothing found on the calibrator side.
 
 ## 3. Check 2: what the maps show
 
 Script: `scripts/calculon/deepdive/srcpol.py` (Stokes at the brightest point of every
-10 s map) and `iquv_mean.py` (scan mean); figure `scripts/deepdive/oct15_maps.py`.
+10 s map) and `iquv_mean.py` (scan mean); figures: the pipeline's own (`scripts/quiet_paircars_aia.py 1097380880 --quv`), Stokes I with AIA 193 Å, then Q, U and V.
 
-![](../figures/quiet2014/oct15_deepdive/oct15_maps.svg)
+![](../figures/quiet2014/oct15_deepdive/oct15_2014_qs_paircars_aia.svg)
+
+![](../figures/quiet2014/oct15_deepdive/oct15_2014_qs_paircars_quv.svg)
 
 The maps are not a quiet-Sun disk. Two compact sources outshine the disk by a factor
 of 15–100, so the disk (about 1 million K) is below the lowest contour.
