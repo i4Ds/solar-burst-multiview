@@ -454,3 +454,25 @@ Paper panels: Sharma et al. 2022, ApJ 937, 99, CC BY 4.0.
   Fig. 7A tested on the negated images?
 
 ![108 MHz, our remake against the paper](../figures/sharma_remake/vs_paper_108MHz.png)
+
+### Paper Fig. 10C in our remake: the drift burst and the 240 MHz train (24 Dec 2026)
+
+Figure: `figures/sharma_remake/fig10c_found.png`. Scripts: `scripts/sharma_remake_events/`
+(`extract.py` pools each band to 250" cells, `search.py` searches blindly, `fig10c_found.py` draws).
+Each cell is measured against its own scatter over time; the disc is noisier than the sky, so
+σ_map alone gives false multi-band events at 179-240 MHz.
+
+- **Drift burst (§6.3.2).** The blind search finds one burst seen in 3 or more bands at the same
+  place in the whole 30 min. It is the paper's type III: cell (−125", 375"), 145 → 108 MHz,
+  61 kK at 120 MHz, 56 kK at 108 MHz (paper about 60 kK). It sits 4.5 s earlier on our time
+  axis than in the paper (483.5-485 s against 488.5-490 s). The other events line up with no
+  shift, so the paper's scan-2 time axis may be offset (not confirmed). At 0.5 s steps our
+  drift is about 37 MHz/s; the paper gives 18.5 MHz/s.
+- **240 MHz train (§6.3.1).** At cell (875", 625") on the north-west limb, our bursts at
+  1500-1650 s fall at the paper's burst times with no shift (13 of the paper's 16 within 1 s).
+  Our peaks are about 3× weaker (7 kK against 20 kK), close to our 4× lower 240 MHz noise.
+- **Periodicity.** A Rayleigh test (burst times against the same number of random times in
+  150 s) does not find a period, neither in our burst times (p ≈ 0.4) nor in the paper's own
+  burst times read off Fig. 10C (p ≈ 0.24). The best trial period is 14.5 s, not the paper's
+  20 s. The train is a real burst cluster; that it is periodic is not supported by this test.
+- No other train in any band and cell passes the test (search.py, 150 s windows, ≥6 bursts).
