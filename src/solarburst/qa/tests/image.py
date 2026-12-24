@@ -11,7 +11,7 @@ import re
 
 import numpy as np
 
-from solarburst.qa.core import FAIL, PASS, WARN, Result, Skip, check
+from solarburst.qa.core import ERROR, FAIL, PASS, WARN, Result, Skip, check
 from solarburst.qa.measure import (centroid_offset_rsun, correlation_on_disk, disk_flux_jy, dynamic_range,
                                    flux_within, read_map, sun_at, tb_kelvin)
 from solarburst.qa.run import requested_times
@@ -61,30 +61,41 @@ def run_mhz(ch):
     return 1.28 * ch
 
 
-@check("I01", "Peak brightness temperature in the quiet-Sun range", step="B8.4", kind="calibration")
+@check("I01", "Quiet-Sun brightness temperature", step="B8.4", kind="calibration")
 def peak_tb(run, lim):
-    """What: the brightest pixel of Stokes I within the flux radius, converted to
-    a brightness temperature (Rayleigh-Jeans, with the map's restoring beam).
+    """What: the brightness temperature of the quiet Sun in each frame: the
+    quiet_sun.tb_ref_percentile percentile of the positive Stokes I pixels
+    within quiet_sun.tb_ref_radius_rsun of the Sun's centre (Rayleigh-Jeans,
+    with the map's restoring beam). The brightest pixel is reported too, but not
+    judged.
 
-    Why: the quiet Sun at metre wavelengths is about 0.5-1.5 million K. A peak
+    Why: the quiet Sun at metre wavelengths is about 0.5-1.5 million K. A level
     far outside that range means a wrong flux scale (calibrator, attenuation)
-    or a bad map, whatever the day and frequency.
+    or a bad map. A burst or noise storm is a real solar source and can be much
+    brighter (1 Dec 2015, 216 MHz, 03:49:44: 3.6 MK at the north-west limb); it
+    covers a few beams, so the percentile does not follow it.
 
-    Passes when: the peak lies inside quiet_sun.tb_peak_K (warn and fail ranges).
+    Passes when: the level lies inside quiet_sun.tb_peak_K (warn and fail ranges).
 
     Walkthrough: A4 (units), B8.4 (make the image)."""
     from solarburst.qa.measure import disk_mask
-    c = lim["quiet_sun"]["tb_peak_K"]
+    q = lim["quiet_sun"]
+    c = q["tb_peak_K"]
     out = []
     for ch in run.channels:
         frames = _frames(run, ch)
         for p in frames:
             m = read_map(p)
-            d = np.nan_to_num(m.data) * disk_mask(m, lim, lim["quiet_sun"]["flux_radius_rsun"])
-            t = tb_kelvin(float(d.max()), m)
+            d = np.nan_to_num(m.data)[disk_mask(m, lim, q["tb_ref_radius_rsun"])]
+            pos = d[d > 0]
+            if not pos.size:
+                out.append(Result(ERROR, _where(ch, p, len(frames)), None, "", "MK", "no positive pixel on the disk"))
+                continue
+            t = tb_kelvin(float(np.percentile(pos, q["tb_ref_percentile"])), m)
+            tpk = tb_kelvin(float(d.max()), m)
             out.append(Result.compare_range(t / 1e6, tuple(x / 1e6 for x in c["warn"]),
                                             tuple(x / 1e6 for x in c["fail"]), _where(ch, p, len(frames)), "MK",
-                                            "{:.2f}"))
+                                            "{:.2f}", message=f"brightest pixel {tpk / 1e6:.2f} MK (not judged)"))
     return out
 
 

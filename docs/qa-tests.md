@@ -4,6 +4,8 @@ Written by `python -m solarburst.qa catalogue` from the test code; do not edit b
 
 Each test measures one thing in a finished P-AIRCARS run and compares it with a limit in [configs/qa/limits.yaml](../configs/qa/limits.yaml). A **calibration** test finds a problem in the data or in its calibration; a **software** test finds a bug in the pipeline. The step is the section of the [P-AIRCARS walkthrough](paircars-walkthrough-dec4.md) that explains what is tested; the fix is the entry of the fix library that applies when the test fails.
 
+The tests look for instrumental and software effects, never for solar ones. Bursts, noise storms and other real solar sources are kept in every product. A test either measures something they do not change (I01 takes the quiet-Sun level, not the brightest pixel) or gives a warning, never a failure, in a frame with a burst (I04, I07). No test or fix removes or flags data of the Sun.
+
 No test names a source, a day or a frequency. The calibrator, its position and size come from the calibrator metafits and [configs/qa/calibrators.yaml](../configs/qa/calibrators.yaml); the Sun's position and radius from the ephemeris at the image time; the channels, frequencies and time range from the run.
 
 Run on calculon (through `srun -M calc-cpu -n 1`, never on the login node):
@@ -29,7 +31,7 @@ python -m solarburst.qa run <TAG>
 | [S02](#s02) | calibration | B9 | Pair flux ratio through the self-calibration | F11 |
 | [S03](#s03) | calibration | B7.2 | Flux change in the polarisation self-calibration | F11 |
 | [S04](#s04) | calibration | B7.4 | Solved leakage small and converged |  |
-| [I01](#i01) | calibration | B8.4 | Peak brightness temperature in the quiet-Sun range |  |
+| [I01](#i01) | calibration | B8.4 | Quiet-Sun brightness temperature |  |
 | [I02](#i02) | calibration | B8.5 | Total flux against a quiet-Sun disk |  |
 | [I03](#i03) | calibration | B8.4 | Dynamic range |  |
 | [I04](#i04) | calibration | B8.4 | Polarisation leakage in the final maps |  |
@@ -354,17 +356,22 @@ Code: [src/solarburst/qa/tests/selfcal.py:114](../src/solarburst/qa/tests/selfca
 
 ### I01
 
-**Peak brightness temperature in the quiet-Sun range**  
+**Quiet-Sun brightness temperature**  
 calibration test · walkthrough B8.4
 
-**What.** the brightest pixel of Stokes I within the flux radius, converted to
-a brightness temperature (Rayleigh-Jeans, with the map's restoring beam).
+**What.** the brightness temperature of the quiet Sun in each frame: the
+quiet_sun.tb_ref_percentile percentile of the positive Stokes I pixels
+within quiet_sun.tb_ref_radius_rsun of the Sun's centre (Rayleigh-Jeans,
+with the map's restoring beam). The brightest pixel is reported too, but not
+judged.
 
-**Why.** the quiet Sun at metre wavelengths is about 0.5-1.5 million K. A peak
+**Why.** the quiet Sun at metre wavelengths is about 0.5-1.5 million K. A level
 far outside that range means a wrong flux scale (calibrator, attenuation)
-or a bad map, whatever the day and frequency.
+or a bad map. A burst or noise storm is a real solar source and can be much
+brighter (1 Dec 2015, 216 MHz, 03:49:44: 3.6 MK at the north-west limb); it
+covers a few beams, so the percentile does not follow it.
 
-**Passes when.** the peak lies inside quiet_sun.tb_peak_K (warn and fail ranges).
+**Passes when.** the level lies inside quiet_sun.tb_peak_K (warn and fail ranges).
 
 **Walkthrough.** A4 (units), B8.4 (make the image).
 
@@ -387,7 +394,7 @@ by quiet_sun.flux_factor.
 
 **Walkthrough.** B3.6 (attenuation), B8.5 (primary beam).
 
-Code: [src/solarburst/qa/tests/image.py:91](../src/solarburst/qa/tests/image.py#L91)
+Code: [src/solarburst/qa/tests/image.py:102](../src/solarburst/qa/tests/image.py#L102)
 
 ### I03
 
@@ -407,7 +414,7 @@ dynamic_range.bands.
 
 **Walkthrough.** B5.3 (what happens in one round), B8.4.
 
-Code: [src/solarburst/qa/tests/image.py:121](../src/solarburst/qa/tests/image.py#L121)
+Code: [src/solarburst/qa/tests/image.py:132](../src/solarburst/qa/tests/image.py#L132)
 
 ### I04
 
@@ -434,7 +441,7 @@ at most polarisation.leakage_fraction.
 
 **Walkthrough.** A5 (polarisation), B7.
 
-Code: [src/solarburst/qa/tests/image.py:147](../src/solarburst/qa/tests/image.py#L147)
+Code: [src/solarburst/qa/tests/image.py:158](../src/solarburst/qa/tests/image.py#L158)
 
 ### I05
 
@@ -456,7 +463,7 @@ pair.ratio_tolerance.
 
 **Walkthrough.** B9.
 
-Code: [src/solarburst/qa/tests/image.py:192](../src/solarburst/qa/tests/image.py#L192)
+Code: [src/solarburst/qa/tests/image.py:203](../src/solarburst/qa/tests/image.py#L203)
 
 ### I06
 
@@ -474,7 +481,7 @@ distorts emission), even if the fluxes agree.
 
 **Walkthrough.** B9.
 
-Code: [src/solarburst/qa/tests/image.py:226](../src/solarburst/qa/tests/image.py#L226)
+Code: [src/solarburst/qa/tests/image.py:237](../src/solarburst/qa/tests/image.py#L237)
 
 ### I07
 
@@ -499,7 +506,7 @@ for that frame only, while a calibration error moves every frame.
 
 **Walkthrough.** B5.2 (position of the Sun), B8.6 (solar coordinates).
 
-Code: [src/solarburst/qa/tests/image.py:251](../src/solarburst/qa/tests/image.py#L251)
+Code: [src/solarburst/qa/tests/image.py:262](../src/solarburst/qa/tests/image.py#L262)
 
 ### I08
 
@@ -518,7 +525,7 @@ most images.time_before_start_s before its start (one integration).
 
 **Walkthrough.** B8.4, open questions.
 
-Code: [src/solarburst/qa/tests/image.py:282](../src/solarburst/qa/tests/image.py#L282)
+Code: [src/solarburst/qa/tests/image.py:293](../src/solarburst/qa/tests/image.py#L293)
 
 ### I09
 
@@ -542,7 +549,7 @@ P-AIRCARS cutout of it (software.cutout_rsun).
 
 **Walkthrough.** B8.4, open questions.
 
-Code: [src/solarburst/qa/tests/image.py:323](../src/solarburst/qa/tests/image.py#L323)
+Code: [src/solarburst/qa/tests/image.py:334](../src/solarburst/qa/tests/image.py#L334)
 
 ### I10
 
@@ -563,7 +570,7 @@ the centroids differ by at most software.pixel_shift pixels.
 
 **Walkthrough.** B8.5 (correct for the primary beam), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:360](../src/solarburst/qa/tests/image.py#L360)
+Code: [src/solarburst/qa/tests/image.py:371](../src/solarburst/qa/tests/image.py#L371)
 
 ### I11
 
@@ -581,4 +588,4 @@ and every radius-based measurement.
 
 **Walkthrough.** B8.6 (convert to solar coordinates), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:400](../src/solarburst/qa/tests/image.py#L400)
+Code: [src/solarburst/qa/tests/image.py:411](../src/solarburst/qa/tests/image.py#L411)

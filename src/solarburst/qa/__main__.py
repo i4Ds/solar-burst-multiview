@@ -93,6 +93,10 @@ def cmd_catalogue(a):
            "calibration; a **software** test finds a bug in the pipeline. The step is the section of the "
            "[P-AIRCARS walkthrough](paircars-walkthrough-dec4.md) that explains what is tested; the fix is the "
            "entry of the fix library that applies when the test fails.", "",
+           "The tests look for instrumental and software effects, never for solar ones. Bursts, noise storms "
+           "and other real solar sources are kept in every product. A test either measures something they do "
+           "not change (I01 takes the quiet-Sun level, not the brightest pixel) or gives a warning, never a "
+           "failure, in a frame with a burst (I04, I07). No test or fix removes or flags data of the Sun.", "",
            "No test names a source, a day or a frequency. The calibrator, its position and size come from the "
            "calibrator metafits and [configs/qa/calibrators.yaml](../configs/qa/calibrators.yaml); the Sun's "
            "position and radius from the ephemeris at the image time; the channels, frequencies and time range "
