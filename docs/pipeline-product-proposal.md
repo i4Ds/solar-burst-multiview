@@ -3,6 +3,15 @@
 André, 24 Dec 2026: the pipeline must be managed like a real software product,
 installable elsewhere, where everyone can see what changed, when and why.
 
+## Decision (André, 24 Dec 2026)
+
+Probably no one else will install it, so installability is not a goal:
+no container, no site files for other places, no public release. A few more
+days of changes first; the move to versioned releases (0.x: own repository,
+tags, changelog, issue and PR per change, P-AIRCARS pinned to a commit,
+lock files, release recorded in every product) starts around 29 Dec 2026.
+Points 2, 8 and the container parts below are dropped for now.
+
 ## Where we are
 
 | | Now | Problem |
