@@ -13,7 +13,8 @@ bands are exactly the bands where the Sun is brighter than 3C444 in that scan.
 Sun divided by 3C444, measured in an image of the 3C444 scan. Red bands: where
 the 3C444 calibration failed.*
 
-Nothing from this test is on the gallery.
+This note is on the gallery as the deep dive "1 December 2015: calibrating with
+3C444" (`scripts/deepdive_site.py`).
 
 ## Part A: background
 
