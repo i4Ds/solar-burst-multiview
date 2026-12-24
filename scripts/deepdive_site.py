@@ -28,6 +28,12 @@ GH = "https://github.com/i4Ds/solar-burst-multiview/blob/main/docs/"
 
 # slug, doc, title, observation pages it belongs to, one-line finding
 DIVES = [
+    ("dec1-2015-3c444", "dec1-3c444-walkthrough.md", "1 December 2015: calibrating with 3C444",
+     ["1132976944"],
+     "3C444 instead of Cen A works at 79-125 and 160 MHz, fails at 131-146 MHz and above 175 MHz. "
+     "The Sun, 81 degrees away and missing from the sky model, shines into the 3C444 scan exactly at "
+     "those frequencies (likely through a tile grating lobe and sidelobes, not confirmed), and the "
+     "bandpass absorbs it: gains 5-34 times too large."),
     ("jul12-sep17-2014", "deepdive-jul12-sep17-2014.md", "12 July and 17 September 2014",
      ["1089174016", "1094959208"],
      "17 September is a noise storm that NOAA does not list. 12 July is mostly quiet, with a "

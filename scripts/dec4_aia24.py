@@ -119,6 +119,8 @@ def mosaic_I(recs) -> Path:
         ax.set_title(f"{r['f']:.2f} MHz", fontsize=10)
         ax.text(0.03, 0.97, f"peak {peak:.2f} MK", transform=ax.transAxes, va="top", fontsize=8,
                 color="white", bbox=dict(boxstyle="round,pad=0.15", fc="black", alpha=0.5, lw=0))
+    for ax in axes.flat[1 + len(recs):]:
+        ax.axis("off")
     cb = fig.colorbar(im, ax=axes[1:, :], fraction=0.015, pad=0.01)
     cb.set_label("Stokes I brightness temperature (MK)")
     fig.suptitle(TITLE + ".\nStokes I, Rayleigh–Jeans T_B with each band's beam, 0–1.4 MK; "

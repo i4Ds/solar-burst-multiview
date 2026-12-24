@@ -63,7 +63,7 @@ DA = np.array([0, 0, 0, 0, 2, 2, 2, 2, 4, 4, 4, 4, 6, 6, 6, 6])
 
 def save(fig, name):
     for ext in ("svg", "png"):
-        fig.savefig(OUT / f"{name}.{ext}", dpi=130, bbox_inches="tight")
+        fig.savefig(OUT / f"dec1_3c444_{name}.{ext}", dpi=130, bbox_inches="tight")
     plt.close(fig)
 
 

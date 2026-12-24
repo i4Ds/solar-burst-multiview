@@ -7,7 +7,7 @@ the 3C444 scan the Sun shines into the data, and P-AIRCARS's sky model leaves it
 out. The calibration then mistakes the Sun's power for telescope gain. The bad
 bands are exactly the bands where the Sun is brighter than 3C444 in that scan.
 
-![Gain error and Sun brightness per frequency](../figures/quiet2015/dec1_3c444/walkthrough/W5_summary.svg)
+![Gain error and Sun brightness per frequency](../figures/quiet2015/dec1_3c444/walkthrough/dec1_3c444_W5_summary.svg)
 
 *Blue: gain from 3C444 divided by gain from Cen A (1 = they agree). Orange: the
 Sun divided by 3C444, measured in an image of the 3C444 scan. Red bands: where
@@ -59,23 +59,41 @@ sidelobe on the Sun can match 3C444.
 Two full P-AIRCARS runs used 3C444, one in Stokes I only and one with
 polarisation calibration. They are compared with the gallery maps (Cen A).
 At 108 and 160 MHz the maps agree with the Cen A maps (peak 0.93–1.04 MK
-against 0.90–0.98 MK). At 217 and 240 MHz the Sun is nearly blank: 0.003 MK
-against 1.2–1.6 MK, about 400 times too faint.
+against 0.90–1.03 MK). At 217 and 240 MHz the Sun is nearly blank: 0.003 MK
+against 1.2–1.5 MK, about 400 times too faint.
 
 ![Maps: Cen A against 3C444](../figures/quiet2015/dec1_3c444/dec1_3c444_vs_cena.svg)
 
 *Left: the gallery map (Cen A). Middle: 3C444, Stokes I. Right: 3C444 with
 polarisation calibration. Same colour scale, 0–1.4 MK.*
 
-The polarisation run also lost 107.52 MHz, and has no image at 119 and 161 MHz.
-Those losses are not studied here.
+All 24 channels of the Stokes I run, with AIA 193 Å and every band's 50 %
+contour in the first panel:
+
+![All 24 channels, 3C444, Stokes I run](../figures/quiet2015/dec1_3c444/dec1_3c444_nopolcal_I.png)
+
+*Stokes I run (no polarisation calibration). Good at 79–120 and 160–161 MHz;
+patchy at 131–146 MHz; nearly blank above 175 MHz.*
+
+The same for the run with polarisation calibration:
+
+![All channels, 3C444, polarisation run](../figures/quiet2015/dec1_3c444/dec1_3c444_polcal_I.png)
+
+*Polarisation run, Stokes I shown. 22 of 24 channels have an image (none at
+119.03 and 161.28 MHz). Besides the failures of the Stokes I run, 107.52 MHz is
+empty and 131.84 MHz is far too bright (12.9 MK).*
+
+The polarisation run's losses at 107.52, 119.03, 131.84 and 161.28 MHz are not
+studied here. At 107.52 MHz self-calibration converged (dynamic range 590), yet
+the final image has no Sun (peak 5 Jy/beam against 765 at 108.80 MHz), and
+P-AIRCARS's disk detection then correctly finds no disk.
 
 ### B2. The gains are wrong
 
 We compare the bandpass gains P-AIRCARS solved from each calibrator. The same
 tiles on the same day should give about the same gains.
 
-![Bandpass gain per frequency, both calibrators](../figures/quiet2015/dec1_3c444/walkthrough/W1_gains.svg)
+![Bandpass gain per frequency, both calibrators](../figures/quiet2015/dec1_3c444/walkthrough/dec1_3c444_W1_gains.svg)
 
 - 79–120 MHz: the two agree within 2 %.
 - 160 MHz: within 7 %.
@@ -88,7 +106,7 @@ tiles on the same day should give about the same gains.
 Could the telescope itself have changed between 01:02 and 07:04? We compare the
 raw data of the two scans, before any calibration.
 
-![Gain ratio against raw signal ratio](../figures/quiet2015/dec1_3c444/walkthrough/W2_raw_vs_gain.svg)
+![Gain ratio against raw signal ratio](../figures/quiet2015/dec1_3c444/walkthrough/dec1_3c444_W2_raw_vs_gain.svg)
 
 The raw autocorrelations (each tile's total power) differ by at most a factor
 of 2, smoothly across frequency. The cross-correlations are lower in the 3C444
@@ -97,7 +115,7 @@ scan, as expected for a fainter calibrator. Nothing jumps by 30. So the
 
 ### B4. Where the Sun was
 
-![Sky at the two calibrator scans](../figures/quiet2015/dec1_3c444/walkthrough/W3_sky.svg)
+![Sky at the two calibrator scans](../figures/quiet2015/dec1_3c444/walkthrough/dec1_3c444_W3_sky.svg)
 
 *The sky seen from the MWA. Centre: zenith. Edge: horizon.*
 
@@ -139,7 +157,7 @@ This step uses a rough tile model (dipole grid, ground plane, simple dipole),
 not the full MWA beam model. It also wrongly predicts some leakage at
 79–98 MHz, where calibration works. So it is a likely mechanism, not a finding.
 
-![Rough tile beam for both pointings](../figures/quiet2015/dec1_3c444/walkthrough/W4_beam.svg)
+![Rough tile beam for both pointings](../figures/quiet2015/dec1_3c444/walkthrough/dec1_3c444_W4_beam.svg)
 
 - 3C444 pointing (top): at 217 MHz a grating lobe falls almost on the Sun
   (45 % of the main lobe). At 145 MHz the Sun sits in a sidelobe (4 %). At 108

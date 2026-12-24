@@ -41,7 +41,7 @@ RUNS = {
     "nopolcal": "P-AIRCARS Stokes I, 3C444 + intensity self-cal, no polarisation calibration",
     "polcal": "P-AIRCARS full Stokes with polarisation calibration, 3C444 + self-cal; Stokes I shown",
 }
-HEAD = ("1 December 2015, 03:48:55–03:53:34 UT (280 s), 2 s data, all 24 coarse channels in one run, "
+HEAD = ("1 December 2015, 03:48:55–03:53:34 UT (280 s), 2 s data, all 24 coarse channels in one run,\n"
         "calibrator 3C444 1132988648 (07:03 UT). ")
 CENA_PAIRS = ("84-85", "125-126", "169-170", "187-188")
 K_B, C = 1.380649e-23, 299792458.0
@@ -160,7 +160,7 @@ def main() -> int:
         recs = load(src)
         print(f"{name}: {len(recs)} bands")
         m.STEM = f"dec1_3c444_{name}"
-        m.TITLE = HEAD + desc + ", one image per 1.28 MHz coarse channel, Briggs 0"
+        m.TITLE = HEAD + desc + ",\none image per 1.28 MHz coarse channel, Briggs 0"
         p = m.mosaic_I(recs)
         print(f"wrote {p}")
         for r in recs:
