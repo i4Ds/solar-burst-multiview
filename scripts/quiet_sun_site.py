@@ -26,6 +26,8 @@ MEDIA = SITE / "media"
 FIG = ROOT / "figures"
 POINTING_DIR = FIG / "quiet2015" / "pointing"
 POINTING_JSON = POINTING_DIR / "pointing.json"
+# One JSON per obsid, exported from its DataLad dataset (scripts/datalad_trial/export_provenance.py).
+PROV_DIR = ROOT / "configs/quiet/provenance"
 
 # Sharma & Oberoi 2020 Fig. 4: not the noon pick that day.
 FIG4_OBSID = "1133149192"
@@ -1371,12 +1373,46 @@ def day_body(d: dict, media: dict[str, str]) -> str:
     return head_block + pointing_figure(media, d, prefix="../")
 
 
+def provenance_box(obsid: str) -> str:
+    """'Data and provenance' section from configs/quiet/provenance/<obsid>.json; empty if none."""
+    p = PROV_DIR / f"{obsid}.json"
+    if not p.exists():
+        return ""
+    j = json.loads(p.read_text())
+    rows = "".join(
+        f"<tr><td>{e(x['what'])}</td><td>{e(', '.join(x['where']))}</td>"
+        f"<td style=\"text-align:right\">{e(x['size'])}</td></tr>"
+        for x in j["pieces"]
+    )
+    m = j["maps"]
+    facts_rows = [
+        ("Dataset", f"{j['dataset']} @ {j['commit']}"),
+        ("Maps made by", m["code"]),
+        ("Run", m["run"]),
+    ]
+    t = j.get("trial_run")
+    if t:
+        facts_rows += [
+            ("Rebuilt by", f"datalad containers-run, {t['container']} (commit {t['commit']})"),
+            ("Rerun check", t["rerun"]),
+        ]
+    dl = "".join(f"<div><dt>{e(k)}</dt><dd>{e(v)}</dd></div>" for k, v in facts_rows)
+    return (
+        dated_section("Data and provenance", j["added"], j.get("updated"))
+        + '<p class="note">Where each piece of this observation is kept, and how the maps were made. '
+        "Read from the DataLad catalogue (trial).</p>\n"
+        + '<table class="prov"><thead><tr><th>Piece</th><th>Kept on</th><th style="text-align:right">Size</th>'
+        f"</tr></thead><tbody>{rows}</tbody></table>\n"
+        + f'<dl class="facts">{dl}</dl>\n'
+    )
+
+
 def day_page(d: dict, prev: dict | None, nxt: dict | None, media: dict[str, str]) -> str:
     title = fmt_date(d["date"]) if d["obsid"] == FIG4_NOON else d["heading"]
     return (
         head(f"{title} · Quiet Sun", root="..")
         + nav(root="..")
-        + f'<main class="wrap">{day_body(d, media)}{pager_html(prev, nxt)}</main>'
+        + f'<main class="wrap">{day_body(d, media)}{provenance_box(d["obsid"])}{pager_html(prev, nxt)}</main>'
         + foot()
     )
 

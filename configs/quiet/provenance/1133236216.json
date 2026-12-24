@@ -1,0 +1,67 @@
+{
+ "obsid": "1133236216",
+ "dataset": "quiet2015/1133236216",
+ "commit": "43e2bff",
+ "added": "2026-12-24 11:36",
+ "pieces": [
+  {
+   "what": "Raw Sun visibilities, ASVO tar",
+   "where": [
+    "calculon NAS (mwa_data2)"
+   ],
+   "size": "54.3 GB"
+  },
+  {
+   "what": "Raw Cen A visibilities, ASVO tar",
+   "where": [
+    "calculon NAS (mwa_data2)"
+   ],
+   "size": "2.5 GB"
+  },
+  {
+   "what": "Sun MS, channels 76–77 (P-AIRCARS input)",
+   "where": [
+    "calculon /scratch"
+   ],
+   "size": "3.2 GB"
+  },
+  {
+   "what": "Cen A calibrator MS, channels 76–77",
+   "where": [
+    "calculon /scratch"
+   ],
+   "size": "0.2 GB"
+  },
+  {
+   "what": "P-AIRCARS outputs (images, tables, plots)",
+   "where": [
+    "calculon /scratch"
+   ],
+   "size": "1.2 GB"
+  },
+  {
+   "what": "Calibrated Sun MS, channel 76",
+   "where": [
+    "calculon /scratch"
+   ],
+   "size": "0.7 GB"
+  },
+  {
+   "what": "Trial WSClean image, channel 76 (FITS)",
+   "where": [
+    "Mac",
+    "calculon /scratch"
+   ],
+   "size": "1.1 MB"
+  }
+ ],
+ "maps": {
+  "code": "P-AIRCARS with the Cen A flags kept (fd52fd4ce + restore_flag=False)",
+  "run": "1133236216_ch76-77_cenaflag, 10 s, Stokes IQUV"
+ },
+ "trial_run": {
+  "container": "mwatelescope/mwa-demo:cuda12.5.1 (WSClean)",
+  "commit": "4466a13",
+  "rerun": "datalad rerun (4ab07c5): same image to 5 parts in 10 million of the peak"
+ }
+}

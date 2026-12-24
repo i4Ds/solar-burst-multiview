@@ -301,3 +301,8 @@ footer {
   color: var(--mute);
   margin: -0.3rem 0 0.9rem;
 }
+
+/* Data and provenance box (DataLad catalogue) */
+table.prov { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin: 0 0 1rem; }
+table.prov th { text-align: left; font-weight: 600; color: var(--mute); border-bottom: 1px solid var(--rule, #ddd); padding: 0.3rem 0.5rem 0.3rem 0; }
+table.prov td { border-bottom: 1px solid var(--rule, #eee); padding: 0.35rem 0.5rem 0.35rem 0; vertical-align: top; font-variant-numeric: tabular-nums; }
