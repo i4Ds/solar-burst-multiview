@@ -22,7 +22,7 @@ rm -rf "$B/qs/__pycache__" "$B/qs/columns/__pycache__"
 cp -a "$REPO/src/solarburst" "$B/solarburst"
 rm -rf "$B/solarburst/__pycache__"
 for f in overnight/burst_series.sh overnight/paircars_submit.py overnight/make_cube.py overnight/montage.py \
-         ../quiet_aia24.py ../quiet_paircars_aia.py; do
+         ../quiet_aia24.py ../quiet_paircars_aia.py ../quiet_ds_goes.py; do
   cp -p "$REPO/scripts/calculon/$f" "$B/"   # -p: unchanged files keep their time, rsync leaves them alone
 done
 cp -a "$REPO/configs/quiet" "$REPO/configs/qa" "$B/configs/"

@@ -19,13 +19,16 @@ Figure (SVG with real text, PNG):
      80-240 MHz in 12 groups; a linear frequency axis would be mostly empty).
   4. MWA light curves: each band's flux over its scan median.
 
-  python scripts/quiet_ds_goes.py <obsid> <ds_dir> <out_stem> [--goes <dir>]
+  python scripts/quiet_ds_goes.py <obsid> <ds folder or glob> <out_stem> [--goes <dir>]
+
+GOES-15 is the satellite of the whole catalogue (2013-2015).
 """
 from __future__ import annotations
 
 import argparse
 import glob
 import re
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -44,10 +47,12 @@ J2000 = datetime(2000, 1, 1, 12)
 BANDS = [(70, 100), (100, 150), (150, 200), (200, 250)]  # MHz, as the main figure
 
 
-def load_ds(ds_dir: Path):
-    """All per-channel files of one observation, sorted by frequency."""
+def load_ds(ds: str):
+    """All per-channel files of one observation, sorted by frequency. `ds` is a folder
+    (searched recursively) or a glob pattern of the *_ds.npy files."""
+    pat = ds if any(ch in ds for ch in "*?[") else str(Path(ds) / "**" / "freq_*_ds.npy")
     out = []
-    for f in sorted(glob.glob(str(ds_dir / "**" / "freq_*_ds.npy"), recursive=True)):
+    for f in sorted(glob.glob(pat, recursive=True)):
         d = np.load(f, allow_pickle=True)
         fr = np.asarray(d[0], float)
         t = np.array([MJD0 + timedelta(seconds=float(s)) for s in d[1]])
@@ -111,8 +116,12 @@ def fetch_goes(days: list[str], goes_dir: Path) -> None:
             continue
         tr = a.Time(f"{d[:4]}-{d[4:6]}-{d[6:]} 00:00", f"{d[:4]}-{d[4:6]}-{d[6:]} 23:59")
         for res in ("avg1m", "flx1s"):
-            r = Fido.search(tr, a.Instrument.xrs, a.goes.SatelliteNumber(15), a.Resolution(res))
-            Fido.fetch(r, path=str(goes_dir / "{file}"), progress=False)
+            for attempt in range(3):          # NOAA's archive answers 503 now and then
+                r = Fido.search(tr, a.Instrument.xrs, a.goes.SatelliteNumber(15), a.Resolution(res))
+                got = Fido.fetch(r, path=str(goes_dir / "{file}"), progress=False)
+                if not got.errors:
+                    break
+                time.sleep(30)
 
 
 def classes(ax):
@@ -215,14 +224,14 @@ def plot(obsid: str, title: str, chans, goes_dir: Path, out: Path) -> None:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser()
     p.add_argument("obsid")
-    p.add_argument("ds_dir", type=Path)
+    p.add_argument("ds", help="folder with the P-AIRCARS *_ds.npy files, or a glob pattern of them")
     p.add_argument("out", type=Path, help="output path without extension")
     p.add_argument("--goes", type=Path, default=Path("data/goes"))
     p.add_argument("--title", default=None)
     a = p.parse_args(argv)
-    chans = load_ds(a.ds_dir)
+    chans = load_ds(a.ds)
     if not chans:
-        raise SystemExit(f"no *_ds.npy under {a.ds_dir}")
+        raise SystemExit(f"no *_ds.npy for {a.ds}")
     t0 = min(c[1][0] for c in chans)
     t1 = max(c[1][-1] for c in chans)
     fetch_goes(context_days(t0, t1), a.goes)

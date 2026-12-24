@@ -272,8 +272,31 @@ def fig_aia24(root, day, d, out):
             "Stokes I of every coarse channel, mean over the scan; first panel AIA 193 Å with every channel's 50 % contour.")
 
 
+def fig_goes_dynspec(root, day, d, out):
+    """GOES X-rays and the MWA dynamic spectrum of all channels (scripts/quiet_ds_goes.py),
+    from P-AIRCARS's own dynamic spectra (<target>/dynamic_spectra/*_ds.npy, kept at clean-up).
+    GOES files are cached in <status dir>/goes (QS_GOES_DIR)."""
+    import os
+    import subprocess
+    from qs.steps import P, pc_tag
+    pat = str(P / "out" / pc_tag(day.obsid, "*", "self") / "*" / f"{day.obsid}_target"
+              / "dynamic_spectra" / "freq_*_ds.npy")
+    import glob as _g
+    if not _g.glob(pat):
+        return None
+    goes = Path(os.environ.get("QS_GOES_DIR") or f"/scratch/{user()}/qs/goes")
+    bin_ = Path(__file__).resolve().parents[1]
+    subprocess.run(["python", str(bin_ / "quiet_ds_goes.py"), day.obsid, pat, str(out.with_suffix("")),
+                    "--goes", str(goes), "--title", f"{_heading(day, d)}: GOES and MWA dynamic spectrum"],
+                   env=dict(os.environ, MPLBACKEND="Agg"), check=True)
+    return ("Context", "GOES and MWA dynamic spectrum",
+            "GOES-15 X-rays for ±4 h around the scan and during it; MWA dynamic spectrum of every channel "
+            "from the shortest baselines (P-AIRCARS, flux density, 2 s), and light curves per band.")
+
+
 FIGS = [
     ("00_data_dynspec", fig_dynspec),
+    ("01_goes_dynspec", fig_goes_dynspec),
     ("20_pc_bcal", lambda r, day, d, o: fig_pc_solutions(r, day, d, o, "bcal")),
     ("21_pc_selfcheck", lambda r, day, d, o: _selfcheck(r, day, d, o, "paircars", "P-AIRCARS")),
     ("22_pc_gcal", lambda r, day, d, o: fig_pc_solutions(r, day, d, o, "gcal")),
