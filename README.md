@@ -11,14 +11,14 @@ sabbatical. Two pieces live in this tree:
 
 This is not a multi-instrument project. STIX and e-Callisto live elsewhere.
 
-## Status (22 December 2026)
+## Status (24 December 2026)
 
 | Phase | Gate | State |
 |-------|------|--------|
 | 0 Foundations | conda env, `src/solarburst/`, stage from calculon | done |
 | 1 Subtraction | `python -m solarburst.subtract` vs Sharma `_sub.ms` | done (scan-mean, bit-exact) |
 | 2 Figures | `python -m solarburst.figures` vs paper Figs 3, 5, 7, 9, 11, 12 | done (Table 2 counts still approximate; Figs 7, 11, 12 remade on 20 Dec 2026 with the 50″ pixel of Sharma's residual maps, was 25″) |
-| 3 Re-image from visibilities | CASA and P-AIRCARS on calculon, weak-burst method; remake of the §4.1–4.2 residual images for 8 bands × 6 scans (22 Dec 2026: 108 MHz all scans, 240 MHz one) | in progress, see [docs/weak-bursts-paircars-plan.md](docs/weak-bursts-paircars-plan.md) |
+| 3 Re-image from visibilities | CASA and P-AIRCARS on calculon, weak-burst method; remake of the §4.1–4.2 residual images for 8 bands × 6 scans (24 Dec 2026: all 8 bands with full data; a blind search finds the paper's Fig. 10C drift burst and the 240 MHz train at the paper's times) | in progress, see [docs/weak-bursts-paircars-plan.md](docs/weak-bursts-paircars-plan.md) |
 
 The paper’s 15 s running median is implemented as `--method running_median` but
 was **not** what produced the validation `_sub.ms`. CASA logs show a scan-long
