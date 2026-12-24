@@ -8,6 +8,15 @@ A one-line fix brought the ratio back to 0.99.
 
 Use this template whenever a result looks wrong and nobody knows why.
 
+**A deep dive shows every calibration step.** It is a walkthrough in the form of the 4 December
+one: Part B goes through every P-AIRCARS step (data selection, flagging, calibrator model,
+bandpass, cross-hand phase, attenuation, self-calibration rounds, polarisation, final imaging,
+beam, solar coordinates), each with its figure and its numbers, compared with a reference run
+that kept every intermediate file. A list of test results with a few maps is not a deep dive
+(André, 24 Dec 2026). For another day, copy `walkthrough/paircars_walkthrough_jul12.py` (the
+12 July 2014 version: configuration at the top, `wt.configure()` for labels) and run it on
+calculon with `walkthrough/run_py_cells.py`, which saves every figure under its section number.
+
 **On the gallery from the first day.** Every deep dive has a page in the quiet-Sun
 gallery (i4Ds/mwa-quiet-sun), listed under "Deep dives" in the top bar and linked from
 each observation page it is about. When you start one, add it to `DIVES` in

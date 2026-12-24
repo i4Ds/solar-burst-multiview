@@ -1,4 +1,4 @@
-"""Helpers for the P-AIRCARS calibration walkthrough notebook (4 Dec 2015, coarse channels 76/77).
+"""Helpers for the P-AIRCARS calibration walkthrough notebooks (4 Dec 2015 by default; configure() for other days).
 
 Uses casatools for tables (not python-casacore, which crashes when casatools is loaded too).
 
@@ -45,6 +45,23 @@ class table:
 RSUN = 958.0  # arcsec, optical radius on 4 Dec 2015 (958-959")
 CH = {76: "97.28 MHz", 77: "98.56 MHz"}
 COL = {76: "tab:blue", 77: "tab:red"}
+# What the figures and labels say about the data set. configure() switches to another day (deep dives);
+# the defaults are the 4 December 2015 walkthrough.
+CASE = dict(sun_obs="1133236216", cal_obs="1133236576", cal_name="Cen A", chans=(76, 77),
+            date="4 Dec 2015", t0_label="03:50:00", sun_cmax=700, final_cmax=950)
+
+
+def configure(rsun=None, ch=None, col=None, **case):
+    """Point the helpers at another data set: rsun (arcsec), ch {coarse channel: "xx.xx MHz"},
+    col {coarse channel: colour}, and CASE keys (sun_obs, cal_obs, cal_name, chans, date, ...)."""
+    global RSUN
+    if rsun is not None:
+        RSUN = float(rsun)
+    if ch is not None:
+        CH.clear(); CH.update(ch)
+    if col is not None:
+        COL.clear(); COL.update(col)
+    CASE.update(case)
 
 
 # --------------------------------------------------------------------------- measurement sets

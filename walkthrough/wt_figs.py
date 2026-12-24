@@ -7,6 +7,8 @@ table class to use as `table`, so both read the data the same way.
 import matplotlib.pyplot as plt
 import numpy as np
 
+import wt
+
 C = 299792458.0
 OMEGA_E = 7.2921159e-5      # rad/s, Earth rotation
 NBL = 8256                  # rows per time step: 128 tiles, 8128 cross + 128 auto
@@ -241,7 +243,7 @@ def fig_smearing_sim(ms, table, freq_mhz=98.0, r_arcmin=41.0):
     return fig
 
 
-def fig_cena(prefix, mhz={76: 97.28, 77: 98.56}):
+def fig_cena(prefix, mhz=None, title=None):
     """B3.7: Cen A imaged with wsclean (a check, P-AIRCARS does not image the calibrator). prefix[c] is the
     wsclean -name stem; expects <stem>_CORRECTED (all baselines), <stem>_CORRUV (36-973 lambda) and
     <stem>_MODEL (MODEL_DATA, 36-973 lambda) images. Returns the figure and per-channel numbers."""
@@ -261,9 +263,11 @@ def fig_cena(prefix, mhz={76: 97.28, 77: 98.56}):
         beam = np.pi * hdr["BMAJ"] * hdr["BMIN"] / (4 * np.log(2)) / pix ** 2
         return img[np.hypot(x, y) * pix < r_deg].sum() / beam
 
+    chans = wt.CASE["chans"]
+    mhz = mhz or {c: float(wt.CH[c].split()[0]) for c in chans}
     fig = plt.figure(figsize=(22, 9))
     rows = []
-    for r, c in enumerate((76, 77)):
+    for r, c in enumerate(chans):
         dat, h = load(c, "CORRECTED"); duv, _ = load(c, "CORRUV"); mod, _ = load(c, "MODEL")
         res, _ = load(c, "CORRUV", "residual")
         wcs = WCS(h).celestial
@@ -291,7 +295,7 @@ def fig_cena(prefix, mhz={76: 97.28, 77: 98.56}):
                                 angle=-h["BPA"], fc="none", ec="c" if not last else "k"))
             if k in (0, 3):
                 plt.colorbar(im, ax=a, fraction=0.046, pad=0.02).set_label("Jy/beam" if k == 0 else "Jy/beam (±8σ)")
-    fig.suptitle("B3.7  Cen A, 4 Dec 2015 03:56:39–03:57:11 UT (32 s), imaged with wsclean from the pipeline's calibrator data "
+    fig.suptitle((title or "B3.7  Cen A, 4 Dec 2015 03:56:39–03:57:11 UT (32 s)") + ", imaged with wsclean from the pipeline's calibrator data "
                  "(Stokes I, Briggs 0, not corrected for the primary beam; same colour scale in the first four columns).\n"
                  "A check made for this document; P-AIRCARS itself does not image the calibrator. The model only covers "
                  "36–973 λ (112–3000 m): the short baselines also see the extended lobes, which the model leaves out.", fontsize=11)
@@ -339,7 +343,8 @@ def fig_b2_1(sun_meta, cal_meta):
     both = np.array([n in bad_s and n in bad_c for n in names])
     only = np.array([n in bad_c and n not in bad_s for n in names])
     ax.plot(east[both], north[both], "s", ms=6, color=RED, label=f"flagged in both metafits ({both.sum()})")
-    ax.plot(east[only], north[only], "D", ms=7, color="tab:orange", label="flagged in Cen A only (Tile153)")
+    ax.plot(east[only], north[only], "D", ms=7, color="tab:orange",
+            label=f"flagged in {wt.CASE['cal_name']} only ({', '.join(n.replace('Tile', '') for n in names[only]) or 'none'})")
     for e, n, nm in zip(east[both | only], north[both | only], names[both | only]):
         ax.annotate(nm.replace("Tile", ""), (e, n), xytext=(4, 3), textcoords="offset points", fontsize=8.5)
     ax.set_aspect("equal"); ax.set_xlabel("East (m)"); ax.set_ylabel("North (m)")
@@ -356,7 +361,7 @@ def fig_b2_1(sun_meta, cal_meta):
     ins.set_xlabel("East (m)"); ins.set_ylabel("North (m)")
     ins.set_title("(b) Zoom on the dense core\n(300 m × 300 m box in a)", fontsize=9)
 
-    for k, (h, nm) in enumerate(((hs, "Sun"), (hc, "Cen A"))):
+    for k, (h, nm) in enumerate(((hs, "Sun"), (hc, wt.CASE["cal_name"]))):
         ax = fig.add_subplot(gs[k, 2])
         dl = np.array([int(v) for v in h["DELAYS"].split(",")]).reshape(4, 4)
         ax.imshow(dl, cmap="Greens", vmin=0, vmax=30)
@@ -366,8 +371,8 @@ def fig_b2_1(sun_meta, cal_meta):
         ax.set_title(f"({'c' if k == 0 else 'd'}) {nm}: DELAYS\nalt {h['ALTITUDE']:.1f}°, az {h['AZIMUTH']:.0f}°",
                      fontsize=9)
     ax = fig.add_subplot(gs[:, 3]); ax.set_axis_off()
-    rows = [("", "Sun", "Cen A"),
-            ("obsid", "1133236216", "1133236576"),
+    rows = [("", "Sun", wt.CASE["cal_name"]),
+            ("obsid", wt.CASE["sun_obs"], wt.CASE["cal_obs"]),
             ("DATE-OBS (UT)", hs["DATE-OBS"][11:], hc["DATE-OBS"][11:]),
             ("EXPOSURE (s)", hs["EXPOSURE"], hc["EXPOSURE"]),
             ("ATTEN_DB (dB)", hs["ATTEN_DB"], hc["ATTEN_DB"]),
@@ -387,7 +392,7 @@ def fig_b2_1(sun_meta, cal_meta):
             cell.set_facecolor("#f8d0d0")
     ax.set_title("(e) Header values (PRIMARY HDU)")
     ax.text(0.0, 0.08, "ATTEN_DB sets the flux scale (B3.6).\nFINECHAN is the correlator's 40 kHz;\n"
-            "the MS holds 160 kHz after averaging.\nThe 16 DELAYS steer the tile's beam: one per dipole\n"
+            f"the MS holds {wt.CASE.get('ms_khz', 160)} kHz after averaging.\nThe 16 DELAYS steer the tile's beam: one per dipole\n"
             "(4 × 4 grid), in steps of the beamformer delay.",
             transform=ax.transAxes, fontsize=8.5, va="top")
     axn = fig.add_subplot(gs[1, 1]); axn.set_axis_off()
@@ -402,10 +407,10 @@ def ms_overview(ms, table):
     n = t.nrows()
     tim = np.unique(t.getcol("TIME"))
     nchunk = n // NBL
-    flc = np.zeros(16); frac_t = []
+    flc = None; frac_t = []
     for i in range(nchunk):
         fl = t.getcol("FLAG", i * NBL, NBL)
-        flc += fl.mean(axis=(0, 2)); frac_t.append(fl.mean())
+        m = fl.mean(axis=(0, 2)); flc = m if flc is None else flc + m; frac_t.append(fl.mean())
     t.close()
     return dict(n=n, times=tim, flag_chan=flc / nchunk, flag_t=np.array(frac_t))
 
@@ -428,27 +433,32 @@ def fig_b2_2(sun_ms, cal_ms, table):
     ax = fig.add_subplot(gs[:, 0])
     im = ax.imshow(cell, aspect="auto", cmap="viridis", origin="upper")
     ax.set_xticks(range(4), ["XX", "XY", "YX", "YY"])
-    ax.set_yticks(range(16), [f"{v:.2f}" for v in f], fontsize=8)
+    step = max(1, len(f) // 16)
+    ax.set_yticks(range(0, len(f), step), [f"{v:.2f}" for v in f[::step]], fontsize=8)
     ax.set_ylabel("channel (MHz)")
     a1, a2 = r["ANTENNA1"][k], r["ANTENNA2"][k]
-    ax.set_title(f"(a) One DATA cell of the Sun MS:\nrow = tiles {a1}–{a2} ({r['b'][k]:.0f} m), one 0.5 s step\n"
-                 "16 channels × 4 correlations", fontsize=9)
+    dts = np.median(np.diff(sun["times"]))
+    ax.set_title(f"(a) One DATA cell of the Sun MS:\nrow = tiles {a1}–{a2} ({r['b'][k]:.0f} m), one {dts:g} s step\n"
+                 f"{len(f)} channels × 4 correlations", fontsize=9)
     fig.colorbar(im, ax=ax, fraction=0.06, pad=0.03).set_label("|V| (correlator units)")
 
     ax = fig.add_subplot(gs[0, 1])
-    for k_, (d, nm, col, y) in enumerate(((sun, "Sun 1133236216", "tab:orange", 1), (cal, "Cen A 1133236576", BLUE, 0))):
+    for k_, (d, nm, col, y) in enumerate(((sun, f"Sun {wt.CASE['sun_obs']}", "tab:orange", 1), (cal, f"{wt.CASE['cal_name']} {wt.CASE['cal_obs']}", BLUE, 0))):
         tt = (d["times"] - t0) / 60
         ax.vlines(tt, y - 0.35, y + 0.35, color=col, lw=0.4, rasterized=True)
         ax.text(tt[-1] + 0.15, y, f"{nm}\n{len(tt)} steps × {np.median(np.diff(d['times'])):.1f} s",
                 va="center", fontsize=8.5)
-    ax.set_ylim(-0.7, 1.7); ax.set_yticks([]); ax.set_xlim(-0.2, 11.5)
-    ax.set_xlabel("minutes after 03:50:00 UT")
+    ax.set_ylim(-0.7, 1.7); ax.set_yticks([])
+    if wt.CASE["sun_obs"] == "1133236216":
+        ax.set_xlim(-0.2, 11.5)
+    from astropy.time import Time
+    ax.set_xlabel(f"minutes after {Time(t0 / 86400, format='mjd').isot[11:19]} UT")
     ax.set_title("(b) Time steps in the two MS (one line each)")
 
     ax = fig.add_subplot(gs[1, 1])
     ax.set_axis_off()
     txt = (f"Sun MS: {sun['n']:,} rows\n   = {len(sun['times'])} time steps × {NBL} rows\n"
-           f"Cen A MS: {cal['n']:,} rows\n   = {len(cal['times'])} time steps × {NBL} rows\n"
+           f"{wt.CASE['cal_name']} MS: {cal['n']:,} rows\n   = {len(cal['times'])} time steps × {NBL} rows\n"
            f"{NBL} = 8128 tile pairs + 128 autocorrelations\n"
            "Columns: DATA, FLAG, UVW, TIME, ANTENNA1/2, WEIGHT …\n"
            "Calibration adds MODEL_DATA, CORRECTED_DATA (B1).")
@@ -457,26 +467,31 @@ def fig_b2_2(sun_ms, cal_ms, table):
 
     ax = fig.add_subplot(gs[:, 2])
     w = 0.07
+    w = 0.45 * np.median(np.diff(f))
+    fc = _freqs(cal_ms, table)
     ax.bar(f - w / 2, 100 * sun["flag_chan"], w, color="tab:orange", label="Sun (raw, archive flags)")
-    ax.bar(f + w / 2, 100 * cal["flag_chan"], w, color=BLUE, label="Cen A (our copy, 4 channels flagged)")
-    ax.axvline(97.92, color="k", lw=0.8, ls=":")
+    ax.bar(fc + w / 2, 100 * cal["flag_chan"], w, color=BLUE, label=wt.CASE.get("cal_label", "Cen A (our copy, 4 channels flagged)"))
+    ax.axvline(0.5 * (f[len(f) // 2 - 1] + f[len(f) // 2]), color="k", lw=0.8, ls=":")
     ax.set_xlabel("channel (MHz)"); ax.set_ylabel("flagged (%)")
     ax.set_ylim(0, 110)
     ax.set_title("(d) Flagged fraction per channel")
     ax.legend(fontsize=8, loc="upper left")
-    fig.suptitle("B2.2. The two measurement sets, coarse channels 76–77 (97.28 and 98.56 MHz)", y=1.07)
+    c0, c1 = wt.CASE["chans"]
+    fig.suptitle(f"B2.2. The two measurement sets, coarse channels {c0}–{c1} ({wt.CH[c0]} and {wt.CH[c1]})", y=1.07)
     return fig
 
 
-def fig_b3_1(raw_ms, split_ms, table, spw={76: range(1, 7), 77: range(9, 15)}):
+def fig_b3_1(raw_ms, split_ms, table, spw=None, tbin=3):
     """B3.1: which Cen A data the split keeps. raw_ms: the whole Cen A MS; split_ms[c]: the new MS of coarse
     channel c (76, 77)."""
     import matplotlib
     from astropy.time import Time
     from matplotlib.patches import Rectangle
-    CHANS = (76, 77)
-    CH = {76: "channel 76 (97.28 MHz)", 77: "channel 77 (98.56 MHz)"}
-    COL = {76: "tab:blue", 77: "tab:red"}
+    CHANS = wt.CASE["chans"]
+    CH = {c: f"channel {c} ({wt.CH[c]})" for c in CHANS}
+    COL = wt.COL
+    spw = spw or {76: range(1, 7), 77: range(9, 15)}
+    calname = wt.CASE["cal_name"]
 
     def hhmmss(x):
         return Time(x / 86400, format="mjd").isot[11:19]
@@ -508,7 +523,8 @@ def fig_b3_1(raw_ms, split_ms, table, spw={76: range(1, 7), 77: range(9, 15)}):
         flg[:, i] = fl[s][..., 0].mean(axis=0)
     dt = np.median(np.diff(ut))
     tsp = {c: np.unique(table(split_ms[c], ack=False).getcol("TIME")) for c in CHANS}
-    keep_t = (ut >= tsp[76][0] - 6.1) & (ut <= tsp[76][-1] + 6.1)
+    half = 0.5 * np.median(np.diff(tsp[CHANS[0]])) if len(tsp[CHANS[0]]) > 1 else 6.0
+    keep_t = (ut >= tsp[CHANS[0]][0] - half - 0.1) & (ut <= tsp[CHANS[0]][-1] + half + 0.1)
     k0, k1 = np.where(keep_t)[0][[0, -1]]
     n_drop = k0
 
@@ -527,9 +543,9 @@ def fig_b3_1(raw_ms, split_ms, table, spw={76: range(1, 7), 77: range(9, 15)}):
     # dropped time edges
     for lo, hi in ((-0.5, k0 - 0.5), (k1 + 0.5, len(ut) - 0.5)):
         ax.add_patch(Rectangle((lo, -0.5), hi - lo, len(freq), fc="white", alpha=0.55, ec="none"))
-    ax.text((k0 - 1) / 2, 7.5, f"left out:\n{n_drop} steps\n= {n_drop * dt:.0f} s",
+    ax.text((k0 - 1) / 2, len(freq) / 2 - 0.5, f"left out:\n{n_drop} steps\n= {n_drop * dt:.0f} s",
             ha="center", va="center", fontsize=9, color="k")
-    ax.text((k1 + len(ut)) / 2, 7.5, f"left out:\n{len(ut) - 1 - k1} steps\n= {(len(ut) - 1 - k1) * dt:.0f} s",
+    ax.text((k1 + len(ut)) / 2, len(freq) / 2 - 0.5, f"left out:\n{len(ut) - 1 - k1} steps\n= {(len(ut) - 1 - k1) * dt:.0f} s",
             ha="center", va="center", fontsize=9, color="k")
     # kept boxes per coarse channel and the averaging bins
     for c in CHANS:
@@ -537,18 +553,22 @@ def fig_b3_1(raw_ms, split_ms, table, spw={76: range(1, 7), 77: range(9, 15)}):
         ax.add_patch(Rectangle((k0 - 0.5, j0 - 0.5), k1 - k0 + 1, j1 - j0 + 1, fc="none", ec=COL[c], lw=2.5))
         ax.text(k1 + 0.7, (j0 + j1) / 2, f"kept:\n{CH[c]}", color=COL[c], fontsize=9, va="center", weight="bold",
                 bbox=dict(fc="white", ec="none", alpha=0.8))
-        for b in range(1, 3):
-            ax.plot([k0 - 0.5 + 3 * b] * 2, [j0 - 0.5, j1 + 0.5], color=COL[c], ls="--", lw=1.2)
-    for j in (0, 7, 8, 15):
-        ax.text((k0 + k1) / 2, j, "edge channel, left out", fontsize=8.5, color="w", va="center", ha="center")
-    ax.set_xticks(np.arange(0, len(ut), 6))
-    ax.set_xticklabels([hhmmss(ut[i]) for i in range(0, len(ut), 6)], rotation=0, fontsize=9)
-    ax.set_yticks(range(len(freq)))
-    ax.set_yticklabels([f"{f:.2f}" for f in freq], fontsize=9)
+        for b in range(1, int(np.ceil((k1 - k0 + 1) / tbin))):
+            ax.plot([k0 - 0.5 + tbin * b] * 2, [j0 - 0.5, j1 + 0.5], color=COL[c], ls="--", lw=1.2)
+    kept = set(j for c in CHANS for j in spw[c])
+    if len(freq) <= 16:
+        for j in range(len(freq)):
+            if j not in kept:
+                ax.text((k0 + k1) / 2, j, "edge channel, left out", fontsize=8.5, color="w", va="center", ha="center")
+    xs = max(1, len(ut) // 5); ys = max(1, len(freq) // 16)
+    ax.set_xticks(np.arange(0, len(ut), xs))
+    ax.set_xticklabels([hhmmss(ut[i]) for i in range(0, len(ut), xs)], rotation=0, fontsize=9)
+    ax.set_yticks(range(0, len(freq), ys))
+    ax.set_yticklabels([f"{f:.2f}" for f in freq[::ys]], fontsize=9)
     ax.set_xlabel(f"time (UT), one column per {dt:.0f} s step")
     ax.set_ylabel("fine channel (MHz)")
-    ax.set_title("(a) The whole Cen A observation: 16 fine channels × 27 time steps of 4 s.\n"
-                 "Hatched: flagged beforehand (interference). Boxes: the data kept. Dashed: the 3 averaged steps.", fontsize=10)
+    ax.set_title(f"(a) The whole {calname} observation: {len(freq)} fine channels × {len(ut)} time steps of {dt:g} s.\n"
+                 "Hatched: flagged beforehand. Boxes: the data kept. Dashed: the averaged steps.", fontsize=10)
 
     for k, c in enumerate(CHANS):
         v = read_ms(split_ms[c])
@@ -557,15 +577,16 @@ def fig_b3_1(raw_ms, split_ms, table, spw={76: range(1, 7), 77: range(9, 15)}):
         axo = fig.add_subplot(gs[k, 1])
         axo.pcolormesh(np.arange(len(ut2) + 1) - 0.5, np.arange(len(v["freq"]) + 1) - 0.5, a, cmap="viridis",
                        norm=norm)
-        axo.set_xticks(range(len(ut2)))
-        axo.set_xticklabels([hhmmss(u) for u in ut2], fontsize=9)
-        axo.set_yticks(range(len(v["freq"])))
-        axo.set_yticklabels([f"{f:.2f}" for f in v["freq"]], fontsize=9)
+        x2 = max(1, len(ut2) // 4); y2 = max(1, len(v["freq"]) // 8)
+        axo.set_xticks(range(0, len(ut2), x2))
+        axo.set_xticklabels([hhmmss(u) for u in ut2[::x2]], fontsize=9)
+        axo.set_yticks(range(0, len(v["freq"]), y2))
+        axo.set_yticklabels([f"{f:.2f}" for f in v["freq"][::y2]], fontsize=9)
         axo.set_ylabel("MHz")
         for sp in axo.spines.values():
             sp.set_edgecolor(COL[c]); sp.set_linewidth(2)
         axo.set_title(f"({'bc'[k]}) New file for {CH[c]}:\n{len(v['freq'])} fine channels × {len(ut2)} steps of "
                       f"{np.median(np.diff(ut2)):.0f} s", fontsize=9.5)
     axo.set_xlabel("time (UT), centre of each averaged step")
-    fig.suptitle("B3.1  The part of the Cen A observation used for calibration", fontsize=12, y=0.995)
+    fig.suptitle(f"B3.1  The part of the {calname} observation used for calibration", fontsize=12, y=0.995)
     return fig
