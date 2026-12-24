@@ -160,3 +160,21 @@ channels are wider than 40 kHz.
   visibilities.
 - The other finished days are not touched. A finished day runs new steps only
   when its states are reopened.
+
+## Phase III days, 2024–2026 (24 Dec 2026)
+
+The controller also reads `configs/quiet/quiet_noon_phase3_2024_2026.csv` (506 days). The steps are
+the same. What differs for MWAX data:
+
+| | Phase I | Phase III |
+|---|---|---|
+| Sun as stored | 0.5 s / 40 kHz possible | 0.25 s / 160 kHz |
+| Sun conversion | 0.5 s / 40 kHz | 0.5 s / 160 kHz, 160 kHz edge flag |
+| Calibrator conversion | 0.5 s / 40 kHz | 2 s / 160 kHz (stored at 2 s / 10 kHz) |
+| MS per conversion | two coarse channels (`ch84-85`) | one coarse channel (`ch101`) |
+
+AOFlagger stays off for both. The values are in recipe `data.mwax` and QA limits `data.mwax`.
+A calibrator at 160 kHz means the cross-hand phase step (pc_xfit, F23) runs for every day.
+
+First days (gate): 27 Dec 2025 (Hyd A, calibrator already on the NAS), 7 Oct 2025 and
+13 Jun 2026 (3C444). All three are quiet in GOES and radio and within 15 min of noon.
