@@ -117,14 +117,18 @@ channels.
 
 ![](../figures/quiet2014/jul12_deepdive/jul12_goes_dynspec.svg)
 
-12 July: GOES at C1, no flare near the scan. Three short bursts at 100–150 MHz, up to
-1.25 × the median, around 04:21 UT. This is the variation seen at 131.84 MHz in the maps.
+12 July: GOES at C1, no flare near the scan. No solar bursts; the flux at 70–150 MHz rises
+by up to 17 % in the last 40 s. The short bright dashes near 132 MHz are one 160 kHz
+channel, 132.075 MHz, at up to 11 × its median, while the five channels next to it stay
+within 9 %. Solar bursts are megahertz wide, so this is narrowband interference. The
+21-fold variation at 131.84 MHz in the maps may come from the same channel; **not
+confirmed** (it needs the maps remade without 132.075 MHz).
 
 ![](../figures/quiet2014/sep17_deepdive/sep17_goes_dynspec.svg)
 
 17 September: GOES at C1 and flat during the scan; the C-class flare peaks about 10
-minutes after it. Storm bursts at 118–146 MHz near the end of the scan (up to 1.75 ×
-the median) and single bursts at 160–197 MHz. This fits the noise storm above.
+minutes after it. Storm bursts at 118–146 MHz near the end of the scan and single bursts at
+160–197 MHz; the band medians rise by up to 15 %. This fits the noise storm above.
 
 ## 4. Finding
 
@@ -139,6 +143,9 @@ the median) and single bursts at 160–197 MHz. This fits the noise storm above.
   (P-AIRCARS).
 
 ## Open
+
+- 12 July: remake 131.84 MHz without the 132.075 MHz channel, to see whether its
+  21-fold variation is the interference.
 
 - Measure what the unflagged centre channel does to the 12 July calibration (one
   channel in 32).

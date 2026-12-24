@@ -83,7 +83,7 @@ are in opposite directions, so they are not one position error of the whole map.
 
 The pipeline's GOES and dynamic-spectrum figure shows the same: the scan is in the
 long decay of an M2 flare from before midnight (GOES C8 at the scan), and there are
-bursts in every band throughout, up to 2.5 × the median at 70–100 MHz.
+bursts in every band throughout, up to 2.7 × the median at 70–100 MHz.
 
 ![](../figures/quiet2014/oct15_deepdive/oct15_goes_dynspec.svg)
 
