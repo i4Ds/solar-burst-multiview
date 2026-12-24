@@ -27,18 +27,21 @@ the bandpass is over days and months, and recommends a way to calibrate 2013.
   this form cannot judge the far calibrators against the standard run. Why
   P-AIRCARS drops the far tiles here is not confirmed.
 - **Full test, second form (calibrator through P-AIRCARS's own step, 24 h
-  limit lifted in a private copy):** running on calculon (9 runs).
+  limit lifted in a private copy):** a calibrator 7 days away gives the same
+  images as the same-day one (flux within 6 %, correlation 1.000). One 440
+  days away gives the right structure but a wrong brightness (×1.23–2.61) and
+  3–4 times lower DR at 160 and 217 MHz.
 - **Flux scale without a calibrator:** the Oberoi et al. 2017 method (short
   baselines, sky model, known tile beam) gives the Sun's flux from the raw
   data. With the paper's baselines (≈10 wavelengths) it agrees with the
-  standard run to 0–15 % at 108, 160 and 217 MHz. P-AIRCARS already computes
-  it, but on longer baselines where the Sun is resolved: 1.9 times too low at
-  217 MHz. For 2013 it gives a calibrator-free flux scale.
-- **Recommendation (interim):** calibrate each channel with the nearest
-  calibrator scan that has it, and set the flux scale of every 2013 image with
-  the Oberoi method on ≈10 λ baselines. Whether a far calibrator through
-  P-AIRCARS's own step is good enough for the other channels, the second form
-  of the full test decides.
+  standard run to 0–15 % at 108, 160 and 217 MHz. Scaled to it, the 440-day
+  images look like the standard run. P-AIRCARS already computes this flux,
+  but on longer baselines where the Sun is resolved: 1.9 times too low at
+  217 MHz.
+- **Recommendation:** give P-AIRCARS, through its own calibrator step, the
+  nearest calibrator scan that has each channel, even months away (needs the
+  24 h limit lifted), and scale every image to the Oberoi flux of its own
+  data on ≈10 λ baselines. A calibrator within about a week needs no scaling.
 
 ## 1. What the archive has
 
@@ -242,7 +245,7 @@ What this shows:
   now stops at either line (24 Dec 2026). In the quiet-Sun archive only 2 of
   96 runs show a second start, and neither was damaged.
 
-### Full test, second form: calibrator through P-AIRCARS's own step (running)
+### Full test, second form: calibrator through P-AIRCARS's own step (24 December 2026)
 
 `scripts/calculon/qs2013/calpath-test.sbatch`, submitted 24 December 2026 as
 array 429839 on André's go. The calibrator now goes through P-AIRCARS's own
@@ -260,7 +263,56 @@ and the controller are not touched. The log of d7 shows "Starting basic
 calibration subflow for calibrator OBSID: 1133571896", so the far calibrator
 is used, not dropped.
 
-Results follow when the runs are done.
+All 9 runs finished on the first try (1.4–1.8 h each), with 56 images each
+and the calibrator tables of the intended scan in their output.
+
+![Images of the second form](../figures/quiet2013/fulltest_calpath.png)
+
+Median over the 28 images, ratio to the standard run:
+
+| band | variant | total flux | peak T_B | DR (standard run) | correlation | tiles dropped by self-cal (of 16 beyond 1 km) |
+|---|---|---|---|---|---|---|
+| 108 MHz | standard run | | | 677 | | 15 (9) |
+| | near | ×1.00 | ×1.00 | 699 | 1.000 | 15 (9) |
+| | d7 | ×1.00 | ×1.00 | 701 | 1.000 | 14 (9) |
+| | d440 | ×1.45 | ×1.45 | 630 | 0.999 | 17 (9) |
+| | none (first form) | ×0.91 | ×0.75 | 1235 | 0.987 | 58 (16) |
+| 160 MHz | standard run | | | 740 | | 14 (10) |
+| | near | ×1.00 | ×1.00 | 742 | 1.000 | 14 (10) |
+| | d7 | ×1.06 | ×1.07 | 554 | 1.000 | 17 (12) |
+| | d440 | ×2.61 | ×2.17 | 209 | 0.992 | 28 (15) |
+| | none | ×1.19 | ×0.81 | 1726 | 0.968 | 72 (16) |
+| 217 MHz | standard run | | | 1301 | | 3 (3) |
+| | near | ×1.00 | ×1.00 | 1291 | 1.000 | 3 (3) |
+| | d7 | ×1.00 | ×0.99 | 1270 | 1.000 | 3 (3) |
+| | d440 | ×1.23 | ×1.10 | 349 | 0.977 | 8 (7) |
+| | none | ×0.92 | ×0.60 | 1288 | 0.992 | 47 (16) |
+
+![Tiles used by the self-calibration at 108 MHz, second form](../figures/quiet2013/fulltest_tiles_108MHz_calpath.png)
+
+What this shows:
+
+- The control works: the same-day calibrator through the private copy gives
+  the standard run again (flux ×1.00, correlation 1.000). Lifting the limit
+  changes nothing else.
+- A calibrator 7 days away gives the same images as the same-day one in all
+  three bands (flux within 6 %, correlation 1.000, same tiles kept).
+- A calibrator 440 days away gives the right structure (correlation
+  0.977–0.999) and keeps most far tiles, but the brightness is wrong: ×1.45,
+  ×2.61 and ×1.23, and the two channels of a pair disagree (at 160 MHz 1.75
+  and 2.86 times the Oberoi flux). DR is 3–4 times lower at 160 and 217 MHz.
+- No calibrator at all loses the far tiles and the detail at 108 and 160 MHz.
+- So the first form's blur came from applying the bandpass outside
+  P-AIRCARS, not from the calibrator's distance.
+
+Scaled to the Oberoi flux of its own data (Section 3), each channel
+separately, the 440-day images look like the standard run:
+
+![Hyd A 440 days away, as made and scaled to the Oberoi flux](../figures/quiet2013/oberoi_rescale_d440.png)
+
+After scaling, the peak T_B is 0.99, 1.04 and 1.21 MK against 1.02, 0.90 and
+1.49 MK in the standard run. The difference left is the 0–15 % by which the
+standard run itself differs from the Oberoi flux.
 
 ## 3. Flux scale without a calibrator (Oberoi et al. 2017)
 
@@ -363,12 +415,14 @@ self-calibration threw out every tile beyond 1 km (Section 2).
    already accepts several calibrators and uses each for its overlapping
    channels. This calibrates a median 8 of 24 channels per day in set A and
    18 in set B, with calibrators 5–30 h away.
-2. **The other channels:** a calibrator further away through P-AIRCARS's own
-   calibrator step (24 h limit lifted), or self-calibration only. The second
-   form of the full test decides. Not the first form's way (bandpass applied
-   outside P-AIRCARS): it blurs the images at 108 and 160 MHz whatever the
-   calibrator. Channels 186/187 (set A) and 187/188 (set B) have no calibrator
-   within a month.
+2. **The other channels:** a calibrator further away, through P-AIRCARS's
+   own calibrator step (24 h limit lifted). Within about a week it gives the
+   same images as a same-day one. Months away it gives the right structure
+   but a wrong brightness, which point 3 fixes. Not self-calibration only (it
+   loses the far tiles at 108 and 160 MHz), and not the first form's way
+   (bandpass applied outside P-AIRCARS: blurred whatever the calibrator).
+   Channels 186/187 (set A) and 187/188 (set B) have no calibrator within a
+   month.
 3. **Flux scale:** for every 2013 image, compute the Oberoi flux from its own
    data on baselines of about 10 wavelengths and scale the image to it (as
    AIRCARS did). On 1 December 2015 this matches the same-day calibrator to
@@ -381,8 +435,7 @@ self-calibration threw out every tile beyond 1 km (Section 2).
 
 What this needs:
 
-- The result of the second form (running, about 8–11 h).
-- Lifting the 24 h limit for good, if the far calibrators work: a change to
+- Lifting the 24 h limit for good: a change to
   P-AIRCARS, which is others' code. André reviews it and decides whether to
   propose it to the developers.
 - The Oberoi flux on ≈10 λ baselines as a pipeline step (our own script,
@@ -404,6 +457,7 @@ What this needs:
 | snapshot test | `scripts/calculon/qs2013/snap-test.sbatch`, `snap_cal.py`, `snap_metrics.py` |
 | full test, first form | `scripts/calculon/qs2013/full-test.sbatch`, `full_metrics.py` → `configs/quiet/calibrators_2013_fulltest_images.csv` |
 | full test, second form | `scripts/calculon/qs2013/calpath-test.sbatch`, `paircars-calmax-setup.sbatch` |
+| Oberoi scaling figure | `scripts/qs2013/oberoi_rescale_figure.py` |
 | tiles kept by self-calibration | `scripts/calculon/qs2013/selfcal_tiles.py`, `scripts/qs2013/tiles_figure.py` |
 | Oberoi flux | `scripts/calculon/qs2013/oberoi_short.py`, `oberoi-short.sbatch`, `scripts/qs2013/oberoi_compare.py` → `configs/quiet/calibrators_2013_oberoi_flux.csv` |
 | figures | `scripts/qs2013/figures.py`, `snap_figure.py`, `fulltest_figure.py`, `tiles_figure.py`, `oberoi_compare.py` → `figures/quiet2013/` |

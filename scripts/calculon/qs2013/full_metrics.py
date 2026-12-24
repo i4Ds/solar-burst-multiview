@@ -19,7 +19,8 @@ from astropy.io import fits
 OUT = f"/scratch/{os.environ['USER']}/paircars/out"
 SUB = "20151201/1132976944_target/imagedir_f_1.28_t_10.0_pol_IQUV_w_briggs_0.0*/final_hpcs"  # no _qs suffix if the watcher gave up early
 RUNS = [("reference", "qs2_1132976944_ch{}")] + [
-    (v, f"qs2013_{v}_ch{{}}") for v in ("near", "d7", "d440", "none")]
+    (v, f"qs2013_{v}_ch{{}}") for v in ("near", "d7", "d440", "none")] + [
+    (f"cal_{v}", f"qs2013cal_{v}_ch{{}}") for v in ("near", "d7", "d440")]  # second form (calpath-test.sbatch)
 PAIRS = ["84-85", "125-126", "169-170"]
 K_B, C, JY = 1.380649e-23, 299792458.0, 1e-26
 
