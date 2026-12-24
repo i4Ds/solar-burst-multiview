@@ -1,11 +1,25 @@
-# P-AIRCARS pull requests (draft)
+# P-AIRCARS pull requests
 
-Not sent. Five local branches in `~/Projects/P-AIRCARS`, each based on
-his current master, `cb89ca6` (17 Dec 2026). Nothing has been pushed.
+The fork is [i4Ds/P-AIRCARS](https://github.com/i4Ds/P-AIRCARS) (moved from
+ACsillaghy/P-AIRCARS on 24 Dec 2026). Its `master` follows upstream
+(devojyoti96/P-AIRCARS). Every branch below is based on upstream master
+`19827d8` (19 Dec 2026) and is pushed to the fork. A pull request to upstream
+is opened only after André has read it.
 
-The Slurm branch `upstream/slurm-fixes` was removed on 17 Dec 2026. His master
-of that day (`cb89ca6`) already reads the Prefect file from the data directory
-and registers the CPU-time plugin on Slurm workers.
+| # | Branch on i4Ds | Status |
+|---|---|---|
+| 1 | `calibration-fixes` | PR 8, open. Still merges cleanly into `19827d8` |
+| 2 | `cli-docs` | Not sent |
+| 3 | `keep-calibrator-flags` | Merged as PR 9 (`e95a2c0`, 19 Dec 2026) |
+| 4 | `timeranges-once` | Not sent |
+| 5 | `badants-both-antennas` | Not sent. Upstream `19827d8` (valid MWA tiles only) does not change `flag_badants` |
+| 6 | `fix-indentation` | Not sent. Needed: upstream master does not import without it |
+
+Not needed any more: the CPU-time plugin on Slurm workers (calculon patch
+`8323c74`) is registered by upstream since `cb89ca6`.
+
+The four branches 2, 4, 5, 6 and PR 8 merge together without conflict, and
+all modules then parse. They have not been run yet.
 
 Copy one title and one body into GitHub when you open that pull request.
 
@@ -20,7 +34,7 @@ channel.
 
 ## 1. Calibration
 
-Branch `upstream/calibration-fixes`, based on `cb89ca6`. Commits `fafc1a9`, `6c54c82`.
+Branch `calibration-fixes`, based on `cb89ca6`. Commits `fafc1a9`, `6c54c82`. Open as PR 8.
 
 **Title:** Keep self-cal and calibrator tables when polarisation is off
 
@@ -43,7 +57,7 @@ continues without using the bandpass tables that are already on disk.
 
 ## 2. Commands and the manual
 
-Branch `upstream/cli-docs`, based on `cb89ca6`. Commits `ccc08e7`, `72d6840`, `aa956ef`.
+Branch `cli-docs`, based on `19827d8`. Commits `017b35f`, `b472fe3`, `205f186`.
 
 **Title:** Make the commands match the manual
 
@@ -67,7 +81,7 @@ unless `--cpu_frac` and `--mem_frac` are set lower.
 
 ## 3. Calibrator flags
 
-Branch `upstream/keep-calibrator-flags`, based on `cb89ca6`. Commit `1d8a407`.
+Branch `keep-calibrator-flags`, based on `cb89ca6`. Commit `1d8a407`. Merged as PR 9.
 
 **Title:** Keep flags already set on the calibrator
 
@@ -103,7 +117,7 @@ radii). It was 1.27.
 
 ## 4. Time ranges built once
 
-Branch `upstream/timeranges-once`, based on `cb89ca6`. Commit `177d002`.
+Branch `timeranges-once`, based on `19827d8`. Commit `dafef17`.
 
 **Title:** Build the snapshot time ranges once, not once per time step
 
@@ -126,7 +140,7 @@ before, in the same order.
 
 ## 5. Broken tiles flagged on every baseline
 
-Branch `upstream/badants-both-antennas`, based on `cb89ca6`. Commit `63d5883`.
+Branch `badants-both-antennas`, based on `19827d8`. Commit `c34d160`.
 
 **Title:** flag_badants: flag a bad antenna as ANTENNA1 and as ANTENNA2
 
@@ -145,6 +159,20 @@ no existing flag was removed.
 
 The change reads `ANTENNA2` as well and flags rows where either antenna is
 bad.
+
+## 6. Indentation in the uv-taper code
+
+Branch `fix-indentation`, based on `19827d8`. Commit `b683b39`.
+
+**Title:** Fix tab/space indentation in calc_uvtaper and perform_imaging
+
+**Body:**
+
+`cb89ca6` mixed tabs and spaces in `utils/imaging.py` (`calc_uvtaper`) and
+`pipeline/do_imaging.py` (`perform_imaging`). Python stops on both files
+(TabError and IndentationError), so imaging cannot be imported. The change
+only replaces the tabs with spaces; with whitespace ignored, the diff is
+empty.
 
 ## Left out
 
