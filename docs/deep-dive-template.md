@@ -8,6 +8,18 @@ A one-line fix brought the ratio back to 0.99.
 
 Use this template whenever a result looks wrong and nobody knows why.
 
+**On the gallery from the first day.** Every deep dive has a page in the quiet-Sun
+gallery (i4Ds/mwa-quiet-sun), listed under "Deep dives" in the top bar and linked from
+each observation page it is about. When you start one, add it to `DIVES` in
+`scripts/deepdive_site.py` (slug, document, title, obsids, one-line finding). After every
+change to the document, run
+
+    python scripts/deepdive_site.py ~/Projects/mwa-quiet-sun
+
+and push the gallery the same day. When the finding changes, update the one-line finding
+and the observation page's figures and captions too. The gallery shows the current state
+only.
+
 ## 1. Pick the oddity and the check
 
 - Write down the oddity as one number that should be something else
