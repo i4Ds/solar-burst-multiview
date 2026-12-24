@@ -116,12 +116,17 @@ def fetch_goes(days: list[str], goes_dir: Path) -> None:
             continue
         tr = a.Time(f"{d[:4]}-{d[4:6]}-{d[6:]} 00:00", f"{d[:4]}-{d[4:6]}-{d[6:]} 23:59")
         for res in ("avg1m", "flx1s"):
-            for attempt in range(3):          # NOAA's archive answers 503 now and then
-                r = Fido.search(tr, a.Instrument.xrs, a.goes.SatelliteNumber(15), a.Resolution(res))
-                got = Fido.fetch(r, path=str(goes_dir / "{file}"), progress=False)
-                if not got.errors:
-                    break
-                time.sleep(30)
+            for attempt in range(5):          # NOAA's archive answers 503 now and then
+                try:
+                    r = Fido.search(tr, a.Instrument.xrs, a.goes.SatelliteNumber(15), a.Resolution(res))
+                    got = Fido.fetch(r, path=str(goes_dir / "{file}"), progress=False)
+                    if not got.errors:
+                        break
+                except Exception as e:  # noqa: BLE001
+                    print(f"GOES {d} {res}: {type(e).__name__}: {e}")
+                time.sleep(60)
+            else:
+                print(f"GOES {d} {res}: not available after 5 tries; figure without it")
 
 
 def classes(ax):
