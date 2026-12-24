@@ -1,4 +1,4 @@
-# Calibrating the 42 quiet-Sun days of 2013 (22 December 2026)
+# Calibrating the 42 quiet-Sun days of 2013 (22–24 December 2026)
 
 The noon quiet-Sun list (`configs/quiet/quiet_noon_2013_2015.csv`) has 42 days
 in 2013 (project G0002, MWA Phase I). None has a calibrator with the same
@@ -20,19 +20,25 @@ the bandpass is over days and months, and recommends a way to calibrate 2013.
   tile amplitude and 4–21° in tile phase.
 - **Bandpass over months:** across 3 weeks to 17 months, tile amplitudes still
   agree to 3–12 %, but tile phases scatter by 31–110° (random phases: 133°).
-- **Self-calibration without a calibrator:** P-AIRCARS has this path
-  (`--no_basic_cal`); our CASA remake has none. One P-AIRCARS run without a
-  calibrator (2025 Phase III data, 2 October 2026) did not apply its
-  self-calibration solutions.
-- **Recommendation:** calibrate each channel with the nearest calibrator scan
-  that has it (P-AIRCARS already takes several calibrators, each for its own
-  channels), and let the solar self-calibration fix the phases. Use a calibrator
-  days or months away only for channels nobody observed nearby. Before
-  self-calibration, a bandpass 7 days away gives 4–5 times lower dynamic range
-  than a same-day one, and one more than a year away 10–20 times lower. The
-  full P-AIRCARS test on 1 December 2015, which tells whether self-calibration
-  makes up for this, did not run (memory and a node failure); it is fixed and
-  waits for André's go.
+- **Full test, first form (bandpass applied outside P-AIRCARS):** at 217 MHz
+  every calibrator, and no calibrator, gives images like the standard run. At
+  108 and 160 MHz every variant is blurred, the same-day calibrator included:
+  on this path the self-calibration throws out all 16 tiles beyond 1 km. So
+  this form cannot judge the far calibrators against the standard run. Why
+  P-AIRCARS drops the far tiles here is not confirmed.
+- **Full test, second form (calibrator through P-AIRCARS's own step, 24 h
+  limit lifted in a private copy):** running on calculon (9 runs).
+- **Flux scale without a calibrator:** the Oberoi et al. 2017 method (short
+  baselines, sky model, known tile beam) gives the Sun's flux from the raw
+  data. With the paper's baselines (≈10 wavelengths) it agrees with the
+  standard run to 0–15 % at 108, 160 and 217 MHz. P-AIRCARS already computes
+  it, but on longer baselines where the Sun is resolved: 1.9 times too low at
+  217 MHz. For 2013 it gives a calibrator-free flux scale.
+- **Recommendation (interim):** calibrate each channel with the nearest
+  calibrator scan that has it, and set the flux scale of every 2013 image with
+  the Oberoi method on ≈10 λ baselines. Whether a far calibrator through
+  P-AIRCARS's own step is good enough for the other channels, the second form
+  of the full test decides.
 
 ## 1. What the archive has
 
@@ -161,53 +167,164 @@ What this shows:
   from the far bandpass reaches the same-day result is what the full test
   measures.
 
-### Full test (array job 427439, 22 December 2026): did not run
+### Full test, first form: bandpass applied outside P-AIRCARS (23–24 December 2026)
 
 `scripts/calculon/qs2013/full-test.sbatch`: 1 December 2015 Sun (1132976944),
-recipe v2 options, pairs 84-85, 125-126, 169-170, four variants:
+recipe v2 options, pairs 84-85 (108 MHz), 125-126 (160 MHz), 169-170
+(217 MHz), four variants. P-AIRCARS refuses any calibrator more than 24 h from
+the target (`master_flow.py`, `abs(cal_obsid - target_obsid) < 24 * 3600`), so
+in this form our own script divides the Sun data by the calibrator bandpass,
+and P-AIRCARS then runs with `--no_basic_cal` (self-calibration only).
 
-| variant | bandpass applied before P-AIRCARS | P-AIRCARS |
-|---|---|---|
-| near | Cen A, same day (−2.8 h) | `--no_basic_cal` |
-| d7 | Cen A 8 Dec 2015 (+7 days) | `--no_basic_cal` |
-| d440 | Hyd A 17 Sep 2014 (−440 days) | `--no_basic_cal` |
-| none | none | `--no_basic_cal` |
+| variant | bandpass applied before P-AIRCARS |
+|---|---|
+| near | Cen A, same day (−2.8 h), the same scan the standard run uses |
+| d7 | Cen A 8 Dec 2015 (+7 days) |
+| d440 | Hyd A 17 Sep 2014 (−440 days) |
+| none | none |
 
-The reference is the existing recipe-v2 run with Cen A (`qs2_1132976944_ch*`).
-`near` checks that applying the bandpass outside P-AIRCARS gives the same
-result. Compare peak T_B, total flux, dynamic range and the tests of
-`solarburst.qa`.
+The reference is the standard run (`qs2_1132976944_ch*`): the same Cen A scan,
+but through P-AIRCARS's own calibrator step. `near` is the control: it should
+reproduce the reference.
 
-Why outside P-AIRCARS: P-AIRCARS drops any calibrator more than 24 h from the
-target (`master_flow.py`, `abs(cal_obsid - target_obsid) < 24 * 3600`).
+The first submission (427439, 22 Dec) ran out of memory and lost three tasks
+to a node failure. After the fixes (bandpass applied in blocks of 100,000 rows,
+16 GB, atomic write, input from the surviving full-scan copies) it ran as
+427973/427978. Three runs were then overwritten by a second P-AIRCARS start
+(see below) and were run again (429089–429092).
 
-None of the 12 tasks produced an image:
+![Images of the first form](../figures/quiet2013/fulltest_outside.png)
 
-| tasks | what happened | cause |
-|---|---|---|
-| 0–8 (near, d7, d440) | killed after 47 s | out of memory: applying the bandpass read the whole scan (4.8 million rows, about 10 GB of visibilities) at once into an 8 GB job |
-| 9 (none, 84-85) | P-AIRCARS job failed after 0 s, no result | node `calc-c-007` failed at 15:09:51; 36 jobs started on it in that second all failed (exit 0:53) |
-| 10–11 (none, 125-126 and 169-170) | data copy failed after 0 s | same node failure |
+Median over the 28 images (10 s each, 4.6 min), ratio to the standard run:
 
-Fixes, ready but not submitted:
+| band | variant | total flux | peak T_B | DR (standard run) | correlation with the standard image |
+|---|---|---|---|---|---|
+| 108 MHz | near | ×1.42 | ×1.19 | 1011 (677) | 0.988 |
+| | d7 | ×1.33 | ×1.12 | 1101 (677) | 0.990 |
+| | d440 | ×1.87 | ×1.53 | 1203 (677) | 0.987 |
+| | none | ×0.91 | ×0.75 | 1235 (677) | 0.987 |
+| 160 MHz | near | ×0.53 | ×0.46 | 1282 (740) | 0.993 |
+| | d7 | ×0.54 | ×0.48 | 1252 (740) | 0.992 |
+| | d440 | ×0.01 | ×0.01 | 18 (740) | 0.754 |
+| | none | ×1.19 | ×0.81 | 1726 (740) | 0.968 |
+| 217 MHz | near | ×1.10 | ×0.91 | 1572 (1301) | 0.999 |
+| | d7 | ×1.07 | ×0.91 | 1570 (1301) | 0.999 |
+| | d440 | ×1.28 | ×0.88 | 472 (1301) | 0.988 |
+| | none | ×0.92 | ×0.60 | 1288 (1301) | 0.992 |
 
-- `snap_cal.py` applies the bandpass in blocks of 100,000 rows. On 30 s of
-  data it gives the same result as before (largest difference 1e-7 of the
-  peak, same flags). Job memory raised to 16 GB.
-- The calibrated copy is written to a temporary name and renamed when done,
-  so a killed run never leaves an uncalibrated copy that a rerun would take
-  as calibrated. The partial copies of 427439 have to be deleted first.
-- The quiet-Sun controller deleted the raw 1 December 2015 pair data on
-  22 December at 15:45 (its cleanup step, `controller.py` line 630). The
-  three uncalibrated full-scan copies made by the `none` tasks survive
-  (582 time steps, 291 s each) and are now the input.
+What this shows:
 
-Cost: 12 P-AIRCARS runs. The controller's self-calibration runs on this day
-took 2.5–3.7 h per pair, so at 4 at a time the test takes about 8–11 h.
-24 copies of 4.2 GB on `/scratch` (39 TB free). Data and tables are all on
-calculon; no ASVO request.
+- At 217 MHz every variant looks like the standard run, the far calibrators
+  and no calibrator included (correlation 0.988–0.999).
+- At 108 and 160 MHz every variant is blurred, `near` included. The restoring
+  beam is 15′ (near, d7 at 108 MHz) against 4.8′ in the standard run, and
+  8–26′ against 3.5′ at 160 MHz.
+- The cause is in the self-calibration tables: on this path it throws out
+  every tile beyond 1 km. At 108 MHz the standard run drops 15 of 128 tiles
+  (9 of the 16 beyond 1 km), `near` 58 and `d7` 57 (16 of 16). At 160 MHz
+  none drops 72, d7 44 (standard run 14). At 217 MHz `near` drops 22 (16 of
+  16; standard run 3).
 
-## 3. Test (b): solar self-calibration without a calibrator
+![Tiles used by the self-calibration at 108 MHz](../figures/quiet2013/fulltest_tiles_108MHz_outside.png)
+
+- So the first form handicaps every calibrator in the same way. It compares
+  the calibrators with each other, not with the standard run. Why P-AIRCARS
+  throws out the far tiles on this path is not confirmed.
+- d440 at 160 MHz failed: its first P-AIRCARS start was cancelled by the
+  watchdog while self-calibration was still running, and one of its two
+  channels kept only partial tables.
+- Watchdog bug found on the way: `burst_series.sh` waited for "P-AIRCARS
+  execution is finished", which upstream P-AIRCARS never writes (it ends with
+  "pipeline is successfully executed"). After a finished run whose jobs hung,
+  the watchdog cancelled it and started P-AIRCARS again; that second start
+  crashed in self-calibration (`flows.py` line 813) and imaged without
+  solutions over the good images. This hit 3 of the 12 runs. `burst_series.sh`
+  now stops at either line (24 Dec 2026). In the quiet-Sun archive only 2 of
+  96 runs show a second start, and neither was damaged.
+
+### Full test, second form: calibrator through P-AIRCARS's own step (running)
+
+`scripts/calculon/qs2013/calpath-test.sbatch`, submitted 24 December 2026 as
+array 429839 on André's go. The calibrator now goes through P-AIRCARS's own
+calibrator step, exactly as in the quiet-Sun controller; only the calibrator
+date changes: near (same day, control), d7 (+7 days), d440 (−440 days), the
+same three pairs.
+
+This needs P-AIRCARS to accept a calibrator more than 24 h away. A private
+copy does that: `~/paircars/P-AIRCARS-qs2013` (local branch `qs2013-calmax`
+of the shared clone, never pushed), with one change in `master_flow.py`
+(limit 1000 days instead of 24 h), installed in its own conda env
+(`paircars_qs2013_env`, a clone of `paircars_up_env`;
+`scripts/calculon/qs2013/paircars-calmax-setup.sbatch`). The shared install
+and the controller are not touched. The log of d7 shows "Starting basic
+calibration subflow for calibrator OBSID: 1133571896", so the far calibrator
+is used, not dropped.
+
+Results follow when the runs are done.
+
+## 3. Flux scale without a calibrator (Oberoi et al. 2017)
+
+Two papers from the same group bear on 2013 (in André's Zotero library):
+
+- Oberoi, Sharma & Rogers 2017 (Solar Phys 292:75) get the Sun's total flux
+  from the normalised cross-correlation of a short baseline, a sky model
+  (Haslam 408 MHz) and the known MWA tile beam, receiver and ground
+  temperatures. It needs no calibrator and does not depend on the tile gains.
+  They show it on G0002 data of 3 September 2013, the same Phase I set-up as
+  our 2013 days.
+- Mohan & Oberoi 2017 (Solar Phys 292:168, AIRCARS, the ancestor of
+  P-AIRCARS) scale their images to that flux. Their calibrator was 9 h from
+  the Sun; the tile amplitudes came from the Sun itself, assuming identical
+  tiles, followed by phase self-calibration.
+
+P-AIRCARS already computes the Oberoi flux in every run (its "dynamic
+spectrum", `paircars/utils/ds_utils.py`). On 1 December 2015 it uses three
+baselines of 55–71 m (Tile011 to Tile012/013/014: the first three under
+about 100 m in the data, not the shortest). At 217 MHz that is 39–52
+wavelengths, where the Sun is partly resolved, and P-AIRCARS does not
+correct for that (the paper does, Section 3.6). The paper used baselines of
+about 10 wavelengths.
+
+Test: the same P-AIRCARS code with its baseline choice replaced at run time
+(`scripts/calculon/qs2013/oberoi_short.py`, no P-AIRCARS file changed), for
+the six shortest baselines (8 m) and for the six closest to 10 wavelengths
+(28 m at 108 MHz, 19 m at 160, 14 m at 217). Each estimate is divided by the
+part of the Sun's flux its baselines see, taken from the shape of the
+standard image (`scripts/qs2013/oberoi_compare.py`). Compared with the total
+flux within 2 R☉ in every test image.
+
+![Sun total flux from each calibration choice against the Oberoi flux](../figures/quiet2013/flux_spectrum_oberoi.svg)
+
+Image flux divided by the Oberoi flux (medians over 4.6 min):
+
+| baselines | 108 MHz standard / none | 160 MHz standard / none | 217 MHz standard / none |
+|---|---|---|---|
+| ≈10 λ (as in the paper) | 1.00 / 0.92 | 0.88 / 1.05 | 1.15 / 1.05 |
+| 8 m (shortest) | 0.70 / 0.65 | 0.85 / 1.02 | 1.08 / 0.98 |
+| 55–71 m (P-AIRCARS), corrected | 1.01 / 0.93 | 1.04 / 1.25 | 1.88 / 1.72 |
+
+Oberoi flux with ≈10 λ baselines: 3.0, 5.9 and 8.8 SFU at 108, 160 and
+217 MHz (the paper, September 2013: 1.7–2.6 SFU at 103–117 MHz, 4.9 at 148,
+11.3 at 213).
+
+What this shows:
+
+- With the paper's baselines, the calibration-free flux agrees with the
+  standard run (same-day calibrator) to 0–15 % in all three bands, and with
+  the no-calibrator run to 5–8 %.
+- The baseline choice matters. P-AIRCARS's own value is 1.9 times too low at
+  217 MHz even after the correction. The 8 m baselines give 40 % more than
+  the standard run at 108 MHz. Why is not confirmed; on 8 m baselines
+  (2.9 wavelengths at 108 MHz) the galactic emission that the sky model has to
+  remove is large.
+- For 2013 this gives a flux scale that does not depend on any calibrator:
+  scale each image to the Oberoi flux of its own data, as AIRCARS did. It
+  needs only the visibilities of a few short baselines and the
+  autocorrelations, which every 2013 observation has.
+- It fixes the flux scale only, not the image quality: the no-calibrator run
+  has the right flux at 108 MHz but is blurred.
+
+## 4. Test (b): solar self-calibration without a calibrator
 
 What the code does (P-AIRCARS `ddd88cb` + our patches, read on 22 Dec 2026):
 
@@ -234,27 +351,42 @@ Earlier evidence: one P-AIRCARS run without a calibrator, 28 February 2025
 reported "not successful", and the image was made without any solution.
 Phase I and Phase III differ, so this does not decide the 2013 case.
 
-The `none` variant of the full test is test (b).
+The `none` variant of the full test is test (b). On 1 December 2015 it
+self-calibrated and imaged in all three bands. Its flux is within 5–8 % of the
+Oberoi flux (Section 3), but at 108 and 160 MHz its images are blurred: the
+self-calibration threw out every tile beyond 1 km (Section 2).
 
-## 4. Recommendation for 2013
+## 5. Recommendation for 2013
 
 1. **Nearest calibrator per channel (option c).** For every 2013 day, give
    P-AIRCARS the calibrator scans within ±24 h that cover its channels. It
    already accepts several calibrators and uses each for its overlapping
    channels. This calibrates a median 8 of 24 channels per day in set A and
    18 in set B, with calibrators 5–30 h away.
-2. **The other channels:** a calibrator further away, applied before P-AIRCARS
-   as in the test (Section 2), or self-calibration only. Which of the two,
-   the full test decides. Channels 186/187 (set A) and 187/188 (set B) have no
-   calibrator within a month.
-3. **Not recommended:** one far same-channel calibrator for whole days. For
-   set A it does not exist. For set B (`3C444_picket` or `HydA_picket`, 5–6 months) the tile
-   phases from it would be mostly wrong, and a 3C444 bandpass can carry the
-   Sun (Section 2).
+2. **The other channels:** a calibrator further away through P-AIRCARS's own
+   calibrator step (24 h limit lifted), or self-calibration only. The second
+   form of the full test decides. Not the first form's way (bandpass applied
+   outside P-AIRCARS): it blurs the images at 108 and 160 MHz whatever the
+   calibrator. Channels 186/187 (set A) and 187/188 (set B) have no calibrator
+   within a month.
+3. **Flux scale:** for every 2013 image, compute the Oberoi flux from its own
+   data on baselines of about 10 wavelengths and scale the image to it (as
+   AIRCARS did). On 1 December 2015 this matches the same-day calibrator to
+   0–15 %. P-AIRCARS's built-in value uses longer baselines and is not good
+   enough at 217 MHz.
+4. **Not recommended:** one far same-channel calibrator for whole days. For
+   set A it does not exist. For set B (`3C444_picket` or `HydA_picket`, 5–6
+   months) the tile phases from it would be mostly wrong, and a 3C444
+   bandpass can carry the Sun (Section 2).
 
 What this needs:
 
-- André's go for the full test (12 P-AIRCARS runs on calculon, about 8–11 h).
+- The result of the second form (running, about 8–11 h).
+- Lifting the 24 h limit for good, if the far calibrators work: a change to
+  P-AIRCARS, which is others' code. André reviews it and decides whether to
+  propose it to the developers.
+- The Oberoi flux on ≈10 λ baselines as a pipeline step (our own script,
+  `oberoi_short.py`, around P-AIRCARS's code).
 - ASVO conversions of the nearby calibrator scans (about 45 GB each in the
   archive, AOFlagger off), only after André's go, at most 3 jobs at a time.
   A day needs 1–8 scans. They are not on André's drive.
@@ -270,5 +402,8 @@ What this needs:
 | bandpass tables → npz (calculon) | `scripts/calculon/qs2013/bpass_collect.py` |
 | bandpass comparison | `scripts/qs2013/bpass_stability.py`, `configs/quiet/calibrators_2013_bandpass_pairs.csv` |
 | snapshot test | `scripts/calculon/qs2013/snap-test.sbatch`, `snap_cal.py`, `snap_metrics.py` |
-| full test | `scripts/calculon/qs2013/full-test.sbatch` |
-| figures | `scripts/qs2013/figures.py`, `scripts/qs2013/snap_figure.py` → `figures/quiet2013/` |
+| full test, first form | `scripts/calculon/qs2013/full-test.sbatch`, `full_metrics.py` → `configs/quiet/calibrators_2013_fulltest_images.csv` |
+| full test, second form | `scripts/calculon/qs2013/calpath-test.sbatch`, `paircars-calmax-setup.sbatch` |
+| tiles kept by self-calibration | `scripts/calculon/qs2013/selfcal_tiles.py`, `scripts/qs2013/tiles_figure.py` |
+| Oberoi flux | `scripts/calculon/qs2013/oberoi_short.py`, `oberoi-short.sbatch`, `scripts/qs2013/oberoi_compare.py` → `configs/quiet/calibrators_2013_oberoi_flux.csv` |
+| figures | `scripts/qs2013/figures.py`, `snap_figure.py`, `fulltest_figure.py`, `tiles_figure.py`, `oberoi_compare.py` → `figures/quiet2013/` |

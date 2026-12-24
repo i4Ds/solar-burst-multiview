@@ -57,6 +57,10 @@ TRANGE=$(python -c "import json;print(json.load(open('$Q/derive.json'))['pairs']
 OPTS=$(python -c "import yaml;print(' '.join(yaml.safe_load(open('$HOME/mwa/qs/bin/configs/quiet/recipe.yaml'))['paircars']['options'].split()))")
 jd=/scratch/$USER/qs/jobs/${SLURM_JOB_ID}_qs2013_$VARIANT; mkdir -p $jd
 cp ~/mwa/qs/bin/burst_series.sh ~/mwa/qs/bin/paircars_submit.py $jd/
+# burst_series.sh must stop at upstream's end line "pipeline is successfully executed". Before
+# the fix of 24 Dec 2026 it waited only for "P-AIRCARS execution is finished", restarted finished
+# runs, and the restart imaged without solutions over the good images (427973/427978: 3 of 12).
+grep -q "pipeline is successfully executed" $jd/burst_series.sh || { echo "burst_series.sh lacks the upstream end line"; exit 1; }
 env NO_NOTIFY=1 SUN=$SUNOBS SRC_MS=$MS METAFITS=$Q/raw/$SUNOBS.metafits \
   TAG=qs2013_${VARIANT}_ch$PAIR LABEL=qs TRANGE="$TRANGE" TRES=10 DATEDIR=20151201 \
   PC_OPTIONS="$OPTS" CAL= CALDIR= EXTRA=--no_basic_cal SILENT_MIN=120 \
