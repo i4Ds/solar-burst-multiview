@@ -60,6 +60,10 @@ source ~/paircars/env.sh >/dev/null 2>&1
 # then hangs until the wall time (1449551392 ch 146/167/173, all on calc-c-005). When the main log
 # is silent for SILENT_MIN minutes the jobs are cancelled and P-AIRCARS is started once more.
 SILENT_MIN=${SILENT_MIN:-120}
+# End of a run: older P-AIRCARS logs "P-AIRCARS execution is finished", upstream since ddd88cb
+# "pipeline is successfully executed". Matching only the first made the watchdog restart finished
+# runs, and the restart overwrote good images with uncalibrated ones (24 Dec 2026, qs2013 test).
+DONE_RE="execution is finished|pipeline is successfully executed"
 # From a Slurm job (the quiet-Sun controller) submit through paircars_submit.py: it uses the
 # login-node Prefect server and never starts its own (19 Dec 2026; fix library F4).
 SUBMIT=run-mwa-paircars
@@ -86,17 +90,22 @@ for try in 1 2; do
   log "P-AIRCARS job $pid submitted (try $try)"
   mlog=$P/work/$TAG/main_paircars_$pid.log
   hung=
-  until grep -q "P-AIRCARS execution is finished" "$mlog" 2>/dev/null; do
-    squeue -M calc-cpu -h -n "paircars_$pid" | grep -q . || { sleep 120; grep -q "execution is finished" "$mlog" 2>/dev/null || break; }
+  until grep -qE "$DONE_RE" "$mlog" 2>/dev/null; do
+    squeue -M calc-cpu -h -n "paircars_$pid" | grep -q . || { sleep 120; grep -qE "$DONE_RE" "$mlog" 2>/dev/null || break; }
     if [[ -f $mlog && -n $(find "$mlog" -mmin +"$SILENT_MIN") ]]; then
       hung=1; log "P-AIRCARS log silent for $SILENT_MIN min (hung worker?): cancelling job $pid"
       scancel -M calc-cpu -n "paircars_$pid"; sleep 60; break
     fi
     sleep 120
   done
+  # A finished run can leave jobs hanging; cancel them so they are not taken for a crash (24 Dec 2026)
+  if grep -qE "$DONE_RE" "$mlog" 2>/dev/null; then
+    squeue -M calc-cpu -h -n "paircars_$pid" | grep -q . && { log "run $pid finished; cancelling its leftover jobs"; scancel -M calc-cpu -n "paircars_$pid"; }
+    break
+  fi
   [[ -z $hung ]] && break
 done
-res=$(grep -oE "execution is finished: [A-Za-z]+" "$mlog" | tail -1)
+res=$(grep -oE "execution is finished: [A-Za-z]+|pipeline is successfully executed" "$mlog" | tail -1)
 log "P-AIRCARS: ${res:-ended without a result line}"
 img=$(ls -d "$T"/imagedir_*_w_briggs_0.0 2>/dev/null | head -1)
 # an earlier ${img}_$LABEL (e.g. an empty failed attempt) goes aside first: mv would put the new
