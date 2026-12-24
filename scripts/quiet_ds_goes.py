@@ -17,7 +17,8 @@ Figure (SVG with real text, PNG):
   3. MWA dynamic spectrum, flux density, every coarse-channel pair in an equal
      band labelled with its frequencies (the 24 channels are spread over
      80-240 MHz in 12 groups; a linear frequency axis would be mostly empty).
-  4. MWA light curves: each band's flux over its scan median.
+  4. MWA light curves: per band, the median over its channels of each channel's flux
+     over its scan median (robust to one channel with interference).
 
   python scripts/quiet_ds_goes.py <obsid> <ds folder or glob> <out_stem> [--goes <dir>]
 
@@ -210,7 +211,10 @@ def plot(obsid: str, title: str, chans, goes_dir: Path, out: Path) -> None:
         if not sel:
             continue
         n = min(len(c[1]) for c in sel)
-        lc = np.nanmean(np.vstack([np.nanmean(c[2][:, :n], axis=0) for c in sel]), axis=0)
+        # median over every fine channel of the band, each over its own median: one channel
+        # with narrowband interference (132.075 MHz on 12 Jul 2014, 11x) does not show as a burst
+        rows = np.vstack([c[2][:, :n] / np.nanmedian(c[2][:, :n], axis=1, keepdims=True) for c in sel])
+        lc = np.nanmedian(rows, axis=0)
         ax4.plot(sel[0][1][:n], lc / np.nanmedian(lc), color=col, lw=0.9, label=f"{lo}–{hi} MHz")
     ax4.axhline(1, color="0.7", lw=0.6)
     ax4.set_ylabel("flux / median")
@@ -218,7 +222,7 @@ def plot(obsid: str, title: str, chans, goes_dir: Path, out: Path) -> None:
     ax4.set_xlim(tnum(t0), tnum(t1))
     ax4.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M:%S"))
     ax4.set_xlabel(f"UT, {t0:%d %b %Y}")
-    ax4.set_title("MWA light curves (mean of the channels in each band)", fontsize=9, loc="left")
+    ax4.set_title("MWA light curves (median over the channels in each band)", fontsize=9, loc="left")
 
     fig.suptitle(title, x=0.06, ha="left", fontsize=11)
     for ext in ("svg", "png"):
