@@ -1,0 +1,170 @@
+{
+ "108": {
+  "frames": 3375,
+  "of": 3552,
+  "sigma_map_K": 1135.0262451171875,
+  "beam_arcmin": [
+   3.58,
+   3.33
+  ],
+  "ours: >5\u03c3_map and >6\u03c3_time": {
+   "disc": 94,
+   "off": 91
+  },
+  "6\u03c3_map only": {
+   "disc": 185,
+   "off": 80
+  },
+  "6\u03c3_map only, cube \u00d7 \u22121 (noise)": {
+   "disc": 130,
+   "off": 76
+  }
+ },
+ "120": {
+  "frames": 3424,
+  "of": 3552,
+  "sigma_map_K": 1075.2698974609375,
+  "beam_arcmin": [
+   3.31,
+   3.09
+  ],
+  "ours: >5\u03c3_map and >6\u03c3_time": {
+   "disc": 88,
+   "off": 66
+  },
+  "6\u03c3_map only": {
+   "disc": 286,
+   "off": 58
+  },
+  "6\u03c3_map only, cube \u00d7 \u22121 (noise)": {
+   "disc": 243,
+   "off": 49
+  }
+ },
+ "133": {
+  "frames": 3424,
+  "of": 3552,
+  "sigma_map_K": 1111.379638671875,
+  "beam_arcmin": [
+   3.06,
+   2.85
+  ],
+  "ours: >5\u03c3_map and >6\u03c3_time": {
+   "disc": 81,
+   "off": 48
+  },
+  "6\u03c3_map only": {
+   "disc": 585,
+   "off": 43
+  },
+  "6\u03c3_map only, cube \u00d7 \u22121 (noise)": {
+   "disc": 573,
+   "off": 52
+  }
+ },
+ "145": {
+  "frames": 3423,
+  "of": 3552,
+  "sigma_map_K": 1128.1810302734375,
+  "beam_arcmin": [
+   2.86,
+   2.67
+  ],
+  "ours: >5\u03c3_map and >6\u03c3_time": {
+   "disc": 49,
+   "off": 53
+  },
+  "6\u03c3_map only": {
+   "disc": 1327,
+   "off": 68
+  },
+  "6\u03c3_map only, cube \u00d7 \u22121 (noise)": {
+   "disc": 1243,
+   "off": 40
+  }
+ },
+ "179": {
+  "frames": 3424,
+  "of": 3552,
+  "sigma_map_K": 698.59326171875,
+  "beam_arcmin": [
+   2.46,
+   2.29
+  ],
+  "ours: >5\u03c3_map and >6\u03c3_time": {
+   "disc": 110,
+   "off": 43
+  },
+  "6\u03c3_map only": {
+   "disc": 8220,
+   "off": 80
+  },
+  "6\u03c3_map only, cube \u00d7 \u22121 (noise)": {
+   "disc": 7796,
+   "off": 87
+  }
+ },
+ "197": {
+  "frames": 2801,
+  "of": 2960,
+  "sigma_map_K": 476.06097412109375,
+  "beam_arcmin": [
+   2.29,
+   2.12
+  ],
+  "ours: >5\u03c3_map and >6\u03c3_time": {
+   "disc": 21,
+   "off": 17
+  },
+  "6\u03c3_map only": {
+   "disc": 15123,
+   "off": 94
+  },
+  "6\u03c3_map only, cube \u00d7 \u22121 (noise)": {
+   "disc": 14080,
+   "off": 74
+  }
+ },
+ "217": {
+  "frames": 3403,
+  "of": 3552,
+  "sigma_map_K": 259.0433044433594,
+  "beam_arcmin": [
+   2.12,
+   1.96
+  ],
+  "ours: >5\u03c3_map and >6\u03c3_time": {
+   "disc": 166,
+   "off": 16
+  },
+  "6\u03c3_map only": {
+   "disc": 26526,
+   "off": 103
+  },
+  "6\u03c3_map only, cube \u00d7 \u22121 (noise)": {
+   "disc": 25174,
+   "off": 117
+  }
+ },
+ "240": {
+  "frames": 3400,
+  "of": 3552,
+  "sigma_map_K": 78.62966918945312,
+  "beam_arcmin": [
+   1.95,
+   1.81
+  ],
+  "ours: >5\u03c3_map and >6\u03c3_time": {
+   "disc": 676,
+   "off": 24
+  },
+  "6\u03c3_map only": {
+   "disc": 25855,
+   "off": 88
+  },
+  "6\u03c3_map only, cube \u00d7 \u22121 (noise)": {
+   "disc": 24126,
+   "off": 85
+  }
+ }
+}
