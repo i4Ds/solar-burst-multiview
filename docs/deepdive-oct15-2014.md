@@ -81,6 +81,12 @@ So the Sun was active during the scan, and both sources are near an active regio
 That the two sources are these regions is **not confirmed**: their offsets (330″, 400″)
 are in opposite directions, so they are not one position error of the whole map.
 
+The pipeline's GOES and dynamic-spectrum figure shows the same: the scan is in the
+long decay of an M2 flare from before midnight (GOES C8 at the scan), and there are
+bursts in every band throughout, up to 2.5 × the median at 70–100 MHz.
+
+![](../figures/quiet2014/oct15_deepdive/oct15_goes_dynspec.svg)
+
 **Finding so far:** on 15 October 2014 the pipeline imaged an active Sun. The tests
 I01, I02 and I07 assume a quiet Sun, so they fail as they should. The day is not
 quiet and should not be in the quiet-Sun catalogue as it is.

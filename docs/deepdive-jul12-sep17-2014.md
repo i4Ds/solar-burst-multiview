@@ -109,6 +109,23 @@ Compact, strongly circularly polarised sources that flicker, above active region
 this is a noise storm. NOAA reports no radio event near the scan, but a C2.6 flare in
 AR 12164 at 03:29–03:44 UT, 5 minutes after it.
 
+### GOES and the MWA dynamic spectrum
+
+Pipeline figure (`figs/01_goes_dynspec`): GOES-15 X-rays around and during the scan,
+and the dynamic spectrum P-AIRCARS makes from the three shortest baselines, all 24
+channels.
+
+![](../figures/quiet2014/jul12_deepdive/jul12_goes_dynspec.svg)
+
+12 July: GOES at C1, no flare near the scan. Three short bursts at 100–150 MHz, up to
+1.25 × the median, around 04:21 UT. This is the variation seen at 131.84 MHz in the maps.
+
+![](../figures/quiet2014/sep17_deepdive/sep17_goes_dynspec.svg)
+
+17 September: GOES at C1 and flat during the scan; the C-class flare peaks about 10
+minutes after it. Storm bursts at 118–146 MHz near the end of the scan (up to 1.75 ×
+the median) and single bursts at 160–197 MHz. This fits the noise storm above.
+
 ## 4. Finding
 
 - **17 September 2014 is not a quiet day.** The pipeline imaged a noise storm over

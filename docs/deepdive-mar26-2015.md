@@ -46,6 +46,13 @@ NOAA lists no noise storm that day. **Not confirmed** by an independent instrume
 If it is a noise storm, the day is not a quiet Sun, and test I04 (leakage) reads the
 real circular polarisation as leakage.
 
+The pipeline's GOES and dynamic-spectrum figure: GOES just below C1, no flare during
+the scan (a C3 ended 3 hours before, a small C1 follows 50 minutes after). Storm bursts
+at 107–197 MHz throughout the scan, up to 1.35 × the median, so the Sun is not quiet
+in the radio here either.
+
+![](../figures/quiet2015/mar26_deepdive/mar26_goes_dynspec.svg)
+
 ## 3. Check 2: the polarisation calibration
 
 A noise storm has circular polarisation only: Faraday rotation in the corona removes
