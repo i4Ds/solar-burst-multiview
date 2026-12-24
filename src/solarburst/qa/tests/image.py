@@ -157,40 +157,57 @@ def dyn_range(run, lim):
 
 @check("I04", "Polarisation leakage in the final maps", step="B8.4", kind="calibration")
 def map_leakage(run, lim):
-    """What: circular polarisation as the median |V|/I over the solar disk
-    (pixels within polarisation.leakage_disk_rsun of the centre whose Stokes I
-    is above half the disk median), and linear polarisation as the brightest
-    |Q| and |U| pixel over the Stokes I peak.
+    """What: two results per frame.
+    (1) "I to V": the median |V|/I over the solar disk (pixels within
+    polarisation.leakage_disk_rsun of the centre whose Stokes I is above half
+    the disk median).
+    (2) "V to Q/U": where the Sun has a circularly polarised source (a noise
+    storm or burst: pixels with |V| at least polarisation.source_v_fraction of
+    the I peak), the angle atan(hypot(slope_Q, slope_U)) from the slopes of Q
+    and U against V over those pixels. Without such a source, the median |Q|/I
+    and |U|/I over the disk instead.
 
-    Why: a calibration error leaks part of Stokes I into V wherever the Sun is
-    bright, which raises the disk median. A circularly polarised source on the
-    Sun (a noise storm or burst) is real and covers only a few beams, so it
-    leaves the median unchanged. Linear polarisation is not expected anywhere at
-    these frequencies (Faraday rotation in the corona removes it), so any Q or U,
-    also on a compact source, is an error: a wrong cross-hand phase turns part of
-    a source's V into U (26 March 2015, fix F23). (Before 22 Dec 2026 V was
-    also tested by its brightest pixel; 1 Dec 2015 197-241 MHz then failed at
-    10-19 % from a noise storm at the north-west limb, with 0.2 % on the disk.)
+    Why: the tests look for instrumental effects, never solar ones. A
+    calibration error leaks part of Stokes I into V wherever the Sun is bright,
+    which raises the disk median; a polarised source covers a few beams and
+    leaves it unchanged. Linear polarisation does not reach us at these
+    frequencies (Faraday rotation in the corona removes it), so Q or U that
+    follows V on a source is a copy of V made by a wrong cross-hand phase (fix
+    F23). The angle is about that phase error and does not depend on how bright
+    or polarised the source is. (Before 24 Dec 2026 Q and U were judged by
+    their brightest pixel over the I peak, which grows with the source: 1 Dec
+    2015 196-241 MHz failed at 10-14 %, all from a noise storm whose U followed
+    its V at about 30 degrees.)
 
-    Passes when: the disk median of |V|/I and the brightest |Q| and |U| are all
-    at most polarisation.leakage_fraction.
+    Passes when: the disk medians are at most polarisation.leakage_fraction and
+    the angle is at most polarisation.v_to_linear_deg.
 
     Walkthrough: A5 (polarisation), B7."""
-    from solarburst.qa.measure import disk_leakage
+    from solarburst.qa.measure import disk_leakage, v_to_linear_angle
     if "Q" not in str(run.option("--pol", "I")).upper():
         raise Skip("Stokes I run")
-    c = lim["polarisation"]["leakage_fraction"]
+    pol = lim["polarisation"]
+    c, ca = pol["leakage_fraction"], pol["v_to_linear_deg"]
     out = []
     for ch in run.channels:
         frames = _frames(run, ch)
         for p in frames:
+            w = _where(ch, p, len(frames))
             mi = read_map(p, "I")
-            res = {s: disk_leakage(mi, read_map(p, s).data, lim) for s in "QUV"}
-            val = {"Q": res["Q"][1], "U": res["U"][1], "V": res["V"][0]}
-            k = max(val, key=val.get)
-            out.append(Result.compare_max(val[k], c["warn"], c["fail"], _where(ch, p, len(frames)), "", "{:.3f}",
-                                          f"V disk median {res['V'][0]:.2%} (brightest pixel {res['V'][1]:.1%}); "
-                                          f"Q brightest {res['Q'][1]:.1%}, U brightest {res['U'][1]:.1%}"))
+            m = {s: read_map(p, s).data for s in "QUV"}
+            res = {s: disk_leakage(mi, m[s], lim) for s in "QUV"}
+            out.append(Result.compare_max(res["V"][0], c["warn"], c["fail"], w + " I to V", "", "{:.3f}",
+                                          f"V disk median {res['V'][0]:.2%} (brightest pixel {res['V'][1]:.1%}, "
+                                          "not judged)"))
+            ang, n, sq, su = v_to_linear_angle(mi, m["Q"], m["U"], m["V"], lim)
+            if ang == ang:
+                out.append(Result.compare_max(ang, ca["warn"], ca["fail"], w + " V to Q/U", "deg", "{:.1f}",
+                                              f"polarised source, {n} pixels: Q = {sq:+.2f} V, U = {su:+.2f} V"))
+            else:
+                k = max("QU", key=lambda s: res[s][0])
+                out.append(Result.compare_max(res[k][0], c["warn"], c["fail"], w + " I to Q/U", "", "{:.3f}",
+                                              f"no polarised source; disk median Q {res['Q'][0]:.2%}, "
+                                              f"U {res['U'][0]:.2%}"))
     return out
 
 

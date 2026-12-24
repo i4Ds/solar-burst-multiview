@@ -56,12 +56,18 @@ dynamic_range:
     - {f_min_MHz: 200, f_max_MHz: 1000, warn_below: 150, fail_below: 80}
 
 polarisation:
-  # Test I04: V as the median |V|/I over the solar disk, Q and U as the brightest
-  # pixel over the I peak (22 Dec 2026, André: before, V also by its brightest
-  # pixel, which a polarised noise storm on 1 Dec 2015 pushed to 19 %). Limits
-  # unchanged: 4 Dec 2015 at most 3-5 % with the brightest pixel.
+  # Test I04 (24 Dec 2026, André): V as the median |V|/I over the solar disk;
+  # Q and U as the angle of their leakage from V at a circularly polarised
+  # source on the Sun (about the cross-hand phase error), or as disk medians
+  # when there is no such source. Before: the brightest |Q|, |U| pixel over the
+  # I peak, which grows with the source (1 Dec 2015 noise storm, 10-14 %).
   leakage_disk_rsun: 1.0
   leakage_fraction: {warn: 0.05, fail: 0.10}
+  v_to_linear_deg: {warn: 10.0, fail: 20.0}
+  # A polarised source: |V| at least this fraction of the I peak, on at least
+  # this many pixels.
+  source_v_fraction: 0.05
+  source_min_pixels: 5
   # Polarisation self-calibration leakage solved per round (P-AIRCARS .leakage).
   solved_leakage_fraction: {warn: 0.05, fail: 0.20}
 

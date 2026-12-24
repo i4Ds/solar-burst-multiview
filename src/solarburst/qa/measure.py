@@ -170,6 +170,30 @@ def disk_leakage(mi: Map, mq: np.ndarray, lim: dict) -> tuple[float, float]:
     return float(np.median(s[on] / i[on])), float(s[peak_msk].max() / i[peak_msk].max())
 
 
+def v_to_linear_angle(mi: Map, mq: np.ndarray, mu: np.ndarray, mv: np.ndarray, lim: dict):
+    """Leakage of circular into linear polarisation at a polarised source on the
+    Sun, as an angle. Over the pixels within quiet_sun.flux_radius_rsun whose |V|
+    is at least polarisation.source_v_fraction of the Stokes I peak, the
+    least-squares slopes of Q and U against V; the angle is atan(hypot(slope_Q,
+    slope_U)) in degrees, about the cross-hand phase error. It does not depend on
+    how bright or how polarised the source is. Returns (angle, number of pixels,
+    slope_Q, slope_U); angle is nan when there are fewer than
+    polarisation.source_min_pixels such pixels (no polarised source)."""
+    pol = lim["polarisation"]
+    msk = disk_mask(mi, lim, lim["quiet_sun"]["flux_radius_rsun"])
+    i = np.nan_to_num(mi.data)
+    ipk = float(i[msk].max()) if msk.any() else 0.0
+    v, q, u = (np.nan_to_num(x) for x in (mv, mq, mu))
+    sel = msk & (np.abs(v) >= pol["source_v_fraction"] * ipk)
+    n = int(sel.sum())
+    if ipk <= 0 or n < pol["source_min_pixels"]:
+        return float("nan"), n, float("nan"), float("nan")
+    vv = float((v[sel] ** 2).sum())
+    sq = float((q[sel] * v[sel]).sum()) / vv
+    su = float((u[sel] * v[sel]).sum()) / vv
+    return float(np.degrees(np.arctan(np.hypot(sq, su)))), n, sq, su
+
+
 def resample_onto(b: Map, a: Map) -> np.ndarray:
     """Map b sampled at the sky positions of a's pixels (bilinear), so two maps
     on different grids can be compared pixel by pixel."""
