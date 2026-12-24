@@ -21,6 +21,11 @@ gate:
   - 1132976944   # 1 Dec 2015, calibrator Cen A 1132966928
 # 21 Dec 2026 (André): 3 December 2015 (Figure 4 scan) again, all 24 channels, NAS copies.
   - 1133149192   # 3 Dec 2015 03:39 UT, calibrator 3C444 1133161488
+# 24 Dec 2026 (André: "start now" on Phase III): first Phase III days, quiet in GOES and radio,
+# within 15 min of noon, calibrator about 7 h away.
+  - 1450843216   # 27 Dec 2025, calibrator Hyd A 1450817864 (on the NAS, ASVO job 1115658)
+  - 1443844816   # 7 Oct 2025, calibrator 3C444 1443868424
+  - 1465358416   # 13 Jun 2026, calibrator 3C444 1465339304
 
 # Exceptions to "data on the NAS are never requested again": requested from
 # ASVO with the recipe parameters although a tar is on the NAS.

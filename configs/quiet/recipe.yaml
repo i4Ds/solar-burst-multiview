@@ -27,6 +27,17 @@ data:
   # A conversion is accepted only if the MS HISTORY shows Birli with --no-rfi
   # and the MS has this time and frequency resolution (tolerance 1 %).
   require_no_rfi: true
+  # Phase III (MWAX, 2024-2026; 24 Dec 2026). The Sun is stored at 0.25 s / 160 kHz, so
+  # 40 kHz is not possible: 0.5 s / 160 kHz, the native channels (edge flag one 160 kHz
+  # channel, the finest step). Calibrators are stored at 2 s / 10 kHz: 2 s / 160 kHz,
+  # as the Phase III event runs of October 2026 (ASVO job 1115658). AOFlagger off for both.
+  mwax:
+    target:
+      asvo_params: output=ms,avg_time_res=0.5,avg_freq_res=160,flag_edge_width=160,no_rfi=true
+      resolution: [0.5, 160]
+    calibrator:
+      asvo_params: output=ms,avg_time_res=2,avg_freq_res=160,flag_edge_width=80,no_rfi=true
+      resolution: [2.0, 160]
   # Only time_res_s / freq_res_khz is accepted. Data already on the NAS at another
   # resolution are used only for the observations André names, as exceptions
   # (controller.yaml resolution_exceptions), so they are not downloaded again

@@ -54,7 +54,8 @@ def resolution(run, lim):
     smearing and the flags, so results would not be comparable between days.
 
     Passes when: the Sun data have data.integration_s and data.channel_kHz, and the
-    calibrator data one of data.calibrator_resolutions (1 % tolerance). An
+    calibrator data one of data.calibrator_resolutions (1 % tolerance); for Phase III
+    (MWAX) observations the values under data.mwax. An
     observation listed in configs/quiet/controller.yaml resolution_exceptions
     with that resolution (André's decision, per observation) gives a warning,
     not a pass.
@@ -63,6 +64,8 @@ def resolution(run, lim):
     from casacore.tables import table
     from solarburst.qa.run import load_resolution_exceptions
     d = lim["data"]
+    if run.sun_obsid and int(run.sun_obsid) >= 1_300_000_000 and "mwax" in d:   # Phase III (MWAX)
+        d = d["mwax"]
     exceptions = load_resolution_exceptions()
     out = []
     for role, mss, ok_list, oid in (

@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from qs import common, fixes  # noqa: E402
 from qs.columns import all_stages  # noqa: E402
 from qs.common import (  # noqa: E402
-    FINAL, Day, State, asvo_options, controller_cfg, giant_squid, load_catalogue, pair_channels, read_json, recipe,
+    FINAL, Day, State, asvo_options, asvo_params, controller_cfg, giant_squid, load_catalogue, pair_channels, read_json, recipe,
     recipe_hash, write_json,
 )
 
@@ -323,7 +323,7 @@ class Controller:
                 return "waiting"
             if self.asvo_outstanding() >= self.cfg["limits"]["asvo_outstanding"] or not self.disk_ok():
                 return "waiting"
-            params = self.r["data"]["asvo_params"]
+            params = asvo_params(obsid)
             if "no_rfi=true" not in params:
                 raise SystemExit("recipe asvo_params without no_rfi=true")
             opts = asvo_options(params)

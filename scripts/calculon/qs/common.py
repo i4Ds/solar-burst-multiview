@@ -41,6 +41,15 @@ CONTROLLER_PATH = CONFIGS / "quiet" / "controller.yaml"
 CATALOGUE_PATH = CONFIGS / "quiet" / "quiet_noon_2013_2015.csv"
 # Reference scans outside the noon list (the Figure 4 scan), same columns.
 REFERENCE_PATH = CONFIGS / "quiet" / "reference_days.csv"
+# Phase III noon days, 2024-2026 (MWAX correlator), same columns (24 Dec 2026).
+PHASE3_PATH = CONFIGS / "quiet" / "quiet_noon_phase3_2024_2026.csv"
+# MWAX correlator (Phase III) from this obsid on (2021). Phase II is not in the catalogue.
+MWAX_FIRST_OBSID = 1_300_000_000
+
+
+def is_mwax(obsid) -> bool:
+    """MWAX data: one MS per coarse channel (<obsid>_ch101.ms), Sun at 0.25 s / 160 kHz raw."""
+    return int(obsid) >= MWAX_FIRST_OBSID
 
 STATES = ("ok", "poor", "fail", "skip", "stale")
 
@@ -101,9 +110,12 @@ class Day:
         return self.start[:10]
 
 
-def pairs_from_channels(ch: list[int]) -> list[str]:
-    """Consecutive coarse channels form a pair, as ASVO names the MS (ch84-85)."""
+def pairs_from_channels(ch: list[int], mwax: bool = False) -> list[str]:
+    """Consecutive coarse channels form a pair, as ASVO names the MS (ch84-85).
+    MWAX conversions have one MS per coarse channel (ch101): then each channel is its own "pair"."""
     ch = sorted(ch)
+    if mwax:
+        return [str(c) for c in ch]
     out, i = [], 0
     while i < len(ch):
         if i + 1 < len(ch) and ch[i + 1] == ch[i] + 1:
@@ -115,8 +127,14 @@ def pairs_from_channels(ch: list[int]) -> list[str]:
     return out
 
 
+def _ends(pair: str) -> tuple[int, int]:
+    """'84-85' -> (84, 85); an MWAX single channel '101' -> (101, 101)."""
+    x = [int(v) for v in str(pair).split("-")]
+    return x[0], x[-1]
+
+
 def pair_mhz(pair: str) -> float:
-    a, b = (int(x) for x in pair.split("-"))
+    a, b = _ends(pair)
     return round(1.28 * (a + b) / 2, 2)
 
 
@@ -125,7 +143,7 @@ def pair_label(pair: str) -> str:
 
 
 def pair_channels(pair: str) -> list[int]:
-    a, b = (int(x) for x in pair.split("-"))
+    a, b = _ends(pair)
     return list(range(a, b + 1))
 
 
@@ -142,6 +160,8 @@ def load_catalogue(path: Path = CATALOGUE_PATH, max_dt_h: float | None = None) -
     rows = list(csv.DictReader(open(path)))
     if path == CATALOGUE_PATH and REFERENCE_PATH.exists():
         rows += list(csv.DictReader(open(REFERENCE_PATH)))
+    if path == CATALOGUE_PATH and PHASE3_PATH.exists():
+        rows += list(csv.DictReader(open(PHASE3_PATH)))
     if True:
         for r in rows:
             ch = [int(x) for x in r["channel_numbers_csv"].split(",") if x.strip()]
@@ -152,7 +172,7 @@ def load_catalogue(path: Path = CATALOGUE_PATH, max_dt_h: float | None = None) -
             d = Day(obsid=_obsid(r["obs_id"]), start=r["starttime_utc"], duration=int(r["duration"]),
                     channels=ch, cal=cal, cal_name=(r.get("cal_name") or None) if cal else None,
                     cal_dt_h=dt if cal else None, sun_alt=float(r["sun_alt"] or 0))
-            d.pairs = pairs_from_channels(ch)
+            d.pairs = pairs_from_channels(ch, mwax=is_mwax(d.obsid))
             days.append(d)
     return days
 
@@ -167,9 +187,27 @@ def accepted_resolutions(obsid: str) -> list[tuple[float, float]]:
     """
     r = recipe()["data"]
     res = [(float(r["time_res_s"]), float(r["freq_res_khz"]))]
+    if is_mwax(obsid):
+        res = [tuple(float(x) for x in r["mwax"][role_of(obsid)]["resolution"])]
     exc = (controller_cfg().get("resolution_exceptions") or {}).get(str(obsid)) or []
     res += [(float(t), float(f)) for t, f in exc]
     return res
+
+
+_SUN_IDS: set[str] = set()
+
+
+def role_of(obsid) -> str:
+    """'target' for a Sun observation of the catalogue, else 'calibrator'."""
+    if not _SUN_IDS:
+        _SUN_IDS.update(d.obsid for d in load_catalogue())
+    return "target" if str(obsid) in _SUN_IDS else "calibrator"
+
+
+def asvo_params(obsid) -> str:
+    """ASVO conversion parameters: data.asvo_params, or data.mwax.<role>.asvo_params for MWAX."""
+    r = recipe()["data"]
+    return r["mwax"][role_of(obsid)]["asvo_params"] if is_mwax(obsid) else r["asvo_params"]
 
 
 def resolution_ok(int_s: float | None, chan_khz: float | None, accepted: list[tuple[float, float]]) -> bool:

@@ -118,6 +118,11 @@ data:
   integration_s: 0.5       # expected conversion of the target
   channel_kHz: 40.0
   calibrator_resolutions: [[0.5, 40.0]]
+  # Phase III (MWAX) observations: recipe data.mwax (24 Dec 2026)
+  mwax:
+    integration_s: 0.5
+    channel_kHz: 160.0
+    calibrator_resolutions: [[2.0, 160.0]]
   # Per-observation exceptions (warning, not a pass): configs/quiet/controller.yaml
   # resolution_exceptions, the one list the controller and test D02 both read.
 
