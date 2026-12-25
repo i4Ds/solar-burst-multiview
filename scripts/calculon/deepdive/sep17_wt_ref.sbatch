@@ -12,7 +12,7 @@
 #  1. extract 1094959208_ch139-140.ms (177.9 / 179.2 MHz, 0.5 s / 40 kHz, ASVO job 1152282, AOFlagger off)
 #     from the tar on the NAS into the deep-dive folder (kept on scratch);
 #  2. take an own copy of the pipeline's Hyd A data for that pair;
-#  3. run P-AIRCARS exactly as the pipeline did (recipe v2 options, same time range, 10 s,
+#  3. run P-AIRCARS exactly as the pipeline did (recipe v2 options, --mem_frac 0.20 as the pipeline's out-of-memory retry for this pair, same time range, 10 s,
 #     P-AIRCARS "new"), plus --keep_backup --make_msplot so every intermediate file stays.
 # Status: ~/qs/deepdive_sep17.md (last line WT_REF_OK or WT_REF_FAILED).
 set -uo pipefail
@@ -41,9 +41,9 @@ export PAIRCARS_ENV=paircars_up_env PAIRCARS_VERSION=new
 NO_NOTIFY=1 SUN=$SUN CAL=$CAL CALDIR=$DD/cal \
 SRC_MS=$DD/sun/${SUN}_ch$PAIR.ms METAFITS=$DD/sun/$SUN.metafits \
 TAG=$TAG LABEL=qs TRANGE="2014/09/17/03:20:00~2014/09/17/03:24:39" TRES=10 DATEDIR=20140917 SILENT_MIN=120 \
-PC_OPTIONS="--do_forcereset_weightflag --pol IQUV --cpu_frac 0.05 --mem_frac 0.10 --cluster --partition cpu-daily --max_worker 1 --walltime 23:59:00 --keep_calibrated_ms --keep_backup --make_msplot" \
+PC_OPTIONS="--do_forcereset_weightflag --pol IQUV --cpu_frac 0.05 --mem_frac 0.20 --cluster --partition cpu-daily --max_worker 1 --walltime 23:59:00 --keep_calibrated_ms --keep_backup --make_msplot" \
   bash "$JD/burst_series.sh"
 res=$(grep -h "P-AIRCARS: " ~/overnight/${TAG}_qs.md | tail -1)
 say "P-AIRCARS ${res#*P-AIRCARS: }"
-if [[ $res == *successful* ]]; then say "work files in $P/work/$TAG, products in $P/out/$TAG; WT_REF_OK"
+if [[ $res == *": Successful"* ]]; then say "work files in $P/work/$TAG, products in $P/out/$TAG; WT_REF_OK"
 else say "WT_REF_FAILED (see ~/overnight/${TAG}_qs.md)"; exit 1; fi
