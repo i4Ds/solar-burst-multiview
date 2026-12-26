@@ -488,19 +488,32 @@ class Controller:
             return first
         rest = [d for d in self.days if d.obsid not in gate and d.obsid not in done]
         on_disk = {p.parent.parent.name for p in self.root.glob("*/state/extract.ok")}
+        # Phase III days that are not quiet (flare, burst, far from noon, no calibrator) never run.
+        rest = [d for d in rest if d.quiet is not False]
+        p1 = lambda d: d.quiet is None      # Phase I: no quiet cut in that list
         groups = {
             "on_disk": lambda d: d.obsid in on_disk,
-            "year_2015_with_cal": lambda d: d.year == 2015 and d.cal,
-            "year_2014_with_cal": lambda d: d.year == 2014 and d.cal,
-            "distant_cal": lambda d: d.cal is None and d.year > 2013,
-            "no_cal": lambda d: True,
+            "year_2015_with_cal": lambda d: p1(d) and d.year == 2015 and d.cal,
+            "year_2014_with_cal": lambda d: p1(d) and d.year == 2014 and d.cal,
+            "distant_cal": lambda d: p1(d) and d.cal is None and d.year > 2013,
+            "no_cal": lambda d: p1(d),
+            "phase3_quiet": lambda d: bool(d.quiet),
         }
+        def build(names):
+            out = []
+            for g in names:
+                for d in rest:
+                    if d.obsid not in seen and groups[g](d):
+                        out.append(d)
+                        seen.add(d.obsid)
+            return out
         ordered, seen = list(first), set(gate)
-        for g in self.cfg["order"]:
-            for d in rest:
-                if d.obsid not in seen and groups[g](d):
-                    ordered.append(d)
-                    seen.add(d.obsid)
+        main = build(self.cfg["order"])
+        # Interleaved groups take every other place in the queue (26 Dec 2026, André: Phase III
+        # matters most, while the Phase I catalogue keeps running).
+        other = build(self.cfg.get("interleave") or [])
+        for i in range(max(len(main), len(other))):
+            ordered += other[i:i + 1] + main[i:i + 1]
         return ordered
 
     # ------------------------------------------------------------ tick

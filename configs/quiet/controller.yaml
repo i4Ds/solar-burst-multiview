@@ -93,6 +93,11 @@ order:
   - year_2014_with_cal
   - distant_cal
   - no_cal
+# Groups that take every other place in the queue, starting with them (26 Dec 2026, André:
+# Phase III is the priority). phase3_quiet: the Phase III days that are GOES- and radio-quiet,
+# within 30 min of noon, with a calibrator within 24 h (256 days); the other Phase III days never run.
+interleave:
+  - phase3_quiet
 
 # Tests on finished P-AIRCARS runs that the pipeline did not make: the reference
 # days, to set and check the test limits (phase 2). Read-only, nothing is rerun.

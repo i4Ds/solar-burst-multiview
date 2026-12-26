@@ -43,6 +43,7 @@ CATALOGUE_PATH = CONFIGS / "quiet" / "quiet_noon_2013_2015.csv"
 REFERENCE_PATH = CONFIGS / "quiet" / "reference_days.csv"
 # Phase III noon days, 2024-2026 (MWAX correlator), same columns (24 Dec 2026).
 PHASE3_PATH = CONFIGS / "quiet" / "quiet_noon_phase3_2024_2026.csv"
+RADIO_PATH = CONFIGS / "quiet" / "quiet_noon_radio.csv"
 # MWAX correlator (Phase III) from this obsid on (2021). Phase II is not in the catalogue.
 MWAX_FIRST_OBSID = 1_300_000_000
 
@@ -100,6 +101,9 @@ class Day:
     cal_dt_h: float | None
     sun_alt: float
     pairs: list[str] = field(default_factory=list)
+    # Phase III: GOES- and radio-quiet, within 30 min of noon, calibrator within 24 h
+    # (configs/quiet/README.md). None for Phase I days (no such cut in that list).
+    quiet: bool | None = None
 
     @property
     def year(self) -> int:
@@ -160,8 +164,12 @@ def load_catalogue(path: Path = CATALOGUE_PATH, max_dt_h: float | None = None) -
     rows = list(csv.DictReader(open(path)))
     if path == CATALOGUE_PATH and REFERENCE_PATH.exists():
         rows += list(csv.DictReader(open(REFERENCE_PATH)))
+    radio = {}
     if path == CATALOGUE_PATH and PHASE3_PATH.exists():
         rows += list(csv.DictReader(open(PHASE3_PATH)))
+        if RADIO_PATH.exists():
+            radio = {_obsid(r["obs_id"]): r.get("radio_quiet_scan_final") == "True"
+                     for r in csv.DictReader(open(RADIO_PATH))}
     if True:
         for r in rows:
             ch = [int(x) for x in r["channel_numbers_csv"].split(",") if x.strip()]
@@ -173,6 +181,9 @@ def load_catalogue(path: Path = CATALOGUE_PATH, max_dt_h: float | None = None) -
                     channels=ch, cal=cal, cal_name=(r.get("cal_name") or None) if cal else None,
                     cal_dt_h=dt if cal else None, sun_alt=float(r["sun_alt"] or 0))
             d.pairs = pairs_from_channels(ch, mwax=is_mwax(d.obsid))
+            if is_mwax(d.obsid):
+                d.quiet = (r.get("goes_quiet") == "True" and abs(float(r.get("ha_h") or 99)) <= 0.5
+                           and d.cal is not None and radio.get(d.obsid, False))
             days.append(d)
     return days
 

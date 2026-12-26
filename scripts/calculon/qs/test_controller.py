@@ -332,6 +332,7 @@ def main() -> int:
         c = __import__("qs.controller", fromlist=["Controller"]).Controller(dry=True)
         c.cfg["validate"] = [{"label": "t", "runs": ["1132976944_ch*"]}]
         c.cfg["gate"] = []      # validation only, no days
+        c.r["status"] = "gate"  # the installed recipe may be continuous (26 Dec 2026)
         c.tick()
         sub = [x[x.index("--") - 1] for x in c.submitted]
         assert sub == ["qa@1132976944_ch84-85"], sub
@@ -340,12 +341,14 @@ def main() -> int:
         c = ctl.Controller(dry=True)
         c.cfg["validate"] = [{"label": "t", "runs": ["1132976944_ch*"]}]
         c.cfg["gate"] = []      # validation only, no days
+        c.r["status"] = "gate"  # the installed recipe may be continuous (26 Dec 2026)
         c.tick()
         assert not c.submitted, c.submitted
         commit.write_text("bbb\n")
         c = ctl.Controller(dry=True)
         c.cfg["validate"] = [{"label": "t", "runs": ["1132976944_ch*"]}]
         c.cfg["gate"] = []      # validation only, no days
+        c.r["status"] = "gate"  # the installed recipe may be continuous (26 Dec 2026)
         c.tick()
         assert [x[x.index("--") - 1] for x in c.submitted] == ["qa@1132976944_ch84-85"], c.submitted
     finally:
