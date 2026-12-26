@@ -405,9 +405,10 @@ for c in CHANS:
     for ant in range(0, 128, 9):
         ax[0].plot(f, np.abs(mine["g"][mine["ant"] == ant, :, 0][0]), color=COL[c], lw=0.5, alpha=0.6)
     ax[1].plot(f, np.nanmedian(np.abs(mine["g"]), axis=(0, 2)), "o-", color=COL[c], label=f"this notebook {CH[c]}")
-    ax[1].plot(f, np.nanmedian(np.abs(pipe["g"]), axis=(0, 2)), "x--", color="k", label="pipeline" if c == C0 else None)
-    ax[2].plot(f, np.degrees(np.angle(wt.read_cal(KCROSS[c])["g"][0, :, 0])), "o-", color=COL[c])
-    ax[3].plot(f, wt.stokes_i_short(CAL[c], "CORRECTED_DATA", 112, 3000) / wt.stokes_i_short(CAL[c], "MODEL_DATA", 112, 3000),
+    ax[1].plot(pipe["freq"], np.nanmedian(np.abs(pipe["g"]), axis=(0, 2)), "x--", color="k", label="pipeline" if c == C0 else None)
+    kx = wt.read_cal(KCROSS[c])                     # each table and the data on their own frequency axis
+    ax[2].plot(kx["freq"], np.degrees(np.angle(kx["g"][0, :, 0])), "o-", color=COL[c])
+    ax[3].plot(_freq(CAL[c]), wt.stokes_i_short(CAL[c], "CORRECTED_DATA", 112, 3000) / wt.stokes_i_short(CAL[c], "MODEL_DATA", 112, 3000),
                "o-", color=COL[c], label=CH[c])
 ax[0].set_title("Bandpass amplitude, X feed, every 9th tile"); ax[1].set_title("Median bandpass amplitude:\nthis notebook and the pipeline"); ax[1].legend(fontsize=7)
 ax[2].set_title("Cross-hand phase (degrees)"); ax[3].set_title("Calibrated data / model, baselines 112-3000 m"); ax[3].axhline(1, color="k", lw=0.6)
