@@ -45,5 +45,5 @@ PC_OPTIONS="--do_forcereset_weightflag --pol IQUV --cpu_frac 0.05 --mem_frac 0.2
   bash "$JD/burst_series.sh"
 res=$(grep -h "P-AIRCARS: " ~/overnight/${TAG}_qs.md | tail -1)
 say "P-AIRCARS ${res#*P-AIRCARS: }"
-if [[ $res == *": Successful"* ]]; then say "work files in $P/work/$TAG, products in $P/out/$TAG; WT_REF_OK"
+if [[ ( $res == *": Successful"* || $res == *"successfully executed"* ) && $res != *Unsuccessful* ]]; then say "work files in $P/work/$TAG, products in $P/out/$TAG; WT_REF_OK"
 else say "WT_REF_FAILED (see ~/overnight/${TAG}_qs.md)"; exit 1; fi
