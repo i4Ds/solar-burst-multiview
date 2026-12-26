@@ -40,9 +40,10 @@ def frames(tag, mhz):
         h = fits.getheader(f); d = fits.getdata(f)[:, 0]
         i = tb_mk(d[0], mhz, h); v = tb_mk(d[3], mhz, h)
         k = np.unravel_index(np.nanargmax(i), i.shape)
+        x_as = (k[1] + 1 - h["CRPIX1"]) * h["CDELT1"]; y_as = (k[0] + 1 - h["CRPIX2"]) * h["CDELT2"]
         t = re.search(r"time_(\d{14})", f).group(1)
         out.append({"time": f"{t[8:10]}:{t[10:12]}:{t[12:14]}", "peak_mk": float(i[k]),
-                    "v_over_i": float(v[k] / i[k]), "file": f})
+                    "v_over_i": float(v[k] / i[k]), "x_as": round(float(x_as)), "y_as": round(float(y_as)), "file": f})
     return out
 
 
@@ -70,7 +71,7 @@ def main() -> int:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     plt.rcParams["svg.fonttype"] = "none"
-    fig = plt.figure(figsize=(13, 8.5))
+    fig = plt.figure(figsize=(14, 9.5), layout="constrained")
     gs = fig.add_gridspec(2, 3, height_ratios=[1, 1.25])
     cols = ["0.5", "tab:blue", "tab:red"]
     for j, m in enumerate(("131.84", "133.12")):
@@ -79,7 +80,7 @@ def main() -> int:
             fr = r[m]
             if fr:
                 ax.plot(range(len(fr)), [x["peak_mk"] for x in fr], "o-", color=c, ms=3, label=name)
-        ax.set_yscale("log"); ax.set_title(f"{m} MHz: brightest point per 10 s frame")
+        ax.set_yscale("log" if m == "131.84" else "linear"); ax.set_title(f"{m} MHz: brightest point per 10 s frame")
         ax.set_xlabel("frame (10 s each, from 04:20:09 UT)"); ax.set_ylabel("MK")
         ax.legend(fontsize=7)
     ax = fig.add_subplot(gs[0, 2]); ax.axis("off")
@@ -104,11 +105,13 @@ def main() -> int:
             im = ax.imshow(i, origin="lower", cmap="jet", vmin=0, vmax=1.6,
                            extent=[ext[0], ext[1], ext[0], ext[1]], rasterized=True)
             ax.add_patch(plt.Circle((0, 0), RSUN, fill=False, color="w", lw=0.8))
-            ax.set_xlim(-2500, 2500); ax.set_ylim(-2500, 2500)
+            ax.plot(fr[kmax]["x_as"], fr[kmax]["y_as"], "+", color="w", ms=12, mew=1.5)
+            ax.set_xlim(-6000, 6000); ax.set_ylim(-6000, 6000)
             ax.set_title(f"{name}\n131.84 MHz, {fr[kmax]['time']} UT, peak {fr[kmax]['peak_mk']:.2f} MK", fontsize=9)
             ax.set_xlabel("x (arcsec)"); ax.set_ylabel("y (arcsec)")
         fig.colorbar(im, ax=fig.axes[-3:], label="T_B (MK)", shrink=0.8)
-    fig.suptitle("12 Jul 2014, 131.84 / 133.12 MHz: P-AIRCARS with and without the 132.075 MHz interference flagged")
+        fig.text(0.01, 0.005, "+ = brightest point of the frame; circle = solar limb", fontsize=8)
+    fig.suptitle("12 Jul 2014, 131.84 / 133.12 MHz: P-AIRCARS with and without\nthe 132.075 MHz interference flagged")
     fig.savefig(stem.with_suffix(".svg"))
     print("COMPARE_DONE")
     return 0
