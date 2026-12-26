@@ -424,7 +424,10 @@ def fig_b2_2(sun_ms, cal_ms, table):
     r = _read_step(t, 100, ("DATA", "FLAG", "ANTENNA1", "ANTENNA2"))
     t.close()
     good = ~r["FLAG"].any(axis=(1, 2))
-    k = np.flatnonzero(good & (r["b"] > 30) & (r["b"] < 40))[0]
+    if not good.any():                       # every row has some flagged channels (e.g. the coarse-channel edges)
+        good = r["FLAG"].mean(axis=(1, 2)) < 0.5
+    cand = np.flatnonzero(good & (r["b"] > 30) & (r["b"] < 40))
+    k = cand[0] if cand.size else int(np.flatnonzero(good)[np.argmin(np.abs(r["b"][good] - 35))])
     cell = np.abs(r["DATA"][k])
     t0 = min(sun["times"][0], cal["times"][0])
 
