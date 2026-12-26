@@ -97,7 +97,13 @@ def _spw(src, pipe):
     """CASA spw selection of the fine channels of src that the pipeline kept in pipe."""
     fs, fp = _freq(src), _freq(pipe)
     i = [int(np.argmin(np.abs(fs - x))) for x in fp]
-    assert i == list(range(i[0], i[-1] + 1)), i
+    if i != list(range(i[0], i[-1] + 1)):
+        # the pipeline averaged fine channels (the Sun's self-cal file): take every fine channel inside
+        # the averaged channels, from their widths
+        t = wt.table(pipe + "/SPECTRAL_WINDOW"); w = np.abs(t.getcol("CHAN_WIDTH")[0]) / 1e6; t.close()
+        inside = np.where((fs >= fp[0] - w[0] / 2 - 1e-6) & (fs <= fp[-1] + w[-1] / 2 + 1e-6))[0]
+        i = [int(inside[0]), int(inside[-1])]
+        print(f"{os.path.basename(pipe)}: {len(fp)} averaged channels of {w[0] * 1e3:.0f} kHz cover fine channels {i[0]}-{i[-1]}")
     return f"0:{i[0]}~{i[-1]}", range(i[0], i[-1] + 1)
 
 
