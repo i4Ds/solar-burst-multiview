@@ -72,7 +72,7 @@ export PAIRCARS_VERSION=$PCV NO_NOTIFY=1 SUN CAL CALDIR TRANGE TRES DATEDIR PC_O
 export SRC_MS=$MS METAFITS=$RAW/$SUN.metafits TAG=jul12rfi${ARM}_${SUN}_ch$PAIR LABEL=qs EXTRA=""
 JD=$R/jobs/${SLURM_JOB_ID:-$$}; mkdir -p "$JD"
 cp -p "$QS_BIN/burst_series.sh" "$QS_BIN/paircars_submit.py" "$JD/"
-( source "$HOME/paircars/env.sh" >/dev/null 2>&1; paircars-version )
-bash "$JD/burst_series.sh" || true
-grep "P-AIRCARS:" "$HOME/overnight/${TAG}_qs.md" | tail -1
+( source "$HOME/paircars/env.sh" >/dev/null 2>&1; paircars-version ) || echo "paircars-version exit $?"
+bash -x "$JD/burst_series.sh" > "$R/logs/burst_series-${SLURM_JOB_ID:-$$}.log" 2>&1 || echo "burst_series.sh exit $?"
+grep "P-AIRCARS:" "$HOME/overnight/${TAG}_qs.md" | tail -1 || echo "no status file"
 echo JUL12_RFI_DONE $ARM
