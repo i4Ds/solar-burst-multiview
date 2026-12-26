@@ -75,17 +75,17 @@ CHANS = tuple(int(x) for x in PAIR.split("-"))
 CALNAME_ = "Hyd A"
 
 
-def _template(prefix):
+def _template(prefix, where=None):
     """The pipeline's file name for coarse channel CHANS[0], as a template with {c}."""
     c0 = CHANS[0]
-    names = sorted(os.path.basename(p)[:-3] for p in glob.glob(f"{PIPE_W}/{prefix}_ch_{c0}_t_*.ms"))
+    names = sorted(os.path.basename(p)[:-3] for p in glob.glob(f"{where or PIPE_W}/{prefix}_ch_{c0}_t_*.ms"))
     names = [n for n in names if n.count("_") == names[0].count("_")]
     return names[0].replace(f"_ch_{c0}_", "_ch_{c}_")
 
 
 CALNAME = _template(f"calibrator_{CAL_OBS}")
 SCNAME = _template(f"selfcal_{SUN_OBS}")
-TGNAME = _template(f"target_{SUN_OBS}")
+TGNAME = _template(f"target_{SUN_OBS}", f"{PIPE_O}/{SUN_OBS}_target/calibrated_ms")   # P-AIRCARS moves the calibrated Sun data to the output folder
 
 
 def _freq(ms):
