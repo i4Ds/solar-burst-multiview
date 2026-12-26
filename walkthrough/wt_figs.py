@@ -249,7 +249,13 @@ def fig_cena(prefix, mhz=None, title=None):
     <stem>_MODEL (MODEL_DATA, 36-973 lambda) images. Returns the figure and per-channel numbers."""
     from astropy.io import fits
     from astropy.wcs import WCS
-    from matplotlib.colors import AsinhNorm
+    try:
+        from matplotlib.colors import AsinhNorm
+    except ImportError:                              # matplotlib < 3.6 (P-AIRCARS env on calculon)
+        from matplotlib.colors import SymLogNorm
+
+        def AsinhNorm(linear_width, vmin, vmax):
+            return SymLogNorm(linthresh=linear_width, vmin=vmin, vmax=vmax, base=10)
     from matplotlib.patches import Ellipse, Rectangle
 
     def load(c, what, kind="image"):
