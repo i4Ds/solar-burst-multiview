@@ -295,7 +295,7 @@ def pc_run(root: Path, obsid: str, pair: str, label: str) -> int:
     subprocess.run(["bash", str(jd / "burst_series.sh")], env=env, check=False)
     st = (Path.home() / "overnight" / f"{tag}_{env['LABEL']}.md").read_text()
     res = re.findall(r"P-AIRCARS: (.*)", st)
-    ok = bool(res) and "Successful" in res[-1]
+    ok = bool(res) and ("Successful" in res[-1] or "successfully executed" in res[-1])
     img = sorted(pc_target_dir(obsid, pair, label, d["datedir"]).glob(f"imagedir_*_{env['LABEL']}"))
     # helioprojective maps: final_hpcs/ in P-AIRCARS since ddd88cb, pbcor_hpcs/ before
     fits_ = (sorted(img[-1].glob("final_hpcs/*.fits")) or sorted(img[-1].glob("pbcor_hpcs/*.fits"))) if img else []

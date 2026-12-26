@@ -105,7 +105,12 @@ for try in 1 2; do
   fi
   [[ -z $hung ]] && break
 done
-res=$(grep -oE "execution is finished: [A-Za-z]+|pipeline is successfully executed" "$mlog" | tail -1)
+res=$(grep -oE "execution is finished: [A-Za-z]+" "$mlog" | tail -1)
+# A run stopped at "pipeline is successfully executed" (above) has no "execution is finished" line yet.
+# Report it as Successful: steps.py and the overnight scripts look for "execution is finished: Successful"
+# (26 Dec 2026: 37 good Phase III runs were marked failed because the line read "pipeline is ...").
+[[ -z $res ]] && grep -q "pipeline is successfully executed" "$mlog" 2>/dev/null && \
+  res="execution is finished: Successful (pipeline is successfully executed)"
 log "P-AIRCARS: ${res:-ended without a result line}"
 img=$(ls -d "$T"/imagedir_*_w_briggs_0.0 2>/dev/null | head -1)
 # an earlier ${img}_$LABEL (e.g. an empty failed attempt) goes aside first: mv would put the new

@@ -92,6 +92,16 @@
   remedy: "pc_xfit fits the phase over all coarse channels of the day with P-AIRCARS's own fitted_crossphase; pc_xp runs each pair again with it, the first run kept under out/pass1/. The attenuator-scaled bandpass tables are copied too, because P-AIRCARS skips the attenuator scaling when it reuses tables (x19.95 on 26 Mar 2015); a run that warns about them fails. Test on 153-154: V/I -0.01 -> +0.61, U/I +0.47 -> +0.20. Nothing is done when the calibrator channels are 40 kHz or less"
   action: none
 
+- id: F24
+  title: Finished run restarted or marked failed (end-of-run line)
+  source: qs2013 calibrator test (24 Dec 2026); Phase III gate days (26 Dec 2026)
+  kind: preventive
+  symptom:
+    log: ['pipeline is successfully executed']
+  cause: "confirmed: P-AIRCARS upstream ends its log with 'pipeline is successfully executed'; 'execution is finished' comes only after its leftover jobs end. Waiting for the second line let the watchdog restart finished runs (3 of 12 qs2013 test runs; the restart overwrote good images). The first fix (24 Dec) stopped at the first line but reported it as the result, and steps.py wanted 'Successful': 37 good Phase III runs were marked failed"
+  remedy: "burst_series.sh stops at either line, cancels the run's leftover jobs, and reports 'execution is finished: Successful (pipeline is successfully executed)'; steps.py accepts both. The three Phase III gate days were run again"
+  action: none
+
 - id: F3
   title: Prefect database timeouts
   source: 9 Oct 2026
