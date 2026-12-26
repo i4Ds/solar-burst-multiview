@@ -26,6 +26,8 @@ for f in overnight/burst_series.sh overnight/paircars_submit.py overnight/make_c
   cp -p "$REPO/scripts/calculon/$f" "$B/"   # -p: unchanged files keep their time, rsync leaves them alone
 done
 cp -a "$REPO/configs/quiet" "$REPO/configs/qa" "$B/configs/"
+# deep-dive jobs (scripts/calculon/deepdive) run from the same folder; --delete below would remove them otherwise
+cp -p "$REPO"/scripts/calculon/deepdive/*.sbatch "$REPO"/scripts/calculon/deepdive/*.py "$B/" 2>/dev/null || true
 git -C "$REPO" rev-parse --short HEAD > "$B/COMMIT"
 git -C "$REPO" diff --quiet HEAD -- scripts/calculon src configs || echo "$(cat "$B/COMMIT")+dirty" > "$B/COMMIT"
 chmod +x "$B"/*.sh "$B"/qs/*.sbatch
