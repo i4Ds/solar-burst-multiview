@@ -648,7 +648,7 @@ def int_round(c, r):
     flagdata(vis=ms, mode="clip", clipzeros=True, datacolumn="corrected", flagbackup=False)
     if r >= 4:                         # selfcal_utils.py:2095: back up, then flag the residual in the uv domain
         flagmanager(vis=ms, mode="save", versionname=f"selfcal_{r}")
-        do_uvsub_flag(ms)
+        do_uvsub_flag(ms, threshold_list=[10, 7, 5], mem=8)   # as the pipeline (mem given; with the default -1 P-AIRCARS crashes, nchunk unset)
     return keep, tables
 
 
