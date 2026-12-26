@@ -11,7 +11,7 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=24G
-#SBATCH --time=1-00:00:00
+#SBATCH --time=23:59:00
 #SBATCH --output=/scratch/%u/qs-cmp/jul12rfi/logs/%x-%j.out
 set -euo pipefail
 ARM=${1:?ref or flag}
