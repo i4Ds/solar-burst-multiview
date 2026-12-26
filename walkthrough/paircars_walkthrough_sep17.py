@@ -437,13 +437,15 @@ print(f"Multiplied the bandpass gains by {10 ** (-(ATT_SUN - ATT_CAL) / 20):.4f}
 print("\n".join(f"   Channel {k} ({CH[k]}): the scaled table is {t}" for k, t in BATT.items()))
 fig, ax = plt.subplots(1, 2, figsize=(11, 3.3))
 for i, c in enumerate(CHANS):
-    f = before[c]["freq"]
-    ax[0].plot(f, np.nanmedian(np.abs(before[c]["g"]), axis=(0, 2)), "o--", color=COL[c], alpha=0.5, label=f"{CH[c]} before")
-    ax[0].plot(f, np.nanmedian(np.abs(wt.read_cal(B[i])["g"]), axis=(0, 2)), "o-", color=COL[c], label="interpolated")
-    ax[1].plot(f, np.nanmedian(np.abs(wt.read_cal(BATT[c])["g"]), axis=(0, 2)), "o-", color=COL[c], label=f"this notebook {CH[c]}")
+    def _med(tab, a, *args, **kw):                  # each table on its own frequency axis
+        g = tab if isinstance(tab, dict) else wt.read_cal(tab)
+        a.plot(g["freq"], np.nanmedian(np.abs(g["g"]), axis=(0, 2)), *args, **kw)
+    _med(before[c], ax[0], "o--", color=COL[c], alpha=0.5, label=f"{CH[c]} before")
+    _med(B[i], ax[0], "o-", color=COL[c], label="interpolated")
+    _med(BATT[c], ax[1], "o-", color=COL[c], label=f"this notebook {CH[c]}")
     patt = sorted(glob.glob(f"{PIPE_O}/calibrators/caltables/calibrator_{CAL_OBS}_ch_{c}.bcal.att*"))
     if patt:
-        ax[1].plot(f, np.nanmedian(np.abs(wt.read_cal(patt[0])["g"]), axis=(0, 2)), "x--k", label="pipeline" if c == C0 else None)
+        _med(patt[0], ax[1], "x--k", label="pipeline" if c == C0 else None)
 ax[0].set_title("Median bandpass amplitude before and after interpolation")
 ax[1].set_title(f"Median bandpass amplitude × {10 ** (-(ATT_SUN - ATT_CAL) / 20):.3f} (attenuation)")
 for a in ax:
@@ -518,6 +520,10 @@ for c in CHANS:
     f = wt.ms_summary(SC[c])["freq"]
     raw, cor = wt.stokes_i_short(SC[c], "DATA"), wt.stokes_i_short(SC[c], "CORRECTED_DATA")
     pipe = wt.stokes_i_short(f"{PIPE_W}/{SCNAME.format(c=c)}.ms", "CORRECTED_DATA")
+    if len(pipe) != len(cor):                           # pipeline file has averaged channels: block-average ours
+        nb = len(cor) // len(pipe)
+        print(f"{CH[c]}: pipeline file has {len(pipe)} channels, ours {len(cor)}; comparing in blocks of {nb}")
+        pipe = np.repeat(pipe, nb)[:len(cor)]
     sc = np.nanmedian(cor) / np.nanmedian(raw)
     ax[0].plot(f, raw * sc, "o--", color=COL[c], alpha=0.5, label=f"raw × {sc:.0f}, {CH[c]}")
     ax[0].plot(f, cor, "o-", color=COL[c], label="after the Hyd A tables")
