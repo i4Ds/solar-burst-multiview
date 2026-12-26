@@ -747,7 +747,7 @@ for i, c in enumerate(CHANS):
     for j, (k, s) in enumerate(((cu["img"], 1), (cu["img"], 3), (cu["pbcor"], 1), (cu["leakcor"], 1))):
         wt.show_image(ax[i, j + 1], k, s, vmin=-vq, vmax=vq, cmap="coolwarm",
                       title=["Stokes Q", "Stokes V", "Q, corrected for the beam", "Q, corrected for leakage"][j])
-    wt.show_image(ax[i, 5], cu["model_final"], 0, cmap="inferno", title="Model of Stokes I used for the\nmodel visibilities (-predict)")
+    wt.show_image(ax[i, 5], cu["model_final"], 0, cmap="jet", title="Model of Stokes I used for the\nmodel visibilities (-predict)")
 plt.tight_layout()
 
 # %% [markdown]
@@ -997,7 +997,12 @@ for i, c in enumerate(CHANS):
     wt.show_image(ax[i, 1], FINAL[c]["final"], 0, vmin=0, vmax=vm, title="With the D correction (as the pipeline)")
     wt.show_image(ax[i, 2], FINAL[c]["pbcor"], 0, vmin=0, vmax=vm, title="Corrected for the primary beam")
     d, h = wt.load_image(HPC[c], 0)
-    ax[i, 3].imshow(d, origin="lower", cmap="inferno", vmin=0, vmax=vm); ax[i, 3].set_title("Helioprojective map (axes in pixels)")
+    if str(h.get("BUNIT", "")).strip().upper() == "K":   # brightness temperature: the agreed scale, jet 0-1.6 MK
+        im3 = ax[i, 3].imshow(d / 1e6, origin="lower", cmap="jet", vmin=0, vmax=1.6)
+        plt.colorbar(im3, ax=ax[i, 3], label="million K")
+    else:
+        ax[i, 3].imshow(d, origin="lower", cmap="jet", vmin=0, vmax=vm)
+    ax[i, 3].set_title(f"Helioprojective map (axes in pixels, {h.get('BUNIT', '?')})")
 plt.tight_layout()
 
 # %% [markdown]

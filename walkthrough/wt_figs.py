@@ -216,7 +216,7 @@ def fig_smearing_sim(ms, table, freq_mhz=98.0, r_arcmin=41.0):
     for r, (what, vals, unit) in enumerate(rows):
         a = ax[r, 0]
         ext = [-12, 12, -12, 12]
-        a.imshow(ref, origin="lower", extent=ext, cmap="inferno", vmin=-0.2, vmax=1)
+        a.imshow(ref, origin="lower", extent=ext, cmap="jet", vmin=-0.2, vmax=1)
         a.set_title("source at the centre:\nnever smeared", fontsize=10)
         a.set_xlabel("arcmin"); a.set_ylabel(f"{what}\n\narcmin")
         for c, val in enumerate(vals):
@@ -228,7 +228,7 @@ def fig_smearing_sim(ms, table, freq_mhz=98.0, r_arcmin=41.0):
                 us, vs = uv[:, 0], uv[:, 1]
             img = _dirty(us, vs, us[len(us) // 2], vs[len(vs) // 2], l0, m0)
             a = ax[r, c + 1]
-            a.imshow(img, origin="lower", extent=ext, cmap="inferno", vmin=-0.2, vmax=1)
+            a.imshow(img, origin="lower", extent=ext, cmap="jet", vmin=-0.2, vmax=1)
             a.annotate("", xy=(-9 * np.sin(pa), -9 * np.cos(pa)), xytext=(-5 * np.sin(pa), -5 * np.cos(pa)),
                        arrowprops=dict(arrowstyle="->", color="w"))
             a.text(-11, -11, "towards the centre", color="w", fontsize=8)
@@ -278,7 +278,7 @@ def fig_cena(prefix, mhz=None, title=None):
         sl = slice(n // 2 - zoom, n // 2 + zoom)
         norm = AsinhNorm(linear_width=3 * rms, vmin=-3 * rms, vmax=dat[sl, sl].max())
         a = fig.add_subplot(2, 5, 5 * r + 1, projection=wcs)
-        a.imshow(dat, origin="lower", cmap="inferno", norm=norm, rasterized=True)
+        a.imshow(dat, origin="lower", cmap="jet", norm=norm, rasterized=True)
         a.add_patch(Rectangle((n // 2 - zoom, n // 2 - zoom), 2 * zoom, 2 * zoom, fill=False, ec="c"))
         a.set_title(f"{mhz[c]} MHz: whole field, 27° × 27°\n(all baselines)", fontsize=10)
         a.coords[0].set_axislabel("RA"); a.coords[1].set_axislabel("Dec")
@@ -287,7 +287,7 @@ def fig_cena(prefix, mhz=None, title=None):
         for k, (img, ttl) in enumerate(panels):
             a = fig.add_subplot(2, 5, 5 * r + 2 + k, projection=wcs[sl, sl])
             last = k == 3
-            im = a.imshow(img[sl, sl], origin="lower", cmap="RdBu_r" if last else "inferno", rasterized=True,
+            im = a.imshow(img[sl, sl], origin="lower", cmap="RdBu_r" if last else "jet", rasterized=True,
                           norm=None if last else norm, vmin=-8 * rms if last else None, vmax=8 * rms if last else None)
             a.set_title(f"{mhz[c]} MHz: {ttl}\n(zoom ±5°)", fontsize=10)
             a.coords[0].set_axislabel("RA"); a.coords[1].set_axislabel(" ")

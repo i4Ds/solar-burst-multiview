@@ -238,7 +238,7 @@ def image_stats(fn, plane=0):
                 bmaj=h["BMAJ"] * 3600, bmin=h["BMIN"] * 3600, pix=pix)
 
 
-def show_image(ax, fn, plane=0, vmin=None, vmax=None, cmap="inferno", title="", half=2.5):
+def show_image(ax, fn, plane=0, vmin=None, vmax=None, cmap="jet", title="", half=2.5):
     d, h = load_image(fn, plane)
     pix = abs(h["CDELT1"]) * 3600 / RSUN
     ny, nx = d.shape
