@@ -1903,6 +1903,21 @@ def catalogue_js() -> str:
 """
 
 
+def prune_media() -> None:
+    """Delete figures under SITE/media that no built page uses, so replaced figures never come
+    back with a later build (28 Dec 2026: 70 old figures returned from the tracked site copy)."""
+    used = set()
+    for p in SITE.rglob("*"):
+        if p.is_file() and p.suffix in (".html", ".js", ".css", ".json"):
+            used.update(m.split("?")[0].split("#")[0]
+                        for m in re.findall(r'media/[^"\'\s)>\\]+', p.read_text(errors="ignore")))
+    gone = [p for p in (SITE / "media").rglob("*") if p.is_file() and str(p.relative_to(SITE)) not in used]
+    for p in gone:
+        p.unlink()
+    if gone:
+        print(f"removed {len(gone)} unused figures from {SITE / 'media'}")
+
+
 def main() -> None:
     days = load_days()
     recs = load_pointing()
@@ -1929,6 +1944,7 @@ def main() -> None:
         prev, nxt = neighbours(days, i)
         write(SITE / "o" / f'{d["obsid"]}.html', day_page(d, prev, nxt, media))
     print(f"wrote {len(days) + 1} observation pages under {SITE}")
+    prune_media()
 
 
 if __name__ == "__main__":
