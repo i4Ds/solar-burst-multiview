@@ -745,7 +745,7 @@ def index_page(days: list[dict], media: dict[str, str]) -> str:
             if d["obsid"] == FIG4_NOON:
                 search += " " + FIG4_OBSID + " " + FIG4_HEADING
             atlas = {} if generated(d["obsid"]) else ATLAS.get(d["obsid"], {})
-            thumb_src = media.get(atlas["thumb"]) if atlas else media.get(f'qs/{d["obsid"]}/compare.png')
+            thumb_src = media.get(atlas["thumb"]) if atlas else media.get(f'qs/{d["obsid"]}/25_pc_aia24_maps.png')
             if d["status"] == "mapped" and thumb_src:
                 maps_cell = (
                     f'<td class="status mapped">'
@@ -1696,12 +1696,12 @@ def fig4_page(media: dict[str, str], noon: dict | None) -> str:
 def atlas_scan(obsid: str, heading: str, href: str, media: dict[str, str]) -> str:
     rec = None if generated(obsid) else ATLAS.get(obsid)
     if not rec:
-        key = f"qs/{obsid}/compare.png"
+        key = f"qs/{obsid}/25_pc_aia24_maps.png"
         if key not in media:
             return ""
-        rec = {"thumb": key, "alt": f"{heading}, P-AIRCARS and AIA 193 Å",
-               "caption": "P-AIRCARS Stokes I, one panel per coarse channel, contours at 50 % and 80 % "
-                          "of each channel's peak over AIA 193 Å."}
+        rec = {"thumb": key, "alt": f"{heading}, P-AIRCARS, all channels",
+               "caption": "P-AIRCARS Stokes I of every coarse channel, mean over the scan; "
+                          "first panel AIA 193 Å with every channel's 50 % contour."}
     img = figure(media, rec["thumb"], rec["alt"], rec["caption"])
     if not img:
         return ""

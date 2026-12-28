@@ -5,8 +5,9 @@ day page is built here, the same way for every observation, in the 1 December
 order:
 
   heading, facts
-  P-AIRCARS with AIA 193 Å   (compare.svg: every channel's contours over AIA, from compare.json)
-  P-AIRCARS maps             (mean of the 10 s maps per pair, caption from metrics.json)
+  All channels               (the pipeline's standard figure 25_pc_aia24_maps: one AIA 193 Å panel
+                              top left, then every channel in the standard colour table; André:
+                              one AIA overlay, no AIA under every channel)
   Tests                      (solarburst.qa results per pair, qa/<pair>/qa.json; poor bands and why)
   Calibrator                 (calibrator imaged with its own P-AIRCARS solutions, test C07)
   pointing (added by the caller)
@@ -48,7 +49,7 @@ def copy_media(media_dir: Path, keep=lambda obsid: True) -> dict[str, str]:
             continue
         dest = media_dir / "qs" / d.name
         dest.mkdir(parents=True, exist_ok=True)
-        for png in list((d / "figs").glob("*.png")) + list(d.glob("compare.svg")) + list(d.glob("compare.png")):
+        for png in (d / "figs").glob("*.png"):
             if png.name.startswith("26_pc_aia24_overlay"):
                 continue    # not shown (André, 23 Dec 2026)
             shutil.copy2(png, dest / png.name)
@@ -167,52 +168,35 @@ def body(d: dict, head_block: str, media: dict[str, str], pointing_html: str, pr
     def made(f):
         return _made(base / "figs" / f, figs.get(f))
     shown_times = [t for t in (made(e["file"]) for e in idx if not e.get("error")) if t]
-    cmp_ = json.loads((base / "compare.json").read_text()) if (base / "compare.json").exists() else {}
     out = [head_block]
-    newest = max(shown_times + [t for t in [_made(base / "compare.svg"), _made(base / "metrics.json")] if t],
+    newest = max(shown_times + [t for t in [_made(base / "metrics.json")] if t],
                  default=None)
     if newest:
         out.append(f'<p class="note updated">Last updated {_e(newest)} (newest result on this page). '
                    'Every figure gives the time it was made.</p>\n')
 
-    # P-AIRCARS over AIA 193 Å
-    if cmp_:
-        pk = cmp_["peaks"]
-        vals = [v["peak_mk"] for v in pk.values()]
-        poor = [f"{f} MHz ({', '.join(v['poor'])})" for f, v in pk.items() if v.get("poor")]
-        cap = (f"P-AIRCARS Stokes I, one panel per channel ({len(pk)}), contours at 50 % (dashed) and 80 % "
-               f"of each channel's peak over AIA 193 Å. Peak brightness temperatures {min(vals):.2f} to "
-               f"{max(vals):.2f} MK.")
-        if poor:
-            cap += " Marked poor by the tests: " + "; ".join(poor) + "."
-        key = f"qs/{o}/compare.svg" if f"qs/{o}/compare.svg" in media else f"qs/{o}/compare.png"
-        out.append('<h2 class="section">P-AIRCARS with AIA 193 Å</h2>\n')
-        out.append(_fig(media, key, f"{d['heading']}, P-AIRCARS and AIA 193 Å", cap, prefix,
-                        _made(base / key.split("/")[-1])))
+    # All channels: the pipeline's standard figure, first in the page
+    pc = m.get("paircars", {})
+    top = "25_pc_aia24_maps.png"
+    if top in figs:
+        bits = []
+        for p in _pairs(m, "paircars"):
+            v = pc[p].get("self", {})
+            if v.get("peak_mk") is not None:
+                bits.append(f"{v['mhz']:.1f} MHz {v['peak_mk']:.2f} MK")
+        failed = [p for p in _pairs(m, "paircars")
+                  if not any(w in pc[p].get("self", {}).get("result", "") for w in ("Successful", "successfully executed"))]
+        cap = _e(figs[top]["lede"]) + (" Peaks " + "; ".join(bits) + "." if bits else "")
+        if failed:
+            cap += f" No map for pairs {', '.join(failed)}."
+        out.insert(len(out), '<h2 class="section">P-AIRCARS, all channels</h2>\n')
+        out.append(_fig(media, f"qs/{o}/{top}", figs[top]["step"], cap, prefix, made(top)))
 
     # context: GOES and the MWA dynamic spectrum (pipeline figure 01_goes_dynspec)
     ctx = next((e for e in idx if e["file"].startswith("01_goes_dynspec") and not e.get("error")), None)
     if ctx:
         out.append('<h2 class="section">GOES and the MWA dynamic spectrum</h2>\n')
         out.append(_fig(media, f"qs/{o}/{ctx['file']}", ctx["step"], _e(ctx["lede"]), prefix, made(ctx["file"])))
-
-    # P-AIRCARS maps
-    pc = m.get("paircars", {})
-    if pc:
-        bits = []
-        for p in _pairs(m, "paircars"):
-            v = pc[p].get("self", {})
-            if v.get("peak_mk") is not None:
-                bits.append(f"{v['mhz']:.1f} MHz {v['peak_mk']:.2f} MK (beam {v['beam_arcsec'][0]:.0f}″ × "
-                            f"{v['beam_arcsec'][1]:.0f}″)")
-        failed = [p for p in _pairs(m, "paircars")
-                  if not any(w in pc[p].get("self", {}).get("result", "") for w in ("Successful", "successfully executed"))]
-        cap = ("P-AIRCARS full-Stokes run, Stokes I, Briggs 0, mean of the 10 s maps over the interior scan, "
-               "Rayleigh–Jeans. Peaks " + "; ".join(bits) + ".")
-        if failed:
-            cap += f" No map for pairs {', '.join(failed)}."
-        out.append('<h2 class="section">P-AIRCARS maps</h2>\n')
-        out.append(_fig(media, f"qs/{o}/24_pc_self.png", "P-AIRCARS maps", cap, prefix, made("24_pc_self.png")))
 
     # tests
     qa = m.get("qa", {})
@@ -237,7 +221,7 @@ def body(d: dict, head_block: str, media: dict[str, str], pointing_html: str, pr
     out.append(pointing_html)
 
     # steps
-    steps = [e for e in idx if not e.get("error") and not e["file"].startswith("01_goes_dynspec")]
+    steps = [e for e in idx if not e.get("error") and not e["file"].startswith(("01_goes_dynspec", top))]
     if steps:
         out.append('<h2 class="section">Steps</h2>\n')
         for e in steps:
