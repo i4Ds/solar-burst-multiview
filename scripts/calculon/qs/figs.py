@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import math
 import sys
+import time
 import traceback
 from pathlib import Path
 
@@ -331,6 +332,10 @@ def main(argv: list[str] | None = None) -> int:
                     index[-1]["files"] = [out.with_suffix(".svg").name]
                 if name == "25_pc_aia24_maps":
                     index[-1]["files"] = ["25_pc_aia24_maps.svg"]   # the AIA overlay page is not shown (André, 23 Dec)
+                # when the figure was made (André, 28 Dec 2026: every image says when it was generated)
+                shown = figdir / (index[-1].get("files") or [index[-1]["file"]])[0]
+                if shown.exists():
+                    index[-1]["made"] = time.strftime("%Y-%m-%d %H:%M", time.localtime(shown.stat().st_mtime))
         except Exception as e:  # noqa: BLE001
             index.append({"file": out.name, "error": f"{type(e).__name__}: {e}"})
             traceback.print_exc()
