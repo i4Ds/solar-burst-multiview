@@ -38,12 +38,12 @@ def available(obsid: str) -> bool:
     return (DATA / obsid / "metrics.json").exists() and (DATA / obsid / "figs" / "index.json").exists()
 
 
-def copy_media(media_dir: Path) -> dict[str, str]:
+def copy_media(media_dir: Path, keep=lambda obsid: True) -> dict[str, str]:
     out = {}
     if not DATA.exists():
         return out
     for d in DATA.iterdir():
-        if not available(d.name):
+        if not available(d.name) or not keep(d.name):
             continue
         dest = media_dir / "qs" / d.name
         dest.mkdir(parents=True, exist_ok=True)
@@ -158,7 +158,8 @@ def body(d: dict, head_block: str, media: dict[str, str], pointing_html: str, pr
             if v.get("peak_mk") is not None:
                 bits.append(f"{v['mhz']:.1f} MHz {v['peak_mk']:.2f} MK (beam {v['beam_arcsec'][0]:.0f}″ × "
                             f"{v['beam_arcsec'][1]:.0f}″)")
-        failed = [p for p in _pairs(m, "paircars") if "Successful" not in pc[p].get("self", {}).get("result", "")]
+        failed = [p for p in _pairs(m, "paircars")
+                  if not any(w in pc[p].get("self", {}).get("result", "") for w in ("Successful", "successfully executed"))]
         cap = ("P-AIRCARS full-Stokes run, Stokes I, Briggs 0, mean of the 10 s maps over the interior scan, "
                "Rayleigh–Jeans. Peaks " + "; ".join(bits) + ".")
         if failed:

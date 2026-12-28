@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Build the quiet-Sun comparison site from the 2013–2015 noon catalogue.
+"""Build the quiet-Sun comparison site from the noon catalogue: Phase I (2013–2015)
+and Phase III (2024–2026).
 
 Writes static HTML under site/quiet-sun/. Published as the private
 i4Ds/mwa-quiet-sun repo. A day is mapped only when a figure already
@@ -21,6 +22,11 @@ import qs_page  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 CSV_PATH = ROOT / "configs/quiet/quiet_noon_2013_2015.csv"
+PHASE3_CSV = ROOT / "configs/quiet/quiet_noon_phase3_2024_2026.csv"
+GOES_CSV = ROOT / "configs/quiet/quiet_noon_2013_2015_goes.csv"
+RADIO_CSV = ROOT / "configs/quiet/quiet_noon_radio.csv"
+# Controller status, copied from calculon by scripts/qs_pull.py.
+QS_STATUS = ROOT / "data/qs/status.json"
 SITE = ROOT / "site/quiet-sun"
 MEDIA = SITE / "media"
 FIG = ROOT / "figures"
@@ -67,9 +73,44 @@ def cal_id(raw: str) -> str:
     return str(int(float(raw)))
 
 
+def _flags() -> tuple[dict[str, bool], dict[str, str]]:
+    """GOES and radio quiet per obsid (both must hold), and the controller phase per obsid."""
+    goes = {}
+    for path in (GOES_CSV, PHASE3_CSV):
+        if path.exists():
+            goes.update({r["obs_id"]: r.get("goes_quiet") == "True" for r in csv.DictReader(path.open())})
+    quiet = {}
+    if RADIO_CSV.exists():
+        for r in csv.DictReader(RADIO_CSV.open()):
+            quiet[r["obs_id"]] = goes.get(r["obs_id"], False) and r.get("radio_quiet_scan_final") == "True"
+    phase = {}
+    if QS_STATUS.exists():
+        phase = {o: r.get("phase", "") for o, r in json.loads(QS_STATUS.read_text())["days"].items()}
+    return quiet, phase
+
+
+# Pages generated from the controller's products: Phase III days for now. The 2013–2015
+# days keep their hand-written pages (deep-dive links, older results) until those are moved over.
+GENERATED_FROM = 1_300_000_000
+
+
+def generated(obsid: str) -> bool:
+    return int(obsid) >= GENERATED_FROM and qs_page.available(obsid)
+
+
+def day_status(obsid: str, phase: dict[str, str]) -> str:
+    if generated(obsid):
+        return "mapped"
+    if obsid in WORK:
+        return WORK[obsid]
+    return "waiting" if phase.get(obsid) in ("fetching", "data", "ready", "processing") else "none"
+
+
 def load_days() -> list[dict]:
+    quiet, phase = _flags()
     rows = []
-    with CSV_PATH.open() as f:
+    for path in (CSV_PATH, PHASE3_CSV):
+      with path.open() as f:
         for r in csv.DictReader(f):
             start = r["starttime_utc"].replace(".000Z", "").replace("Z", "")
             date = start[:10]
@@ -86,7 +127,8 @@ def load_days() -> list[dict]:
                     "cal_name": r["cal_name"] or " ",
                     "dt_cal": float(r["cal_dt_h"]) if r["cal_dt_h"] else None,
                     "year": date[:4],
-                    "status": WORK.get(r["obs_id"], "none"),
+                    "status": day_status(r["obs_id"], phase),
+                    "quiet": quiet.get(r["obs_id"], False),
                     "cal_within_24h": bool(
                         r["cal_dt_h"] and abs(float(r["cal_dt_h"])) <= 24.0
                     ),
@@ -342,7 +384,7 @@ def nav(*, root: str = ".", current: str = "") -> str:
         return f'<a href="{root}/{href}">{label}</a>'
 
     return f"""<nav class="top wrap-wide">
-  <div>{item("index.html", "Quiet Sun", "index")} · MWA 2013–2015</div>
+  <div>{item("index.html", "Quiet Sun", "index")} · MWA 2013–2015, 2024–2026</div>
   <div>
     {item("images.html", "Images", "images")}
     &ensp;{item("runs.html", "Runs", "runs")}
@@ -478,7 +520,7 @@ def copy_media() -> dict[str, str]:
         if src.is_file():
             shutil.copy2(src, MEDIA / name)
             out[name] = f"media/{name}"
-    out.update(qs_page.copy_media(MEDIA))
+    out.update(qs_page.copy_media(MEDIA, keep=generated))
     dest = MEDIA / "pointing"
     dest.mkdir(parents=True, exist_ok=True)
     if POINTING_DIR.is_dir():
@@ -615,6 +657,7 @@ def index_page(days: list[dict], media: dict[str, str]) -> str:
     n_cal = sum(1 for d in days if d["cal_within_24h"])
     n_map = sum(1 for d in days if d["status"] == "mapped")
     n_wait = sum(1 for d in days if d["status"] == "waiting")
+    n_quiet = sum(1 for d in days if d["quiet"])
     years = sorted({d["year"] for d in days})
 
     chips = ['<button type="button" class="chip" data-year="all" aria-pressed="true">All years</button>']
@@ -624,6 +667,9 @@ def index_page(days: list[dict], media: dict[str, str]) -> str:
         )
     chips.append(
         '<button type="button" class="chip" data-filter="cal" aria-pressed="false">Calibrator within 24 h</button>'
+    )
+    chips.append(
+        '<button type="button" class="chip" data-filter="quiet" aria-pressed="false">GOES and radio quiet</button>'
     )
     chips.append(
         '<button type="button" class="chip" data-filter="work" aria-pressed="false">Imaged or in progress</button>'
@@ -650,7 +696,7 @@ def index_page(days: list[dict], media: dict[str, str]) -> str:
             if d["obsid"] == FIG4_NOON:
                 search += " " + FIG4_OBSID + " " + FIG4_HEADING
             atlas = ATLAS.get(d["obsid"], {})
-            thumb_src = media.get(atlas["thumb"]) if atlas else None
+            thumb_src = media.get(atlas["thumb"]) if atlas else media.get(f'qs/{d["obsid"]}/compare.png')
             if d["status"] == "mapped" and thumb_src:
                 maps_cell = (
                     f'<td class="status mapped">'
@@ -663,6 +709,7 @@ def index_page(days: list[dict], media: dict[str, str]) -> str:
             rows.append(
                 f'<tr data-year="{d["year"]}" data-cal="{1 if d["cal_within_24h"] else 0}" '
                 f'data-work="{1 if d["status"] != "none" else 0}" '
+                f'data-quiet="{1 if d["quiet"] else 0}" '
                 f'data-text="{e(search.lower())}">'
                 f'<td><a class="date" href="{href}">{e(fmt_date_short(d["date"]))}</a></td>'
                 f'<td>{e(d["interval"])}</td>'
@@ -686,16 +733,20 @@ def index_page(days: list[dict], media: dict[str, str]) -> str:
         )
 
     return (
-        head("Quiet Sun, 2013–2015")
+        head("Quiet Sun, 2013–2026")
         + nav(current="index")
         + f"""<main class="wrap-wide">
   <p class="kicker">Murchison Widefield Array</p>
   <h1>Quiet Sun at local noon</h1>
   <p class="lede">
-    GOES-quiet days, Sun within 30 minutes of local noon, 2013–2015.
+    One Sun scan per day, the one nearest local noon: 2013–2015 (MWA Phase I) and
+    2024–2026 (Phase III). Phase II (2016–2023) is not included.
+    Quiet means no GOES flare of class C or above within an hour of the scan and no
+    radio burst during the scan (Learmonth, e-Callisto).
   </p>
   <div class="stats">
-    <div><b>{n}</b><span>quiet noon days</span></div>
+    <div><b>{n}</b><span>noon days</span></div>
+    <div><b>{n_quiet}</b><span>GOES and radio quiet</span></div>
     <div><b>{n_cal}</b><span>calibrator within 24 h</span></div>
     <div><b>{n_map}</b><span>with maps</span></div>
     <div><b>{n_wait}</b><span>imaging in progress</span></div>
@@ -808,9 +859,9 @@ def day_body(d: dict, media: dict[str, str]) -> str:
 """
     # Pages from the quiet-Sun controller (one template for every observation).
     # The hand-written blocks below are retired once the gate days are regenerated.
-    generated = qs_page.body(d, head_block, media, pointing_figure(media, d, prefix="../"))
-    if generated:
-        return generated
+    page = qs_page.body(d, head_block, media, pointing_figure(media, d, prefix="../")) if generated(d["obsid"]) else None
+    if page:
+        return page
     if d["obsid"] == "1133236216":
         pfx = "../"
         # Result sections newest first; Calibrator and P-AIRCARS steps stay at the end as reference.
@@ -1542,7 +1593,12 @@ def fig4_page(media: dict[str, str], noon: dict | None) -> str:
 def atlas_scan(obsid: str, heading: str, href: str, media: dict[str, str]) -> str:
     rec = ATLAS.get(obsid)
     if not rec:
-        return ""
+        key = f"qs/{obsid}/compare.png"
+        if key not in media:
+            return ""
+        rec = {"thumb": key, "alt": f"{heading}, P-AIRCARS and AIA 193 Å",
+               "caption": "P-AIRCARS Stokes I, one panel per coarse channel, contours at 50 % and 80 % "
+                          "of each channel's peak over AIA 193 Å."}
     img = figure(media, rec["thumb"], rec["alt"], rec["caption"])
     if not img:
         return ""
@@ -1695,6 +1751,7 @@ def catalogue_js() -> str:
   let year = "all";
   let calOnly = false;
   let workOnly = false;
+  let quietOnly = false;
 
   function apply() {
     const needle = (q.value || "").trim().toLowerCase();
@@ -1706,6 +1763,7 @@ def catalogue_js() -> str:
       let ok = year === "all" || y === year;
       if (calOnly && !cal) ok = false;
       if (workOnly && !work) ok = false;
+      if (quietOnly && tr.getAttribute("data-quiet") !== "1") ok = false;
       if (needle && !text.includes(needle)) ok = false;
       tr.classList.toggle("hidden", !ok);
     });
@@ -1727,6 +1785,9 @@ def catalogue_js() -> str:
       } else if (btn.dataset.filter === "cal") {
         calOnly = !calOnly;
         btn.setAttribute("aria-pressed", calOnly ? "true" : "false");
+      } else if (btn.dataset.filter === "quiet") {
+        quietOnly = !quietOnly;
+        btn.setAttribute("aria-pressed", quietOnly ? "true" : "false");
       } else if (btn.dataset.filter === "work") {
         workOnly = !workOnly;
         btn.setAttribute("aria-pressed", workOnly ? "true" : "false");
