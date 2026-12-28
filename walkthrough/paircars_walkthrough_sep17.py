@@ -947,7 +947,7 @@ for c in CHANS:
         flagdata(vis=ms, mode="quack", quackmode="endb", quackinterval=4.0, flagbackup=False)
         flagdata(vis=ms, mode="clip", clipzeros=True, datacolumn="corrected", autocorr=False, flagbackup=False)
         for thr in (20, 15, 10):
-            flagger(ms, "corrected", threshold=thr, n_threads=NCPU, num_bins=50, flagbackup=False)
+            flagger(ms, "corrected", threshold=thr, n_threads=NCPU, num_bins=50, flagbackup=False, absmem=8)   # mem as the pipeline (default -1 crashes)
     print(f"Channel {c} ({CH[c]}): {100 * wt.ms_summary(TG2[c])['flag_chan'].mean():.1f} % of the data of the final image are flagged.")
 
 # %% [markdown]
