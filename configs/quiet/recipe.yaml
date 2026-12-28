@@ -9,7 +9,7 @@
 # controller marks products of an older version stale and does not mix
 # versions on a page.
 
-version: 2      # v2 (18 Dec 2026): P-AIRCARS only, 4 December 2015 recipe, tests (solarburst.qa); broken-tiles patch from 19 Dec, before any v2 day ran
+version: 2      # v2 (18 Dec 2026); cross-hand phase checked on the Sun (xsun) added 28 Dec 2026, applies to days not yet cleaned up; v2: P-AIRCARS only, 4 December 2015 recipe, tests (solarburst.qa); broken-tiles patch from 19 Dec, before any v2 day ran
 status: continuous   # 26 Dec 2026 (André: "Start ASVO requests"). gate: only the reference days run. continuous: the whole catalogue.
 
 data:
@@ -83,6 +83,13 @@ paircars:
   quack_s: 4.0            # P-AIRCARS drops 4 s at each end when it splits; TRANGE stays inside
   trange_margin_s: 1.5    # measured: the 1 Dec 2015 split lost 5.25 s at each end
   no_calibrator_extra: --no_basic_cal
+  # Cross-hand phase checked on the Sun (pc_xsun / pc_xs, fix library F25, 28 Dec 2026):
+  # where I is above half its peak, the angle between Stokes U and V of the scan mean.
+  # A pair with |V+iU|/I >= min_pol and an angle above max_deg is run again with the
+  # phase corrected by it. 1 Dec 2015: 196-241 MHz -34/-152/-146 deg -> -2 to -4 deg.
+  xsun:
+    min_pol: 0.02         # below this (no storm) the Sun cannot tell; the calibrator phase stays
+    max_deg: 10
   silent_min: 120         # watchdog: cancel and retry once if the log is silent
   cube:
     half_arcsec: 2000

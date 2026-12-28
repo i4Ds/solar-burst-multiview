@@ -457,26 +457,32 @@ def pc_xp(root: Path, obsid: str, pair: str) -> int:
     if not x.get("applied") or pair not in x.get("pairs", {}):
         print(f"PC_XP {obsid} {pair}: no fitted tables for this pair")
         return 1
+    return _rerun(root, obsid, pair, root / obsid / "xfit" / pair, "pass1", "xfit", x["pairs"][pair])
+
+
+def _rerun(root: Path, obsid: str, pair: str, tables: Path, keep: str, mkey: str, info: dict) -> int:
+    """Run the pair again with the caltables in `tables`; the run before is kept under
+    out/<keep>/ and work/<keep>/ (pass1: before pc_xp, pass2: before pc_xs)."""
     d = read_json(root / obsid / "derive.json")
     tag = pc_tag(obsid, pair, "self")
     out, work = P / "out" / tag, P / "work" / tag
-    p1o, p1w = P / "out" / "pass1" / tag, P / "work" / "pass1" / tag
-    if not p1o.exists():
-        p1o.parent.mkdir(parents=True, exist_ok=True)
-        p1w.parent.mkdir(parents=True, exist_ok=True)
+    ko, kw = P / "out" / keep / tag, P / "work" / keep / tag
+    if not ko.exists():
+        ko.parent.mkdir(parents=True, exist_ok=True)
+        kw.parent.mkdir(parents=True, exist_ok=True)
         if out.exists():
-            shutil.move(str(out), str(p1o))
+            shutil.move(str(out), str(ko))
         if work.exists():
-            shutil.move(str(work), str(p1w))
+            shutil.move(str(work), str(kw))
         npz = Path(f"/scratch/{user()}/overnight/analysis/{tag}_qs.npz")
         if npz.exists():
-            shutil.copy2(npz, p1o / npz.name)
-    else:                       # an earlier second run that failed
+            shutil.copy2(npz, ko / npz.name)
+    else:                       # an earlier run of this stage that failed
         shutil.rmtree(out, ignore_errors=True)
         shutil.rmtree(work, ignore_errors=True)
     shutil.rmtree(P / "data" / tag, ignore_errors=True)      # fresh copy of the Sun data
     ct = _pc_caltables(obsid, pair, d["datedir"])
-    shutil.copytree(root / obsid / "xfit" / pair, ct)
+    shutil.copytree(tables, ct)
     want = {t.name: _read_kcross(t)[1] for t in ct.glob("*.kcrosscal")}
     rc = pc_run(root, obsid, pair, "self")
     logs = [p for p in work.rglob("*.log")] if work.exists() else []
@@ -484,19 +490,159 @@ def pc_xp(root: Path, obsid: str, pair: str) -> int:
     changed = [n for n, ph in want.items()
                if not (ct / n).exists() or np.nanmax(np.abs((_read_kcross(ct / n)[1] - ph + 180) % 360 - 180)) > 0.1]
     m = {"result": rc, "att_warning": att_warn, "tables_replaced_by_paircars": changed,
-         "pass1": str(p1o), **x["pairs"][pair]}
-    merge_metrics(root, obsid, ["xfit", "runs", pair], m)
-    provenance(root, obsid, f"pc_xp@{pair}", {"tag": tag, "pass1": str(p1o)})
+         keep: str(ko), **info}
+    merge_metrics(root, obsid, [mkey, "runs", pair], m)
+    provenance(root, obsid, f"pc_{'xp' if mkey == 'xfit' else 'xs'}@{pair}", {"tag": tag, keep: str(ko)})
     if att_warn or changed:
-        print(f"PC_XP {obsid} {pair}: attenuation warning={att_warn}, tables replaced={changed}")
+        print(f"RERUN {obsid} {pair}: attenuation warning={att_warn}, tables replaced={changed}")
         return 1
     if rc == 0:
-        # the calibrator check and the tests of the first run no longer describe this run
+        # the calibrator check and the tests of the run before no longer describe this run
         st = State(root, obsid)
         for k in (f"pc_check@{pair}", f"pc_qa@{pair}"):
             st.clear(k)
-    print(f"PC_XP {obsid} {pair}: rc={rc}")
+    print(f"RERUN {obsid} {pair} ({mkey}): rc={rc}")
     return rc
+
+
+# ------------------------------------------------------------------ cross-hand phase checked on the Sun (F25)
+#
+# At these frequencies the Sun's linear polarisation is washed out (Faraday rotation
+# differs across the band and across the source), so on a circularly polarised source
+# (a noise storm) Stokes U should be about zero. A wrong cross-hand phase turns V into
+# U: the measured (V, U) is rotated by the phase error psi. pc_xsun measures psi on the
+# helioprojective maps of the final run, where I is above half its peak, as half the
+# angle of sum((V + iU)^2) (this gives psi up to 180 deg; the sign of V is taken from
+# the pairs the Sun confirms). A pair with |psi| > max_deg is run again (pc_xs) with
+# phase + psi on every fine channel.
+# 1 Dec 2015 (Cen A, 28 Dec 2026): the calibrator phase jumps to +21, +137, +130 deg at
+# 196-241 MHz; on the Sun psi = -34, +28 (-152), +34 (-146) deg there, and the runs with the
+# phase set to -11.3 deg gave U/I -5.5 -> -0.3, -6.2 -> -0.5, -6.5 -> -0.9 %, psi -2 to -4 deg.
+# Why the calibrator phase jumps is not confirmed. Below min_pol (no storm) the Sun
+# cannot tell and the calibrator phase stays.
+
+def _hpc_maps(obsid: str, pair: str, datedir: str) -> list[Path]:
+    img = sorted(pc_target_dir(obsid, pair, "self", datedir).glob("imagedir_*_qs"))
+    if not img:
+        return []
+    return sorted(img[-1].glob("final_hpcs/*.fits")) or sorted(img[-1].glob("pbcor_hpcs/*.fits"))
+
+
+def sun_psi(files: list[Path], frac: float = 0.5) -> dict[float, dict]:
+    """Per frequency: psi (deg, -90..90), |V+iU|/I and Q/I where I > frac of its peak,
+    on the time mean of the full-Stokes maps."""
+    from astropy.io import fits
+    acc: dict[float, list] = {}
+    for f in files:
+        m = re.search(r"_freq_([\d.]+)_", f.name)
+        if not m:
+            continue
+        d = np.squeeze(fits.getdata(f)).astype(float)
+        if d.ndim != 3 or d.shape[0] != 4:
+            continue
+        a = acc.setdefault(float(m.group(1)), [np.zeros_like(d), 0])
+        if a[0].shape != d.shape:
+            continue
+        a[0] += np.nan_to_num(d)
+        a[1] += 1
+    out = {}
+    for mhz, (s, n) in sorted(acc.items()):
+        I, Q, U, V = s / n
+        sel = I > frac * np.nanmax(I)
+        z = (V + 1j * U)[sel]
+        out[mhz] = {"psi_deg": round(float(np.degrees(np.angle(np.sum(z ** 2))) / 2), 1),
+                    "pol": round(float(np.sqrt(np.mean(np.abs(z) ** 2)) / np.mean(I[sel])), 4),
+                    "q_over_i": round(float(np.mean(Q[sel]) / np.mean(I[sel])), 4),
+                    "frames": n}
+    return out
+
+
+def _wrap(x):
+    return (np.asarray(x, float) + 180) % 360 - 180
+
+
+def _cmedian(ph) -> float:
+    ph = np.asarray(ph, float)
+    ph = ph[np.isfinite(ph)]
+    if not len(ph):
+        return float("nan")
+    c = np.degrees(np.angle(np.mean(np.exp(1j * np.radians(ph)))))
+    return float(_wrap(c + np.median(_wrap(ph - c))))
+
+
+def pc_xsun(root: Path, obsid: str) -> int:
+    """Check the cross-hand phase of every pair on the Sun (F25). Writes
+    <root>/<obsid>/xsun.json and, for the pairs to run again, xsun/<pair>/ (the final
+    run's tables with phase + psi)."""
+    r = recipe()["paircars"].get("xsun") or {}
+    min_pol, max_deg = float(r.get("min_pol", 0.02)), float(r.get("max_deg", 10))
+    d = read_json(root / obsid / "derive.json")
+    st = State(root, obsid)
+    pairs = {}
+    for pair in sorted(d["pairs"], key=lambda p: int(p.split("-")[0])):
+        files = _hpc_maps(obsid, pair, d["datedir"])
+        ct = _pc_caltables(obsid, pair, d["datedir"])
+        tabs = sorted(ct.glob("*.kcrosscal"))
+        if not files or not tabs:
+            continue
+        chans = sun_psi(files)
+        ok = {k: v for k, v in chans.items() if v["pol"] >= min_pol}
+        cal = np.concatenate([_read_kcross(t)[1] for t in tabs])
+        p = {"channels": {f"{k:.2f}": v for k, v in chans.items()}, "cal_phase_deg": round(_cmedian(cal), 1)}
+        if ok:
+            # psi is known up to 180 deg: circular mean of 2 psi over the channels
+            ang = np.radians(2 * np.array([v["psi_deg"] for v in ok.values()]))
+            p["psi_deg"] = round(float(np.degrees(np.angle(np.mean(np.exp(1j * ang)))) / 2), 1)
+            p["verdict"] = "rerun" if abs(p["psi_deg"]) > max_deg else "confirmed"
+        else:
+            p["verdict"] = "not measurable"
+        pairs[pair] = p
+    # reference for the sign of V: the calibrator phase of the pairs the Sun confirms, else
+    # of the pairs where the Sun cannot tell (1 Dec 2015: no pair confirmed, 62-63 to 125-126 not measurable)
+    confirmed = [p["cal_phase_deg"] for p in pairs.values() if p["verdict"] == "confirmed"] \
+        or [p["cal_phase_deg"] for p in pairs.values() if p["verdict"] == "not measurable"]
+    ref = _cmedian(confirmed) if confirmed else float("nan")
+    xdir = root / obsid / "xsun"
+    shutil.rmtree(xdir, ignore_errors=True)
+    for pair, p in pairs.items():
+        if p["verdict"] != "rerun":
+            continue
+        if not np.isfinite(ref):
+            p["verdict"] = "ambiguous"     # no reference pair: the sign of V is not known
+            continue
+        # psi or psi + 180: the one that brings the pair's phase nearest the confirmed pairs
+        cands = [p["psi_deg"], p["psi_deg"] + 180]
+        shift = min(cands, key=lambda c: abs(_wrap(p["cal_phase_deg"] + c - ref)))
+        p["shift_deg"] = round(float(_wrap(shift)), 1)
+        p["new_phase_deg"] = round(float(_wrap(p["cal_phase_deg"] + shift)), 1)
+        ct = _pc_caltables(obsid, pair, d["datedir"])
+        dst = xdir / pair
+        dst.mkdir(parents=True)
+        for t in sorted(ct.glob("*.bcal*")) + sorted(ct.glob("*.kcrosscal")):
+            shutil.copytree(t, dst / t.name)
+        for tab in sorted(dst.glob("*.kcrosscal")):
+            f, ph = _read_kcross(tab)
+            _write_kcross(tab, f, _wrap(np.where(np.isfinite(ph), ph, _cmedian(ph)) + shift))
+    out = {"min_pol": min_pol, "max_deg": max_deg, "reference_phase_deg": None if not np.isfinite(ref) else round(ref, 1),
+           "rerun": [k for k, v in pairs.items() if v["verdict"] == "rerun"], "pairs": pairs}
+    write_json(root / obsid / "xsun.json", out)
+    merge_metrics(root, obsid, ["xsun"], {k: v for k, v in out.items() if k != "pairs"}
+                  | {"verdicts": {k: v["verdict"] for k, v in pairs.items()}})
+    provenance(root, obsid, "pc_xsun", {"rerun": out["rerun"]})
+    print(f"PC_XSUN {obsid}: rerun {out['rerun']} " + " ".join(f"{k}:{v['verdict']}" for k, v in pairs.items()))
+    return 0
+
+
+def pc_xs(root: Path, obsid: str, pair: str) -> int:
+    """Run the pair again with the phase corrected on the Sun (pc_xsun). The run before
+    is kept under out/pass2/. Needs the Sun visibilities, so a day already cleaned up
+    is not run again (André decides; no re-run of finished days)."""
+    x = read_json(root / obsid / "xsun.json") or {}
+    if pair not in x.get("rerun", []):
+        print(f"PC_XS {obsid} {pair}: not to be run again")
+        return 1
+    return _rerun(root, obsid, pair, root / obsid / "xsun" / pair, "pass2", "xsun", {
+        k: x["pairs"][pair][k] for k in ("psi_deg", "shift_deg", "new_phase_deg") if k in x["pairs"][pair]})
 
 
 def pc_check(root: Path, obsid: str, pair: str) -> int:
@@ -561,13 +707,15 @@ def cleanup(root: Path, obsid: str) -> int:
     paths = (list((root / obsid / "raw").glob("*.ms"))
              + list((P / "data").glob(f"qs{v}_{obsid}_ch*")) + list((P / "work").glob(f"qs{v}_{obsid}_ch*"))
              + list((P / "out").glob(f"qs{v}_{obsid}_ch*/*/{obsid}_target/calibrated_ms"))
-             # first runs of pairs run again with the fitted cross-hand phase (pc_xp)
-             + list((P / "work" / "pass1").glob(f"qs{v}_{obsid}_ch*"))
-             + list((P / "out" / "pass1").glob(f"qs{v}_{obsid}_ch*/*/{obsid}_target/calibrated_ms")))
+             # runs before pc_xp (pass1) and before pc_xs (pass2)
+             + [w for k in ("pass1", "pass2") for w in (P / "work" / k).glob(f"qs{v}_{obsid}_ch*")]
+             + [c for k in ("pass1", "pass2")
+                for c in (P / "out" / k).glob(f"qs{v}_{obsid}_ch*/*/{obsid}_target/calibrated_ms")])
     # P-AIRCARS logs live in the work folder; keep them next to the images, so a failed run
     # can still be read after the clean-up (19 Dec 2026: the logs of 8 failed runs were lost)
-    for w in list((P / "work").glob(f"qs{v}_{obsid}_ch*")) + list((P / "work" / "pass1").glob(f"qs{v}_{obsid}_ch*")):
-        keep = (P / "out" / "pass1" if w.parent.name == "pass1" else P / "out") / w.name / "logs"
+    for w in list((P / "work").glob(f"qs{v}_{obsid}_ch*")) \
+            + [w for k in ("pass1", "pass2") for w in (P / "work" / k).glob(f"qs{v}_{obsid}_ch*")]:
+        keep = (P / "out" / w.parent.name if w.parent.name in ("pass1", "pass2") else P / "out") / w.name / "logs"
         keep.mkdir(parents=True, exist_ok=True)
         for f in w.rglob("*.log"):
             shutil.copy2(f, keep / f.relative_to(w).as_posix().replace("/", "__"))
@@ -639,7 +787,8 @@ def validation_summary(root: Path, entity: str) -> None:
             shutil.copy(src, dest / name)
 
 
-STEPS = {f.__name__: f for f in (locate, download, extract, derive, pc_run, pc_xfit, pc_xp, pc_check, pc_qa, qa_ext, cleanup)}
+STEPS = {f.__name__: f for f in (locate, download, extract, derive, pc_run, pc_xfit, pc_xp, pc_xsun, pc_xs,
+                                  pc_check, pc_qa, qa_ext, cleanup)}
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -92,6 +92,16 @@
   remedy: "pc_xfit fits the phase over all coarse channels of the day with P-AIRCARS's own fitted_crossphase; pc_xp runs each pair again with it, the first run kept under out/pass1/. The attenuator-scaled bandpass tables are copied too, because P-AIRCARS skips the attenuator scaling when it reuses tables (x19.95 on 26 Mar 2015); a run that warns about them fails. Test on 153-154: V/I -0.01 -> +0.61, U/I +0.47 -> +0.20. Nothing is done when the calibrator channels are 40 kHz or less"
   action: none
 
+- id: F25
+  title: Calibrator cross-hand phase wrong at the top of the band (checked on the Sun)
+  source: 1 Dec 2015 (Cen A), pairs 153-154, 169-170, 187-188, rerun 28 Dec 2026
+  kind: reactive
+  symptom:
+    tests: [I04]
+  cause: "seen on 1 Dec 2015: the Cen A cross-hand phase is -16 to -5 deg up to 180 MHz and jumps to +21, +137, +130 deg at 196, 216, 239 MHz. With it the noise storm's V came out partly as U (U/I -5.5 to -6.5 %) and with the wrong sign at 216-241 MHz. Why the calibrator phase jumps is not confirmed (one idea, not tested: the Sun in the tile sidelobes during the calibrator scan, not in the calibrator model)"
+  remedy: "pc_xsun measures, on the Sun's maps where I is above half its peak, the angle between U and V (the Sun's linear polarisation is washed out at these frequencies, so U should be about zero where V is strong). A pair with |V+iU|/I >= 2 % and an angle above 10 deg is run again (pc_xs) with phase + angle; the sign of V is taken from the pairs the Sun confirms. 1 Dec 2015 with the phase set to -11.3 deg: U/I -0.3, -0.5, -0.9 %, V/I +10.1, +12.5, +13.2 %, I unchanged. Without a storm the check cannot tell and nothing changes"
+  action: none
+
 - id: F24
   title: Finished run restarted or marked failed (end-of-run line)
   source: qs2013 calibrator test (24 Dec 2026); Phase III gate days (26 Dec 2026)

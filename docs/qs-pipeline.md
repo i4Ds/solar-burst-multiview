@@ -23,6 +23,14 @@ P-AIRCARS is the only method (decided 10 December 2026).
    fitted phase (fix F23). The first run is kept under `out/pass1/`. The
    attenuator-scaled bandpass tables go with it; a run that warns that they
    are missing fails.
+   **pc_xsun**, per day, once every pair has its run: the cross-hand phase
+   checked on the Sun (fix F25). At these frequencies the Sun shows no linear
+   polarisation, so where Stokes V is strong (a noise storm) U should be about
+   zero. The angle between U and V, where I is above half its peak, is the
+   phase error. **pc_xs**, per pair, only when that angle is above 10° and the
+   polarisation above 2 % of I: the pair run again with the phase corrected by
+   the angle. The run before is kept under `out/pass2/`. Without a storm the
+   Sun cannot tell, and the calibrator phase stays.
 5. **pc_check**, per pair: the calibrator imaged with its own solutions
    (test C07). Skipped without a calibrator.
 6. **pc_qa**, per pair: the 26 tests of `docs/qa-tests.md`. A failed test
@@ -160,6 +168,24 @@ channels are wider than 40 kHz.
   visibilities.
 - The other finished days are not touched. A finished day runs new steps only
   when its states are reopened.
+
+## Cross-hand phase checked on the Sun (28 Dec 2026, fix F25)
+
+On 1 Dec 2015 the Cen A cross-hand phase is −16° to −5° up to 180 MHz and
+jumps to +21°, +137° and +130° at 196, 216 and 239 MHz. With it the noise
+storm's V came out partly as U (U/I −5.5 to −6.5 %), with the wrong sign at
+216–241 MHz. Why the calibrator phase jumps is not confirmed.
+
+The three pairs were run again with the phase set to −11.3°, the median Cen A
+phase at 130–180 MHz. U/I went to −0.3, −0.5 and −0.9 %; V/I is +10.1, +12.5
+and +13.2 %; I did not change. These runs are now the 1 Dec results (André,
+28 Dec 2026); the runs before are under `out/pass2/`.
+
+The steps `pc_xsun` and `pc_xs` do this for every day still in processing.
+Run on the 1 Dec maps from before the rerun, `pc_xsun` picked the same three
+pairs and gave −13.5°, −15.1° and −14.9°. It also picked 178 MHz (angle
+−10.7°), which was not run again. Days already cleaned up are not checked
+(state `skip`); they are checked only on André's go.
 
 ## Phase III days, 2024–2026 (24 Dec 2026)
 

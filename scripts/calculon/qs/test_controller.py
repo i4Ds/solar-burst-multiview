@@ -127,8 +127,16 @@ def main() -> int:
     mark(root, sun, "pc_xfit")
     (root / sun / "xfit.json").write_text(json.dumps({"applied": False, "reason": "P-AIRCARS fitted it"}))
     c, rep = run(tmp, only=[sun])
-    assert any("pc_check@125-126" in s for s in c.submitted), c.submitted
     assert rep[sun]["stages"]["pc_xp@125-126"] == "skip", rep[sun]["stages"]
+    # 5b. the cross-hand phase checked on the Sun (F25) before the check and the tests;
+    #     here the Sun cannot tell -> no rerun
+    assert any(s[s.index("--") - 1] == "pc_xsun" for s in c.submitted), c.submitted
+    assert not any("pc_check@125-126" in s for s in c.submitted), "check waits for the Sun check"
+    mark(root, sun, "pc_xsun")
+    (root / sun / "xsun.json").write_text(json.dumps({"rerun": [], "pairs": {"125-126": {"verdict": "not measurable"}}}))
+    c, rep = run(tmp, only=[sun])
+    assert any("pc_check@125-126" in s for s in c.submitted), c.submitted
+    assert rep[sun]["stages"]["pc_xs@125-126"] == "skip", rep[sun]["stages"]
     mark(root, sun, "pc_check@125-126", "poor")
     c, rep = run(tmp, only=[sun])
     assert any("pc_qa@125-126" in s for s in c.submitted), c.submitted
@@ -165,7 +173,22 @@ def main() -> int:
     mark(root, xs, "pc_xp@84-85")
     c, rep = run(tmp, only=[xs], squeue=[State(root, xs).jobid("pc_xp@125-126")])
     got = [s[s.index("--") - 1] for s in c.submitted]
-    assert "pc_check@84-85" in got and "pc_check@125-126" not in got, got
+    assert not any(g.startswith(("pc_check", "pc_xsun")) for g in got), "the Sun check waits for every pair"
+    mark(root, xs, "pc_xp@125-126")
+    c, rep = run(tmp, only=[xs])
+    got = [s[s.index("--") - 1] for s in c.submitted]
+    assert "pc_xsun" in got and not any(g.startswith("pc_check") for g in got), got
+    # the Sun says 84-85 has the wrong phase -> run again (pc_xs, a P-AIRCARS run); 125-126 goes on
+    mark(root, xs, "pc_xsun")
+    (root / xs / "xsun.json").write_text(json.dumps({"rerun": ["84-85"], "pairs": {
+        "84-85": {"verdict": "rerun"}, "125-126": {"verdict": "confirmed"}}}))
+    c, rep = run(tmp, only=[xs])
+    got = [s[s.index("--") - 1] for s in c.submitted]
+    assert "pc_xs@84-85" in got and "pc_check@125-126" in got and "pc_check@84-85" not in got, got
+    assert all(r[r.index("-J") + 1] == "qs-pc_xs" for r in c.submitted if "pc_xs@" in " ".join(r))
+    mark(root, xs, "pc_xs@84-85")
+    c, rep = run(tmp, only=[xs])
+    assert "pc_check@84-85" in [s[s.index("--") - 1] for s in c.submitted], c.submitted
     # a day held from the fit (pc_xfit marked skip by hand): checks on the first run
     hs = "1133581016"
     hc = days[hs].cal
@@ -176,6 +199,7 @@ def main() -> int:
     for p in pairs:
         mark(root, hs, f"pc_self@{p}")
     mark(root, hs, "pc_xfit", "skip")
+    mark(root, hs, "pc_xsun", "skip")
     c, rep = run(tmp, only=[hs], gate=[hs])
     got = sorted(s[s.index("--") - 1] for s in c.submitted if s[s.index("--") - 1] != "figs")
     assert got == sorted(f"pc_check@{p}" for p in pairs), got
