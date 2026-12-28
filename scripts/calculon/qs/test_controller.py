@@ -6,7 +6,8 @@ Scenarios: one day through every stage; a day without calibrator; a stuck ASVO
 job does not hold up other days; a failed stage is retried once when the fix
 library says so, and then blocks only its own successors; an unknown failure is
 not retried; out of memory gets more memory; a recipe change marks products
-stale; at most 3 ASVO jobs run on the account.
+stale; at most 3 ASVO jobs run on the account; every Ready ASVO job
+is downloaded before its links expire.
 """
 from __future__ import annotations
 
@@ -356,6 +357,36 @@ def main() -> int:
             commit.unlink(missing_ok=True)
         else:
             commit.write_text(had)
+
+    # 16. every Ready ASVO job is downloaded before its links expire, also when its day is
+    #     not visited by the queue this tick (André, 28 Dec 2026); a failed download is
+    #     resubmitted; links ending soon are listed; an expired job is set aside and requested again
+    import time as _t
+    x = next(o for o in sorted(days) if o not in (sun, cal, a, b, days[a].cal, days[b].cal) and days[o].cal)
+    (root / x).mkdir(parents=True, exist_ok=True)
+    (root / x / "asvo.json").write_text(json.dumps({"job": "7777777", "params": "no_rfi=true", "state": "Preprocessing"}))
+    def v3x(exp):
+        return {"7777777": {"job_id": 7777777, "obs_id": int(x), "job_state": "completed", "job_type": "conversion",
+                            "job_params": {"no_rfi": True},
+                            "product": {"files": [{"size": 10, "url": f"https://x/{x}_7777777_ms.tar?Expires={exp}"}]}}}
+    (tmp / "asvo.json").write_text(json.dumps(v3x(int(_t.time()) + 6 * 86400)))
+    c, rep = run(tmp, only=[sun])            # x is not in the queue
+    assert any(s[s.index("--") - 1] == "download" for s in c.submitted if x in s), c.submitted
+    assert not c.asvo_warn
+    mark(root, x, "download", "fail")         # the download job failed: resubmitted
+    c, rep = run(tmp, only=[sun])
+    assert any(s[s.index("--") - 1] == "download" for s in c.submitted if x in s), c.submitted
+    assert any("download failed" in l and x in l for l in c.lines), c.lines
+    (tmp / "asvo.json").write_text(json.dumps(v3x(int(_t.time()) + 3600)))   # running, links end in 1 h
+    c, rep = run(tmp, only=[sun], squeue=[State(root, x).jobid("download")])
+    assert c.asvo_warn and x in c.asvo_warn[0], c.asvo_warn
+    assert "links ending soon" in (tmp / "status" / "status.md").read_text()
+    mark(root, x, "download", "fail")
+    (tmp / "asvo.json").write_text(json.dumps(v3x(int(_t.time()) - 60)))     # expired before the download
+    c, rep = run(tmp, only=[sun])
+    assert not (root / x / "asvo.json").exists() and (root / x / "asvo.expired-7777777.json").exists()
+    assert any("expired before its download" in l for l in c.lines), c.lines
+    assert State(root, x).get("download") is None
 
     # 12. read-only tick (--dry-run) changes no file, even with an empty queue that
     #     makes every running stage look dead and with work it would submit

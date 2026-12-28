@@ -265,7 +265,9 @@ class Controller:
             exp = [int(m) for f in files for m in re.findall(r"[?&]Expires=(\d+)", f.get("url") or "")]
             if exp and min(exp) < time.time():
                 state = "Expired"
+        exp_all = [int(m) for f in files for m in re.findall(r"[?&]Expires=(\d+)", f.get("url") or "")]
         return {"jobId": v.get("job_id"), "obsid": v.get("obs_id"), "jobState": state,
+                "expires": min(exp_all) if exp_all else None,
                 "files": [{"fileSize": f.get("size"), "fileUrl": f.get("url")} for f in files],
                 "params": v.get("job_params") or {}}
 
@@ -366,6 +368,70 @@ class Controller:
         if a["state"] in ("Error", "Expired", "Cancelled"):
             return "failed"
         return "ready" if a["state"] == "Ready" else "waiting"
+
+    DL_WARN_S = 2 * 86400     # warn, and ignore the download limit, when links end sooner
+    DL_MAX_TRIES = 6          # download jobs per ASVO job (each tries giant-squid 30 times)
+
+    def asvo_sweep(self) -> None:
+        """Download every Ready ASVO job of the controller before its links expire
+        (André, 28 Dec 2026). Runs first in every tick, whatever the place of its day in
+        the queue: before, a Ready job was downloaded only when its day came up, and the
+        queue looks only a few days ahead. A failed download is resubmitted while the
+        links work (at most DL_MAX_TRIES jobs). A job that expired before its download is
+        set aside (asvo.expired-<job>.json) so the day requests it again; nothing of it is
+        on the NAS. Jobs whose links end within DL_WARN_S and that are not downloaded go
+        to status.md (self.asvo_warn)."""
+        self.asvo_warn = []
+        jobs = self.asvo_list()
+        if jobs is None:
+            return
+        now = time.time()
+        for p in sorted(self.root.glob("*/asvo.json")):
+            obsid = p.parent.name
+            a = read_json(p)
+            if not a or a.get("state") in ("downloaded", "rejected"):
+                continue
+            st = State(self.root, obsid)
+            dl = st.get("download")
+            if dl in ("ok", "poor"):
+                continue
+            j = jobs.get(str(a["job"]))
+            if j is None:
+                continue
+            if j["jobState"] == "Expired":
+                self.note(f"ASVO job {a['job']} for {obsid} expired before its download: set aside, requested again")
+                if not self.readonly:
+                    p.rename(p.with_name(f"asvo.expired-{a['job']}.json"))
+                    st.clear("download")
+                continue
+            if j["jobState"] != "Ready":
+                continue
+            stored = j.get("params") or {}
+            if "no_rfi=true" in a.get("params", "") and stored and stored.get("no_rfi") is not True:
+                continue    # asvo_step marks it rejected; never downloaded
+            left = (j.get("expires") or now + 7 * 86400) - now
+            urgent = left < self.DL_WARN_S
+            if urgent:
+                self.asvo_warn.append(f"ASVO job {a['job']} ({obsid}): links end in {left / 3600:.0f} h, "
+                                      f"not downloaded (download {dl or 'not started'})")
+            if dl == "running":
+                continue
+            if dl == "fail":
+                if st.attempts("download") >= self.DL_MAX_TRIES:
+                    self.asvo_warn.append(f"ASVO job {a['job']} ({obsid}): {self.DL_MAX_TRIES} downloads failed, "
+                                          f"last: {st.text('download', 'fail').strip()[-150:]}")
+                    continue
+                self.note(f"{obsid} download failed ({st.text('download', 'fail').strip()[-100:]}); "
+                          f"resubmitted, links work {left / 86400:.1f} more days")
+            if self.n_downloads() >= self.cfg["limits"]["downloads"] and not urgent:
+                continue
+            a["state"] = "Ready"
+            a["bytes"] = sum(f.get("fileSize") or 0 for f in (j.get("files") or []))
+            if not self.readonly:
+                write_json(p, a)
+            self.sbatch(obsid, "download", "download",
+                        ["python", "-m", "qs.steps", "download", str(self.root), obsid, str(a["job"]),
+                         str(a["bytes"])])
 
     def n_downloads(self) -> int:
         return sum(1 for f in self.root.glob("*/state/download.jobid"))
@@ -521,6 +587,7 @@ class Controller:
     def tick(self) -> dict:
         report = {}
         active = prefetch = ready = 0
+        self.asvo_sweep()
         for day in self.queue():
             st = State(self.root, day.obsid)
             self.stale_check(day.obsid)
@@ -663,7 +730,7 @@ class Controller:
         sd = self.cfg["status_dir"]
         write_json(sd / "status.json", {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "recipe": self.r["version"],
                                         "recipe_hash": recipe_hash(), "mode": self.r.get("status"),
-                                        "cpus_used": self.cpus_used, "days": report})
+                                        "cpus_used": self.cpus_used, "asvo_warn": getattr(self, "asvo_warn", []), "days": report})
         rows = [f"# Quiet-Sun controller, {time.strftime('%Y-%m-%d %H:%M')} (recipe v{self.r['version']}, "
                 f"{self.r.get('status')}), {self.cpus_used} CPUs in qs jobs", "",
                 "| obsid | date | phase | detail |", "|---|---|---|---|"]
@@ -683,7 +750,10 @@ class Controller:
         for rep in report.values():
             n[rep["phase"]] = n.get(rep["phase"], 0) + 1
         rows += ["", "Totals: " + ", ".join(f"{k} {v}" for k, v in sorted(n.items()))]
-        rows += ["", self.asvo_line()] + [""] * bool(getattr(self, "validation", [])) \
+        warn = getattr(self, "asvo_warn", [])
+        rows += ["", self.asvo_line()] + (["", "**ASVO data not downloaded, links ending soon:**", ""]
+                                          + [f"- {w}" for w in warn] if warn else []) \
+            + [""] * bool(getattr(self, "validation", [])) \
             + list(getattr(self, "validation", []))
         rows += ["", "## This tick", ""]
         rows += [f"- {line}" for line in self.lines] or ["- nothing new"]
