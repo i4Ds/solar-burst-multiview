@@ -252,7 +252,7 @@ def plot(obsid: str) -> Path:
 def plot_quv(obsid: str) -> Path | None:
     """Second figure, same panels as the first: Stokes Q, U and V of the same four bands, mean over
     the scan, in MK (same conversion and beam as Stokes I), one symmetric colour scale for all
-    panels, black contours of Stokes I at 30/50/70/90 % of its peak. Pixels below 12 % of the
+    panels in the standard colour table (jet; André, 28 Dec 2026), black contours of Stokes I at 30/50/70/90 % of its peak. Pixels below 12 % of the
     Stokes I peak are blank, as in the Stokes I row."""
     import re
     ev = EVENTS[obsid]
@@ -287,7 +287,7 @@ def plot_quv(obsid: str) -> Path | None:
         keep = r["I"] > CUT_FRAC * pk
         for i, s_ in enumerate(rows):
             ax = axes[i, j]
-            im = ax.imshow(np.where(keep, r[s_], np.nan), origin="lower", extent=r["ext"], cmap="RdBu_r",
+            im = ax.imshow(np.where(keep, r[s_], np.nan), origin="lower", extent=r["ext"], cmap="jet",
                            vmin=-vlim, vmax=vlim, interpolation="nearest", rasterized=True)
             ax.contour(r["I"], levels=[f_ * pk for f_ in LEVELS], extent=r["ext"], origin="lower",
                        colors="black", linewidths=0.7)
