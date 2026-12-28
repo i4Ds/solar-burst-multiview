@@ -107,15 +107,29 @@ def main() -> int:
     fig.savefig(a.out.with_suffix(".svg"))
 
     if a.apply and bad:
+        # P-AIRCARS (master_flow, reset_weights_and_flags) unflags every input MS and sets
+        # WEIGHT and SIGMA to 1 unless <ms>/.reset exists. Do the same reset here, then flag
+        # only the interference channels and write the marker, so the run differs from the
+        # unflagged one only in these channels.
         from casacore.tables import table
         with table(str(a.ms), readonly=False, ack=False) as t:
             n = t.nrows(); step = 200_000
             for r0 in range(0, n, step):
                 nr = min(step, n - r0)
                 fl = t.getcol("FLAG", r0, nr)
+                fl[:] = False
                 fl[:, bad, :] = True
                 t.putcol("FLAG", fl, r0, nr)
-        print("FLAG_APPLIED", len(bad))
+                t.putcol("FLAG_ROW", np.zeros(nr, bool), r0, nr)
+                for c in ("WEIGHT", "SIGMA"):
+                    if c in t.colnames():
+                        w = t.getcol(c, r0, nr)
+                        t.putcol(c, np.ones_like(w), r0, nr)
+            for c in ("WEIGHT_SPECTRUM", "SIGMA_SPECTRUM"):
+                if c in t.colnames():
+                    t.removecols(c)
+        (a.ms / ".reset").touch()
+        print("FLAG_APPLIED", len(bad), "(P-AIRCARS reset done here, .reset written)")
     return 0
 
 
