@@ -8,7 +8,8 @@
 # 4 December 2015 walkthrough (docs/paircars-walkthrough-dec4.md; same section numbers). It calls the same programs with the
 # same settings, plots what each step changes, and compares with the files of a full pipeline run that kept every
 # intermediate file (TAG wt_1094959208_ch139-140, the quiet-Sun pipeline's recipe v2 on the same data).
-# The explanations and the findings are in docs/deepdive-sep17-2014.md.
+# The explanations and the findings are in docs/deepdive-jul12-sep17-2014.md.
+# The question: what does a noise storm do to the calibration?
 #
 # On calculon it runs as a batch job with walkthrough/run_py_cells.py (scripts/calculon/deepdive/sep17_wt_nb.sbatch),
 # which saves every figure under its section number. The notebook never changes its input files.

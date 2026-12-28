@@ -130,6 +130,40 @@ confirmed** (it needs the maps remade without 132.075 MHz).
 minutes after it. Storm bursts at 118–146 MHz near the end of the scan and single bursts at
 160–197 MHz; the band medians rise by up to 15 %. This fits the noise storm above.
 
+### 17 September: the calibration step by step (26 December)
+
+The step-by-step notebook (`walkthrough/paircars_walkthrough_sep17.py`, coarse channels
+139 and 140, 177.91 and 179.20 MHz, Hyd A) ran through once on calculon. Its log is
+`figures/quiet2014/sep17_wt/nb.log`, its figures are under `figures/quiet2014/sep17_wt/nb/`.
+The two channels are 1.3 MHz apart, so the Sun should be almost equally bright in both.
+Flux of the Sun at each step (from the log's last table):
+
+| step | 177.91 MHz (Jy) | 179.20 MHz (Jy) | ratio |
+|---|---|---|---|
+| after Hyd A calibration (short baselines) | 21124 | 20483 | 0.970 |
+| after intensity self-calibration (image, 4 min) | 33966 | 33149 | 0.976 |
+| final 10 s image, without the D (polarisation) correction | 31266 | 32235 | 1.031 |
+| final 10 s image, with it | 62292 | 106009 | 1.702 |
+
+![](../figures/quiet2014/sep17_wt/nb/B9_1.svg)
+
+- The two channels agree until the polarisation self-calibration. Its D correction then
+  doubles the Sun's flux at 177.91 MHz and multiplies it by 3.3 at 179.20 MHz.
+- In its first round the normalised D table has small gains (at 179.20 MHz a median
+  amplitude of 0.28 and 0.25 on the two feeds), so applying it multiplies XX and YY by
+  about 14 and 15.
+- One possible cause was ruled out: the phases of the D table are coherent over the tiles
+  in every round (0.71–0.96, where 1 means the same phase on every tile), so the
+  normalisation is not dividing by a small, scattered sum.
+
+![](../figures/quiet2014/sep17_wt/dtable_rounds.svg)
+
+This is a likely origin of the U and V oddities at 177–179 MHz in the maps above. Not
+confirmed: the notebook's final image is not the pipeline's, and whether the noise storm
+causes the small gains is not known. On 4 December 2015 the same step was first blamed
+for a too-bright band and later cleared (the cause was lost calibrator flags); whether the
+Hyd A flags of this run are kept is not checked here.
+
 ## 4. Finding
 
 - **17 September 2014 is not a quiet day.** The pipeline imaged a noise storm over
@@ -152,5 +186,8 @@ minutes after it. Storm bursts at 118–146 MHz near the end of the scan and sin
 - Why channel 15 is flagged on 12 July only.
 - The compact source off the west limb on 12 July above 177 MHz: real or artefact.
 - 131.84 MHz on 12 July: the short event in one channel.
+- 17 September: why the D table's normalised gains are small, and whether the same step
+  inflates the flux on a quiet day (for example 4 December 2015 at 177–179 MHz). This is
+  the question of the deep dive: what does a noise storm do to the calibration?
 - The catalogue: NOAA lists miss noise storms. A test on the maps themselves (compact,
   polarised, variable) would catch them.
