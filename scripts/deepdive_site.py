@@ -34,6 +34,11 @@ DIVES = [
      "The Sun, 81 degrees away and missing from the sky model, shines into the 3C444 scan exactly at "
      "those frequencies (likely through a tile grating lobe and sidelobes, not confirmed), and the "
      "bandpass absorbs it: gains 5-34 times too large."),
+    ("dec1-2015-crossphase", "deepdive-dec1-2015-crossphase.md",
+     "1 December 2015: cross-hand phase at 196-241 MHz", ["1132976944"],
+     "The Cen A cross-hand phase jumps by 30-150 degrees above 190 MHz, so the noise storm's V came "
+     "out partly as U and with the wrong sign. Set to -11.3 degrees, U goes to 0 and V is positive "
+     "at all frequencies. The pipeline now checks the phase on the Sun (fix F25)."),
     ("jul12-sep17-2014", "deepdive-jul12-sep17-2014.md", "12 July and 17 September 2014",
      ["1089174016", "1094959208"],
      "17 September is a noise storm that NOAA does not list. 12 July is mostly quiet, with a "
@@ -124,6 +129,7 @@ def main(gallery: Path) -> None:
     media.mkdir(parents=True, exist_ok=True)
     (gallery / "dd").mkdir(exist_ok=True)
     items = []
+    links: dict[str, list[str]] = {}
     for slug, doc, title, obsids, finding in DIVES:
         md = (REPO / "docs" / doc).read_text()
         days = " · ".join(f'<a href="../o/{o}.html">{o}</a>' for o in obsids)
@@ -133,14 +139,17 @@ def main(gallery: Path) -> None:
         items.append(f'<li><p><a href="dd/{slug}.html"><strong>{html.escape(title)}</strong></a><br>'
                      f'{html.escape(finding)}</p></li>')
         for o in obsids:
-            p = gallery / "o" / f"{o}.html"
-            if not p.exists():
-                continue
-            s = p.read_text()
-            s = re.sub(re.escape(MARK) + r".*?\n", "", s)
-            s = s.replace("</dl>\n", f'</dl>\n{MARK}<p class="note">Deep dive: '
-                                     f'<a href="../dd/{slug}.html">{html.escape(title)}</a>.</p>\n', 1)
-            p.write_text(s)
+            links.setdefault(o, []).append(f'<a href="../dd/{slug}.html">{html.escape(title)}</a>')
+    # one line per observation page, listing every deep dive of that day
+    for o, ls in links.items():
+        p = gallery / "o" / f"{o}.html"
+        if not p.exists():
+            continue
+        s = p.read_text()
+        s = re.sub(re.escape(MARK) + r".*?\n", "", s)
+        s = s.replace("</dl>\n", f'</dl>\n{MARK}<p class="note">Deep dive{"s" if len(ls) > 1 else ""}: '
+                                 + " · ".join(ls) + '.</p>\n', 1)
+        p.write_text(s)
     intro = ('<h1>Deep dives</h1>\n<p class="lede">When a pipeline result looks odd, we follow it step by step '
              f'until we know the cause, as in the <a href="{GH}paircars-walkthrough-dec4.md">4 December 2015 '
              f'walkthrough</a> (method: <a href="{GH}deep-dive-template.md">deep-dive template</a>).</p>\n')
