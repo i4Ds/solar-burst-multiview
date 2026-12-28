@@ -746,6 +746,8 @@ def index_page(days: list[dict], media: dict[str, str]) -> str:
                 search += " " + FIG4_OBSID + " " + FIG4_HEADING
             atlas = {} if generated(d["obsid"]) else ATLAS.get(d["obsid"], {})
             thumb_src = media.get(atlas["thumb"]) if atlas else media.get(f'qs/{d["obsid"]}/25_pc_aia24_maps.png')
+            if thumb_src and thumb_src.endswith(".svg"):
+                thumb_src = thumb_src[:-4] + ".png"     # small raster thumbnail in the list
             if d["status"] == "mapped" and thumb_src:
                 maps_cell = (
                     f'<td class="status mapped">'

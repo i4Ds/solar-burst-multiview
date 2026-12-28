@@ -53,7 +53,12 @@ def copy_media(media_dir: Path, keep=lambda obsid: True) -> dict[str, str]:
             if png.name.startswith("26_pc_aia24_overlay"):
                 continue    # not shown (André, 23 Dec 2026)
             shutil.copy2(png, dest / png.name)
-            out[f"qs/{d.name}/{png.name}"] = f"media/qs/{d.name}/{png.name}"
+            svg = png.with_suffix(".svg")
+            if svg.exists():      # real text on the page; the PNG stays for thumbnails
+                shutil.copy2(svg, dest / svg.name)
+                out[f"qs/{d.name}/{png.name}"] = f"media/qs/{d.name}/{svg.name}"
+            else:
+                out[f"qs/{d.name}/{png.name}"] = f"media/qs/{d.name}/{png.name}"
     return out
 
 

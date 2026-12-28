@@ -79,6 +79,13 @@ def _rotate(img, deg):
 
 # ------------------------------------------------------------------ figures
 
+def _save(fig, out):
+    """PNG (thumbnails) and SVG with real text, for the pages (André, 28 Dec 2026: text in
+    PNG figures looks pixelated). Maps and images stay embedded rasters inside the SVG."""
+    fig.savefig(out, dpi=recipe()["figures"]["dpi"])
+    fig.savefig(Path(out).with_suffix(".svg"), dpi=recipe()["figures"]["dpi"])
+
+
 def fig_dynspec(root, day, d, out):
     """Raw cross-correlation amplitude against time and frequency, all pairs (step D4)."""
     from casacore.tables import table
@@ -107,7 +114,7 @@ def fig_dynspec(root, day, d, out):
         ax.set_ylabel("MHz")
     fs.suptitle(fig, f"{_heading(day, d)}: raw visibilities, median |XX+YY| over cross-correlations "
                      "against time and frequency")
-    fig.savefig(out, dpi=recipe()["figures"]["dpi"])
+    _save(fig, out)
     plt.close(fig)
     return ("Data", "Raw dynamic spectrum",
             f"Median amplitude of XX+YY over a sample of cross-correlations, per coarse-channel pair, "
@@ -141,7 +148,7 @@ def _selfcheck(root, day, d, out, solver, column):
                     f"offset {s.get('peak_offset_arcsec', float('nan')):.0f}″")
     fs.suptitle(fig, f"{day.cal_name} {day.cal} imaged with the {column} bandpass "
                      f"(calibrator for {_heading(day, d)})")
-    fig.savefig(out, dpi=recipe()["figures"]["dpi"])
+    _save(fig, out)
     plt.close(fig)
     sc = recipe()["selfcheck"]
     return (column, "Calibrator imaged with its own solutions",
@@ -187,7 +194,7 @@ def fig_pc_solutions(root, day, d, out, kind):
         axs[1, j].set_xlabel("channel" if kind == "bcal" else "solution row")
     what = "calibrator bandpass (bcal)" if kind == "bcal" else "self-calibration gains (gcal)"
     fs.suptitle(fig, f"{_heading(day, d)}: P-AIRCARS {what}")
-    fig.savefig(out, dpi=recipe()["figures"]["dpi"])
+    _save(fig, out)
     plt.close(fig)
     if kind == "bcal":
         return ("P-AIRCARS", "Calibrator bandpass",
@@ -247,7 +254,7 @@ def fig_pc_maps(root, day, d, out, label):
         _tb_panel(ax, tb, list(z["extent"]), f"{float(z['freqs'][j]):.2f} MHz", d["sun"]["radius_arcsec"])
     what = "with self-calibration"
     fs.suptitle(fig, f"{_heading(day, d)}: P-AIRCARS, mean of the 10 s maps, Rayleigh–Jeans brightness temperature")
-    fig.savefig(out, dpi=recipe()["figures"]["dpi"])
+    _save(fig, out)
     plt.close(fig)
     return ("P-AIRCARS", "Maps " + what,
             "P-AIRCARS Stokes I (full-Stokes run), Briggs 0, mean of the 10 s maps over the interior scan, "
@@ -337,7 +344,13 @@ def main(argv: list[str] | None = None) -> int:
                 if shown.exists():
                     index[-1]["made"] = time.strftime("%Y-%m-%d %H:%M", time.localtime(shown.stat().st_mtime))
         except Exception as e:  # noqa: BLE001
-            index.append({"file": out.name, "error": f"{type(e).__name__}: {e}"})
+            prev = next((x for x in done if x.get("file") in (out.name, out.with_suffix(".svg").name)
+                         and not x.get("error")), None)
+            if prev and (figdir / prev["file"]).exists():
+                # a rerun that fails keeps the figure made before (28 Dec 2026)
+                index.append(dict(prev, rerun_error=f"{type(e).__name__}: {e}"))
+            else:
+                index.append({"file": out.name, "error": f"{type(e).__name__}: {e}"})
             traceback.print_exc()
     write_json(figdir / "index.json", {"obsid": obsid, "recipe": recipe()["version"], "figures": index})
     print(f"FIGS_OK {obsid} {sum(1 for e in index if not e.get('error'))} figures, "
