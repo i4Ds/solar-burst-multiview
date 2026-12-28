@@ -334,6 +334,12 @@ def main() -> int:
     # with days_ready_ahead reached, no new requests
     c, rep = run(tmp, only=None, gate=[d.obsid for d in q], ready_ahead=2)
     assert rep[q[5].obsid]["phase"] == "queued", rep[q[5].obsid]
+    # the 3 started days count wherever they are in the queue: ready days placed before
+    # them do not start (F26, 28 Dec 2026: 45 days extracted with days_active 3)
+    c, rep = run(tmp, only=None, gate=[d.obsid for d in q[3:5] + q[:3] + q[5:]])
+    assert all(rep[d.obsid]["phase"] == "ready" for d in q[3:5]), {d.obsid: rep[d.obsid]["phase"] for d in q}
+    ext = [s for s in c.submitted if "extract" in s]
+    assert not ext, ext
 
     # 15. validation runs: a finished run is tested, an unfinished one waits; a new
     #     code version tests it again

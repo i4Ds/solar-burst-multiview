@@ -112,6 +112,16 @@
   remedy: "burst_series.sh stops at either line, cancels the run's leftover jobs, and reports 'execution is finished: Successful (pipeline is successfully executed)'; steps.py accepts both. The three Phase III gate days were run again"
   action: none
 
+- id: F26
+  title: More days started than limits.days_active (queue-order count)
+  source: controller session, 28 Dec 2026 (34 Phase III days "processing" with days_active 3)
+  kind: preventive
+  symptom:
+    status: ['many days in processing, most stages waiting; ready days of the other group never start']
+  cause: "confirmed in controller.tick: started days were counted only as the loop reached them in queue order. An unstarted day earlier in the queue saw fewer than days_active and was extracted, every tick: 45 days extracted between 27 Dec 09:00 and 28 Dec 06:00"
+  remedy: "tick counts every started day (raw/ present, cleanup not ok) in the whole queue before the loop; a new day starts only while that count is below days_active. Days already extracted finish first"
+  action: none
+
 - id: F3
   title: Prefect database timeouts
   source: 9 Oct 2026

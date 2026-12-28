@@ -584,17 +584,26 @@ class Controller:
 
     # ------------------------------------------------------------ tick
 
+    def started(self, obsid: str) -> bool:
+        """Processing has begun (data extracted to raw/) and the day is not cleaned up."""
+        return (self.root / obsid / "raw").exists() and State(self.root, obsid).get("cleanup") != "ok"
+
     def tick(self) -> dict:
         report = {}
-        active = prefetch = ready = 0
+        prefetch = ready = 0
         self.asvo_sweep()
-        for day in self.queue():
+        queue = self.queue()
+        # Days already started (raw/ exists, not cleaned up) count against days_active wherever
+        # they are in the queue. Counting only those met so far let every unstarted day earlier
+        # in the queue start too: 45 days extracted in one day with days_active 3 (F26).
+        active = sum(1 for d in queue if self.started(d.obsid))
+        for day in queue:
             st = State(self.root, day.obsid)
             self.stale_check(day.obsid)
             if st.get("cleanup") in ("ok",):
                 report[day.obsid] = {"phase": "done"}
                 continue
-            started = (self.root / day.obsid / "raw").exists()
+            started = self.started(day.obsid)
             if not started and active >= self.cfg["limits"]["days_active"]:
                 # Fetch ahead, independent of the processing: locate, ASVO and download for
                 # the next days, no extraction. Days whose data are all here wait as "ready"
@@ -618,7 +627,8 @@ class Controller:
                 else:
                     report[day.obsid] = {"phase": "queued"}
                 continue
-            active += 1
+            if not started:
+                active += 1
             t_ok = self.data_ready(day.obsid)
             if day.cal:
                 self.data_ready(day.cal)     # calibrator stages wait for its derive through their needs
