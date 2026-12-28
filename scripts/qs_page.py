@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import html
 import json
+from datetime import datetime
 import shutil
 from pathlib import Path
 
@@ -48,17 +49,47 @@ def copy_media(media_dir: Path, keep=lambda obsid: True) -> dict[str, str]:
         dest = media_dir / "qs" / d.name
         dest.mkdir(parents=True, exist_ok=True)
         for png in list((d / "figs").glob("*.png")) + list(d.glob("compare.svg")) + list(d.glob("compare.png")):
+            if png.name.startswith("26_pc_aia24_overlay"):
+                continue    # not shown (André, 23 Dec 2026)
             shutil.copy2(png, dest / png.name)
             out[f"qs/{d.name}/{png.name}"] = f"media/qs/{d.name}/{png.name}"
     return out
 
 
-def _fig(media, key, alt, caption, prefix):
+def _fig(media, key, alt, caption, prefix, made=None):
+    """One figure; `made` (YYYY-MM-DD HH:MM) is appended to the caption (André, 28 Dec 2026:
+    every image says when it was generated)."""
     src = media.get(key)
     if not src:
         return ""
+    if made:
+        caption = f'{caption} <span class="made">Made {_e(made)}.</span>'
     return (f'<div class="figure"><img src="{prefix}{src}" alt="{_e(alt)}"></div>\n'
             f'<p class="caption">{caption}</p>\n')
+
+
+def _made(path: Path, entry: dict | None = None) -> str | None:
+    """When a pipeline figure was made: figs/index.json `made` (figs.py since 5a97c95), else
+    the file time (kept by the rsync from calculon)."""
+    if entry and entry.get("made"):
+        return entry["made"]
+    if path.exists():
+        return datetime.fromtimestamp(path.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
+    return None
+
+
+def facts_extra(obsid: str) -> list[tuple[str, str]]:
+    """Fact rows for a day with pipeline products (replaces the hand-written rows)."""
+    base = DATA / obsid
+    d = json.loads((base / "derive.json").read_text()) if (base / "derive.json").exists() else {}
+    pt = d.get("pointing", {})
+    res = (f", data {pt['inttime_s']:g} s / {pt['finechan_khz']:g} kHz"
+           if pt.get("inttime_s") and pt.get("finechan_khz") else "")
+    m = json.loads((base / "metrics.json").read_text())
+    has_cal = bool(m.get("selfcheck"))
+    return [("Images", f"P-AIRCARS from the quiet-Sun pipeline, full Stokes, 10 s frames{res}, AOFlagger off"),
+            ("Flux", "From the calibrator (P-AIRCARS with its GGSM sky model)" if has_cal
+             else "Self-calibration only, no calibrator")]
 
 
 def _pairs(m, col):
@@ -132,8 +163,17 @@ def body(d: dict, head_block: str, media: dict[str, str], pointing_html: str, pr
     m = json.loads((base / "metrics.json").read_text())
     idx = json.loads((base / "figs" / "index.json").read_text())["figures"]
     figs = {e["file"]: e for e in idx if not e.get("error")}
+
+    def made(f):
+        return _made(base / "figs" / f, figs.get(f))
+    shown_times = [t for t in (made(e["file"]) for e in idx if not e.get("error")) if t]
     cmp_ = json.loads((base / "compare.json").read_text()) if (base / "compare.json").exists() else {}
     out = [head_block]
+    newest = max(shown_times + [t for t in [_made(base / "compare.svg"), _made(base / "metrics.json")] if t],
+                 default=None)
+    if newest:
+        out.append(f'<p class="note updated">Last updated {_e(newest)} (newest result on this page). '
+                   'Every figure gives the time it was made.</p>\n')
 
     # P-AIRCARS over AIA 193 Å
     if cmp_:
@@ -147,7 +187,14 @@ def body(d: dict, head_block: str, media: dict[str, str], pointing_html: str, pr
             cap += " Marked poor by the tests: " + "; ".join(poor) + "."
         key = f"qs/{o}/compare.svg" if f"qs/{o}/compare.svg" in media else f"qs/{o}/compare.png"
         out.append('<h2 class="section">P-AIRCARS with AIA 193 Å</h2>\n')
-        out.append(_fig(media, key, f"{d['heading']}, P-AIRCARS and AIA 193 Å", cap, prefix))
+        out.append(_fig(media, key, f"{d['heading']}, P-AIRCARS and AIA 193 Å", cap, prefix,
+                        _made(base / key.split("/")[-1])))
+
+    # context: GOES and the MWA dynamic spectrum (pipeline figure 01_goes_dynspec)
+    ctx = next((e for e in idx if e["file"].startswith("01_goes_dynspec") and not e.get("error")), None)
+    if ctx:
+        out.append('<h2 class="section">GOES and the MWA dynamic spectrum</h2>\n')
+        out.append(_fig(media, f"qs/{o}/{ctx['file']}", ctx["step"], _e(ctx["lede"]), prefix, made(ctx["file"])))
 
     # P-AIRCARS maps
     pc = m.get("paircars", {})
@@ -165,7 +212,7 @@ def body(d: dict, head_block: str, media: dict[str, str], pointing_html: str, pr
         if failed:
             cap += f" No map for pairs {', '.join(failed)}."
         out.append('<h2 class="section">P-AIRCARS maps</h2>\n')
-        out.append(_fig(media, f"qs/{o}/24_pc_self.png", "P-AIRCARS maps", cap, prefix))
+        out.append(_fig(media, f"qs/{o}/24_pc_self.png", "P-AIRCARS maps", cap, prefix, made("24_pc_self.png")))
 
     # tests
     qa = m.get("qa", {})
@@ -185,17 +232,17 @@ def body(d: dict, head_block: str, media: dict[str, str], pointing_html: str, pr
                 pk = [f"{p}: {sc[p][solver]['peak_over_rms']:.0f}" for p in sorted(sc) if solver in sc[p]
                       and sc[p][solver].get("peak_over_rms")]
                 out.append(_fig(media, f"qs/{o}/{f}", figs[f]["step"], figs[f]["lede"]
-                                + (" Peak/rms " + ", ".join(pk) + "." if pk else ""), prefix))
+                                + (" Peak/rms " + ", ".join(pk) + "." if pk else ""), prefix, made(f)))
 
     out.append(pointing_html)
 
     # steps
-    steps = [e for e in idx if not e.get("error")]
+    steps = [e for e in idx if not e.get("error") and not e["file"].startswith("01_goes_dynspec")]
     if steps:
         out.append('<h2 class="section">Steps</h2>\n')
         for e in steps:
             out.append(f'<h3>{_e(e["column"])}: {_e(e["step"])}</h3>\n')
-            out.append(_fig(media, f"qs/{o}/{e['file']}", e["step"], _e(e["lede"]), prefix))
+            out.append(_fig(media, f"qs/{o}/{e['file']}", e["step"], _e(e["lede"]), prefix, made(e["file"])))
     prov = json.loads((base / "provenance.json").read_text()) if (base / "provenance.json").exists() else {}
     commits = sorted({v.get("commit") for v in prov.values() if isinstance(v, dict)} - {None})
     out.append(f'<p class="note">Recipe version {m.get("recipe_version")} ({_e(m.get("recipe_hash"))}); '

@@ -12,6 +12,8 @@ from __future__ import annotations
 import csv
 import html
 import json
+import os
+import re
 import shutil
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -89,13 +91,11 @@ def _flags() -> tuple[dict[str, bool], dict[str, str]]:
     return quiet, phase
 
 
-# Pages generated from the controller's products: Phase III days for now. The 2013–2015
-# days keep their hand-written pages (deep-dive links, older results) until those are moved over.
-GENERATED_FROM = 1_300_000_000
-
-
+# Pages generated from the controller's products, for every day that has them (André,
+# 28 Dec 2026: the 2013–2015 test days showed old hand-made pages). Hand-written pages
+# remain only for days the pipeline has not run (4 Dec 2015, the 3 Dec noon scan).
 def generated(obsid: str) -> bool:
-    return int(obsid) >= GENERATED_FROM and qs_page.available(obsid)
+    return qs_page.available(obsid)
 
 
 def day_status(obsid: str, phase: dict[str, str]) -> str:
@@ -512,20 +512,65 @@ def apply_pointing(d: dict, recs: dict[str, dict]) -> None:
         d["alt"] = rec["alt_deg"]
 
 
+# The published gallery checkout. A figure whose source is not in this checkout (GIFs and
+# PNGs are not all in git) is taken from the copy already published there, so a build from
+# another checkout never drops it (28 Dec 2026: a build lost the 4 Dec movie and the pointing figures).
+GALLERY = Path(os.environ.get("QS_GALLERY", Path.home() / "Projects" / "mwa-quiet-sun"))
+
+
+def gallery_times() -> dict[str, float]:
+    """Last commit time of every file under the gallery's media/ (one git call). A file taken
+    from there gets this time, so its caption says when it was published, not checked out."""
+    import subprocess
+    try:
+        log = subprocess.run(["git", "-C", str(GALLERY), "log", "--format=@%ct", "--name-only", "--", "media"],
+                             capture_output=True, text=True, timeout=120).stdout
+    except Exception:  # noqa: BLE001
+        return {}
+    out: dict[str, float] = {}
+    t = 0.0
+    for line in log.splitlines():
+        if line.startswith("@"):
+            t = float(line[1:])
+        elif line and line not in out:
+            out[line] = t
+    return out
+
+
+def _from_gallery(src: Path, dest: Path, times: dict[str, float]) -> None:
+    shutil.copy2(src, dest)
+    t = times.get(str(src.relative_to(GALLERY)))
+    if t:
+        os.utime(dest, (t, t))
+
+
 def copy_media() -> dict[str, str]:
     MEDIA.mkdir(parents=True, exist_ok=True)
     out = {}
+    missing = []
+    times = gallery_times()
     for name, rel in MEDIA_FILES.items():
         src = FIG / rel
-        if src.is_file():
+        if not src.is_file() and (GALLERY / "media" / name).is_file():
+            _from_gallery(GALLERY / "media" / name, MEDIA / name, times)
+            out[name] = f"media/{name}"
+        elif src.is_file():
             shutil.copy2(src, MEDIA / name)
             out[name] = f"media/{name}"
+        else:
+            missing.append(name)
+    if missing:
+        print(f"media not found here nor in {GALLERY}: {', '.join(missing)}")
     out.update(qs_page.copy_media(MEDIA, keep=generated))
     dest = MEDIA / "pointing"
     dest.mkdir(parents=True, exist_ok=True)
-    if POINTING_DIR.is_dir():
-        for png in sorted(POINTING_DIR.glob("*.png")):
-            shutil.copy2(png, dest / png.name)
+    pdir = POINTING_DIR if len(list(POINTING_DIR.glob("*.png"))) > 1 else GALLERY / "media" / "pointing"
+    if pdir.is_dir():
+        for png in sorted(pdir.glob("*.png")):
+            if pdir == POINTING_DIR:
+                shutil.copy2(png, dest / png.name)
+            else:
+                _from_gallery(png, dest / png.name, times)
             key = f"pointing/{png.name}"
             out[key] = f"media/{key}"
     return out
@@ -535,6 +580,10 @@ def figure(media: dict[str, str], name: str, alt: str, caption: str, *, prefix: 
     src = media.get(name)
     if not src:
         return ""
+    f = SITE / src     # copy2 keeps the source's time: when the figure was made
+    if f.exists() and "Made 20" not in caption:
+        caption = (f'{caption} <span class="made">Made '
+                   f'{datetime.fromtimestamp(f.stat().st_mtime):%Y-%m-%d %H:%M}.</span>')
     return (
         f'<div class="figure"><img src="{prefix}{src}" alt="{e(alt)}"></div>\n'
         f'<p class="caption">{caption}</p>\n'
@@ -695,7 +744,7 @@ def index_page(days: list[dict], media: dict[str, str]) -> str:
             )
             if d["obsid"] == FIG4_NOON:
                 search += " " + FIG4_OBSID + " " + FIG4_HEADING
-            atlas = ATLAS.get(d["obsid"], {})
+            atlas = {} if generated(d["obsid"]) else ATLAS.get(d["obsid"], {})
             thumb_src = media.get(atlas["thumb"]) if atlas else media.get(f'qs/{d["obsid"]}/compare.png')
             if d["status"] == "mapped" and thumb_src:
                 maps_cell = (
@@ -852,7 +901,7 @@ def day_body(d: dict, media: dict[str, str]) -> str:
             )
             + pointing_figure(media, d, prefix="../")
         )
-    extras = EXTRAS.get(d["obsid"])
+    extras = qs_page.facts_extra(d["obsid"]) if generated(d["obsid"]) else EXTRAS.get(d["obsid"])
     head_block = f"""
 {day_intro()}<h1>{e(d["heading"])}</h1>
 {facts(d, extras)}
@@ -1458,12 +1507,55 @@ def provenance_box(obsid: str) -> str:
     )
 
 
+# Sections of hand-written pages that a later run replaced or that use a method no longer
+# in the pipeline (André, 28 Dec 2026: "remove the things that have no value any more, e.g.
+# failed runs"). They stay in git history. Title -> (replacement note or "").
+RETIRED_SECTIONS = {
+    "1133236216": {   # 4 Dec 2015: replaced by the 20 Dec run with the Cen A flags kept (top section)
+        "P-AIRCARS without polarisation self-calibration, 24 coarse channels": "Cen A flags cleared",
+        "P-AIRCARS Stokes I movies, 10 s": "Cen A flags cleared (98.56 MHz 1.46 MK against 1.05 MK at 97.28 MHz)",
+        "P-AIRCARS, 24 coarse channels at the AIA time, with polarisation self-calibration": "Cen A flags cleared",
+        "P-AIRCARS full Stokes, 10 s": "first full-Stokes run, Cen A flags cleared",
+        "CASA with Cen A bandpass, against P-AIRCARS": "CASA is no longer part of the pipeline",
+        "P-AIRCARS": "first run (30 Nov 2026), one map per band",
+    },
+    FIG4_NOON: {      # 3 Dec 2015: the 03:39 scan has the pipeline page now
+        "03:39–03:44 UT": "",
+    },
+}
+
+
+def retire_sections(obsid: str, html_: str) -> str:
+    """Drop the retired sections of a page; one note lists what was removed and why."""
+    gone = RETIRED_SECTIONS.get(obsid)
+    if not gone:
+        return html_
+    parts = re.split(r'(?=<h2 class="section"[^>]*>)', html_)
+    keep, removed = [], []
+    for part in parts:
+        m = re.match(r'<h2 class="section"[^>]*>(.*?)</h2>', part, re.S)
+        title = re.sub(r"<[^>]+>", "", m.group(1)).strip() if m else None
+        if title in gone:
+            removed.append(f"{title} ({gone[title]})" if gone[title] else title)
+        else:
+            keep.append(part)
+    if not removed:
+        return html_
+    note = ('<p class="note">Removed from this page because a later run replaced them: '
+            + "; ".join(e(r) for r in removed) + ". They remain in the gallery's git history.</p>\n")
+    if obsid == FIG4_NOON:
+        note = (f'<p class="note">The 03:39 scan of this day (Sharma &amp; Oberoi 2020, Figure 4) '
+                f'went through the pipeline: <a href="{FIG4_OBSID}.html">its page</a>.</p>\n')
+    return keep[0] + note + "".join(keep[1:])
+
+
 def day_page(d: dict, prev: dict | None, nxt: dict | None, media: dict[str, str]) -> str:
     title = fmt_date(d["date"]) if d["obsid"] == FIG4_NOON else d["heading"]
+    body = retire_sections(d["obsid"], day_body(d, media))
     return (
         head(f"{title} · Quiet Sun", root="..")
         + nav(root="..")
-        + f'<main class="wrap">{day_body(d, media)}{provenance_box(d["obsid"])}{pager_html(prev, nxt)}</main>'
+        + f'<main class="wrap">{body}{provenance_box(d["obsid"])}{pager_html(prev, nxt)}</main>'
         + foot()
     )
 
@@ -1471,6 +1563,17 @@ def day_page(d: dict, prev: dict | None, nxt: dict | None, media: dict[str, str]
 def fig4_page(media: dict[str, str], noon: dict | None) -> str:
     p = "../"
     back = f'{noon["obsid"]}.html' if noon else "../index.html"
+    if generated(FIG4_OBSID):
+        # Pipeline page (André, 28 Dec 2026); the CASA / Rapthor comparison below is retired.
+        d = dict(FIG4_EVENT, heading=FIG4_HEADING)
+        head_block = (f'<p class="kicker">Quiet Sun</p>\n<h1>{e(FIG4_HEADING)}</h1>\n'
+                      f'{facts(FIG4_EVENT, qs_page.facts_extra(FIG4_OBSID))}\n'
+                      '<p class="note">Sharma &amp; Oberoi 2020, Figure 4 scan.</p>\n')
+        page = qs_page.body(d, head_block, media, "", prefix=p)
+        if page:
+            return (head(f"{FIG4_HEADING} · Quiet Sun", root="..") + nav(root="..")
+                    + f'<main class="wrap">{page}<p class="note"><a href="{back}">Noon scan of this day</a></p></main>'
+                    + foot())
     body = [
         f"""<p class="kicker">Quiet Sun</p>
 <h1>{e(FIG4_HEADING)}</h1>
@@ -1591,7 +1694,7 @@ def fig4_page(media: dict[str, str], noon: dict | None) -> str:
 
 
 def atlas_scan(obsid: str, heading: str, href: str, media: dict[str, str]) -> str:
-    rec = ATLAS.get(obsid)
+    rec = None if generated(obsid) else ATLAS.get(obsid)
     if not rec:
         key = f"qs/{obsid}/compare.png"
         if key not in media:
