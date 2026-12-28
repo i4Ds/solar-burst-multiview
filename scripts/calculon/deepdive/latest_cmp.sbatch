@@ -3,7 +3,7 @@
 # version "new", on one pair of 27 Aug 2014 (Sun 1093148224, Cen A 1093159024),
 # same options and time range as the production run qs2_1093148224_ch<pair>.
 # Own folder; the production state and products are not touched.
-#   sbatch -M calc-cpu ~/mwa/qs/bin/latest_cmp.sbatch 125-126
+#   sbatch -M calc-cpu ~/mwa/qs/bin/latest_cmp.sbatch 125-126 [mem_frac]
 #SBATCH --job-name=pc-latest-cmp
 #SBATCH --partition=cpu-daily
 #SBATCH --ntasks=1
@@ -50,6 +50,9 @@ print(f"TRANGE='{pv['trange']}'; DATEDIR={d['datedir']}; TRES={r['image_timeres'
       f"PC_OPTIONS='{' '.join(r['options'].split())}'; SILENT_MIN={r['silent_min']}")
 EOF
 )"
+# Optional 2nd argument: --mem_frac for this run (fix F2: workers killed for memory -> double it).
+[ -n "${2:-}" ] && PC_OPTIONS=$(echo "$PC_OPTIONS" | sed "s/--mem_frac [0-9.]*/--mem_frac $2/")
+echo "PC_OPTIONS: $PC_OPTIONS"
 CALDIR=$R/cal_ch$PAIR; mkdir -p "$CALDIR"
 [ -d "$CALDIR/${CAL}_ch$PAIR.ms" ] || cp -a "$RAW/${CAL}_ch$PAIR.ms" "$RAW/$CAL.metafits" "$CALDIR/"
 unset PAIRCARS_ENV
