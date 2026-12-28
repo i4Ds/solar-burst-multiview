@@ -179,14 +179,11 @@ def body(d: dict, head_block: str, media: dict[str, str], pointing_html: str, pr
     pc = m.get("paircars", {})
     top = "25_pc_aia24_maps.png"
     if top in figs:
-        bits = []
-        for p in _pairs(m, "paircars"):
-            v = pc[p].get("self", {})
-            if v.get("peak_mk") is not None:
-                bits.append(f"{v['mhz']:.1f} MHz {v['peak_mk']:.2f} MK")
+        # No peaks in the caption: the figure prints each channel's peak, and metrics
+        # paircars.self.peak_mk is a different number (17 Sep 2014: 8-10x higher above 100 MHz).
         failed = [p for p in _pairs(m, "paircars")
                   if not any(w in pc[p].get("self", {}).get("result", "") for w in ("Successful", "successfully executed"))]
-        cap = _e(figs[top]["lede"]) + (" Peaks " + "; ".join(bits) + "." if bits else "")
+        cap = _e(figs[top]["lede"]) + " Each panel gives its peak brightness temperature."
         if failed:
             cap += f" No map for pairs {', '.join(failed)}."
         out.insert(len(out), '<h2 class="section">P-AIRCARS, all channels</h2>\n')
