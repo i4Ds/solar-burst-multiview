@@ -11,13 +11,18 @@ Per channel and 10 s frame (within flux_radius_rsun of disk centre, Stokes I in 
   v_over_i     Stokes V / I at the brightest point
   beams        area above half the brightest point, in beams (a compact source is a few)
 Per channel: medians over the frames, and burst frames: frames whose brightest point is
-above burst_factor x the channel's median frame.
+above burst_factor x the channel's median frame and whose brightest point is at least
+burst_contrast x the disk level.
 
 A channel is a noise storm when its median contrast >= storm_contrast and its median
 |V/I| >= storm_v_over_i and it is compact (median beams <= compact_beams). A burst frame
-counts only when another channel has a burst frame within burst_dt_s: solar bursts are
-megahertz wide; narrowband interference sits in one channel (12 Jul 2014, 131.84 MHz,
-interference at 132.015 MHz, 29 Dec 2026).
+counts only when a channel at least burst_df_mhz away (another pair) has a burst frame
+within burst_dt_s: solar bursts are megahertz wide; narrowband interference sits in one
+channel (12 Jul 2014, 131.84 MHz, interference at 132.015 MHz), and bright frames in both
+channels of one pair at 178 MHz on 12 Jul 2014 and 1 Dec 2015 fall in the digital TV and
+DAB band (174-230 MHz). 27 Aug 2014 04:19:55 (178-218 MHz, 25-37 x the disk) is a burst.
+The median brightest point is reported too (bright_channels, >= bright_mk): a day can be
+far above 1 MK because of its flux scale, so brightness alone does not hand it over.
 
 Verdict: active when >= storm_min_channels channels are noise storms or at least one
 burst is seen in two channels; quiet otherwise; unknown when there are no maps.
@@ -46,8 +51,8 @@ import numpy as np
 from qs.common import State, git_commit, read_json, recipe, write_json
 
 DEFAULTS = {"flux_radius_rsun": 2.0, "disk_percentile": 95, "storm_contrast": 3.0,
-            "storm_v_over_i": 0.3, "compact_beams": 30, "storm_min_channels": 2,
-            "burst_factor": 2.0, "burst_dt_s": 6.0}
+            "storm_v_over_i": 0.3, "compact_beams": 30, "storm_min_channels": 2, "bright_mk": 10.0,
+            "burst_factor": 2.0, "burst_contrast": 3.0, "burst_df_mhz": 5.0, "burst_dt_s": 6.0}
 FIELDS = ["obsid", "date", "made", "reasons", "active_channels", "quiet_root", "cleanup_ok"]
 
 
@@ -105,7 +110,8 @@ def channel(fr: list[dict], c: dict) -> dict:
            "v_over_i_median": round(float(np.median(vi)), 3) if vi.size else None,
            "beams_median": round(float(np.median(bm)), 1),
            "frame_max_over_median": round(float(p.max() / med), 2) if med > 0 else None,
-           "burst_frames": [f["time"] for f in fr if med > 0 and f["peak_mk"] > c["burst_factor"] * med]}
+           "burst_frames": [f["time"] for f in fr if med > 0 and f["peak_mk"] > c["burst_factor"] * med
+                            and (f["contrast"] or 0) >= c["burst_contrast"]]}
     out["storm"] = bool(out["contrast_median"] is not None and out["contrast_median"] >= c["storm_contrast"]
                         and out["v_over_i_median"] is not None and out["v_over_i_median"] >= c["storm_v_over_i"]
                         and out["beams_median"] <= c["compact_beams"])
@@ -131,13 +137,14 @@ def day(root: Path, obsid: str) -> dict:
         conf = []
         for t in ch["burst_frames"]:
             s = _sec(t)
-            others = [m for m, o in chans.items() if m != mhz and any(abs(_sec(u) - s) <= c["burst_dt_s"] for u in o["burst_frames"])]
+            others = [m for m, o in chans.items() if abs(m - mhz) >= c["burst_df_mhz"] and any(abs(_sec(u) - s) <= c["burst_dt_s"] for u in o["burst_frames"])]
             if others:
                 conf.append({"time": t, "also_in_mhz": sorted(others)})
         ch["bursts_confirmed"] = conf
         ch["active"] = ch["storm"] or bool(conf)
     storms = [m for m, ch in chans.items() if ch["storm"]]
     bursts = [m for m, ch in chans.items() if ch["bursts_confirmed"]]
+    bright = [m for m, ch in chans.items() if ch["median_peak_mk"] >= c["bright_mk"]]
     reasons = []
     if len(storms) >= c["storm_min_channels"]:
         reasons.append(f"noise storm in {len(storms)} channels")
@@ -145,7 +152,8 @@ def day(root: Path, obsid: str) -> dict:
         reasons.append(f"bursts in {len(bursts)} channels")
     verdict = "unknown" if not chans else ("active" if reasons else "quiet")
     res = {"obsid": obsid, "date": d.get("datedir", ""), "made": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
-           "code_commit": git_commit(), "verdict": verdict, "reasons": reasons, "thresholds": c,
+           "code_commit": git_commit(), "verdict": verdict, "reasons": reasons,
+           "bright_channels": sorted(bright), "thresholds": c,
            "channels": [{k: v for k, v in ch.items()} for _, ch in sorted(chans.items())]}
     write_json(root / obsid / "activity.json", res)
     print(f"ACTIVITY {obsid} {verdict} {'; '.join(reasons)}")
@@ -180,6 +188,10 @@ def main(argv: list[str] | None = None) -> int:
     root = Path(a[0])
     if a[1] == "--all":
         for p in sorted(root.glob("*/derive.json")):
+            from qs.steps import _hpc_maps
+            d = read_json(p)
+            if not any(_hpc_maps(p.parent.name, pr, d.get("datedir", "")) for pr in (d.get("pairs") or {})):
+                continue        # calibrators and days without maps yet
             try:
                 day(root, p.parent.name)
             except Exception as e:  # noqa: BLE001  one bad day must not stop the others

@@ -103,5 +103,23 @@ quality:
   # issues that affect every day the same way, see the fix library).
   not_poor: [I09, I10]   # D04 counts since 19 Dec 2026 (broken-tiles patch 8315e5a installed)
 
+activity:
+  # Solar activity on the final 10 s maps (qs/activity.py), run by the clean-up job.
+  # Active days go to the hand-off list for the active-Sun pipeline (André, 29 Dec 2026:
+  # "all solar activity should be kept"); the quiet-Sun list is not changed. Values set
+  # from the 17 finished days (29 Dec 2026): noise storms reach 3-280 x the disk level with
+  # |V/I| 0.3-1 in a few beams; quiet 3 and 8 Dec 2015 stay below 1.3 x and 0.03.
+  flux_radius_rsun: 2.0
+  disk_percentile: 95       # disk level, as the quiet-Sun tests
+  storm_contrast: 3.0       # brightest point / disk level, median over the frames
+  storm_v_over_i: 0.3       # |V/I| at the brightest point, median
+  compact_beams: 30         # area above half the brightest point
+  storm_min_channels: 2
+  burst_factor: 2.0         # frame brightest point / channel median
+  burst_contrast: 3.0       # and / disk level
+  burst_df_mhz: 5.0         # seen in another pair (TV/DAB fills both channels of one pair at 178 MHz)
+  burst_dt_s: 6.0
+  bright_mk: 10.0           # reported only; not a reason on its own
+
 figures:
   dpi: 140

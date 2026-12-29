@@ -710,6 +710,12 @@ def cleanup(root: Path, obsid: str) -> int:
     """Delete scratch copies of the visibilities once every column is final. Tars stay on the NAS."""
     v = recipe()["version"]
     freed = 0
+    # solar activity from the final maps (maps stay; qs/activity.py), for the active-Sun hand-off
+    try:
+        from qs.activity import day as activity_day
+        activity_day(root, obsid)
+    except Exception as e:  # noqa: BLE001  never blocks the clean-up
+        print(f"ACTIVITY {obsid} error {e!r}")
     # the calibrated Sun MSs kept for the tests (--keep_calibrated_ms) go too; images stay
     paths = (list((root / obsid / "raw").glob("*.ms"))
              + list((P / "data").glob(f"qs{v}_{obsid}_ch*")) + list((P / "work").glob(f"qs{v}_{obsid}_ch*"))

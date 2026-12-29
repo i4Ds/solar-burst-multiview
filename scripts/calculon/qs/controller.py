@@ -641,6 +641,13 @@ class Controller:
         self.cal_cleanup(report)
         self.validation = self.validate()
         self.write_status(report)
+        if not self.readonly:
+            # active days for the active-Sun pipeline (qs/activity.py; written by the clean-up job)
+            try:
+                from qs.activity import handoff
+                handoff(self.root)
+            except Exception as e:  # noqa: BLE001  never stops the tick
+                self.note(f"hand-off list not written: {e!r}")
         return report
 
     # ------------------------------------------------------------ validation
