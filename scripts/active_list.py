@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the active-Sun list, configs/active/active_days.csv (29 Dec 2026).
 
-    python scripts/active_list.py [--qs-data ../../data/qs]
+    python scripts/active_list.py [--qs-data ../../data/qs] [--handoff configs/active/quiet_handoff.csv]
 
 One row per Sun observation that the active-Sun pipeline should image. Same first
 columns as the quiet-Sun catalogue (obs_id ... cal_dt_h), so the controller's
@@ -19,8 +19,12 @@ load_catalogue reads it unchanged, then:
              stix_flare      STIX flares of estimated class M/X seen from Earth during an
                              archived MWA observation (STIX-MWA mwa_stix_overlap, 2 Oct 2026);
                              G0060 snapshots (IPS, 8-16 s, near the Sun) left out
+             quiet_handoff   handed over by the quiet pipeline's activity step and not
+                             in a group above (noise storm or bursts in its 10 s maps)
              goes_active     Phase III, flare of class C1 or above within 1 h
   evidence   the measured numbers that put the day there
+  quiet_handoff  the quiet pipeline's reasons, for every day in its hand-off list
+             (copy of /scratch/andre_csillaghy/qs/active_handoff.csv, 29 Dec 2026)
   data       where the visibilities are: qs (tar the quiet run used), nas (tar listed
              in configs/calculon_obs.csv or asvo_jobs.csv), embargoed, or asvo (none
              here: needs an ASVO request, only on André's go)
@@ -44,8 +48,9 @@ Q = ROOT / "configs" / "quiet"
 OUT = ROOT / "configs" / "active" / "active_days.csv"
 BASE = ["obs_id", "starttime_utc", "duration", "obsname", "sun_alt", "ha_h", "channel_numbers_csv",
         "cal_obs_id", "cal_name", "cal_dt_h"]
-EXTRA = ["group", "evidence", "data", "goes_max_class_1h"]
-ORDER = ["storm_imaged", "storm_partial", "frames_bright", "radio_burst", "burst_event", "stix_flare", "goes_active"]
+EXTRA = ["group", "evidence", "data", "goes_max_class_1h", "quiet_handoff"]
+ORDER = ["storm_imaged", "storm_partial", "frames_bright", "quiet_handoff", "radio_burst", "burst_event", "stix_flare",
+         "goes_active"]
 STIX = Path(os.environ.get("STIX_MWA", Path.home() / "Projects" / "STIX-MWA")) / "_results" / "mwa_stix_overlap" / "best_candidates_M_X_earth_archived.csv"
 BOARD = Path.home() / "mwa-board" / "board.json"
 
@@ -83,6 +88,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--qs-data", default=str(ROOT / "data" / "qs"),
                     help="pulled quiet-Sun products (data/qs in the main checkout)")
+    ap.add_argument("--handoff", default=str(ROOT / "configs" / "active" / "quiet_handoff.csv"),
+                    help="copy of the quiet pipeline's active_handoff.csv")
     a = ap.parse_args()
     qs = Path(a.qs_data)
 
@@ -126,6 +133,17 @@ def main() -> int:
             add(d.name, "storm_partial", ev)
         elif s["max_ratio"] >= 5:
             add(d.name, "frames_bright", ev + "; frequency drift, solar or interference not confirmed")
+
+    # 1b. days the quiet pipeline handed over (only those it has finished)
+    hand = {}
+    if Path(a.handoff).exists():
+        hand = {oid(r["obsid"]): r for r in csv.DictReader(open(a.handoff)) if r["cleanup_ok"] == "true"}
+    for o, h in hand.items():
+        add(o, "quiet_handoff", f"quiet activity step: {h['reasons']}")
+        if out[o]["group"] == "quiet_handoff":
+            out[o]["data"] = "qs"      # the quiet run had its visibilities
+    for o, h in hand.items():
+        out[o]["quiet_handoff"] = f"{h['reasons']} ({h['made']})"
 
     # 2. Phase III radio bursts on GOES-quiet days, then 3. burst candidates, then 4. GOES-active days
     p3 = [r for r in csv.DictReader(open(Q / "quiet_noon_phase3_2024_2026.csv"))]

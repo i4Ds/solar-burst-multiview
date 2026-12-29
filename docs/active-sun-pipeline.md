@@ -93,8 +93,9 @@ Two lists, both read only by the bursts pipeline:
 1. `configs/active/active_days.csv` (from `scripts/active_list.py`): the days known
    today, in groups (noise storms, bright frames, radio bursts, October events,
    STIX M/X flares, GOES-active Phase III days).
-2. The quiet pipeline's hand-off list (draft format from the quiet-Sun session,
-   29 Dec 2026; the quiet-side step is not installed until André says go):
+2. The quiet pipeline's hand-off list, live on calculon since 29 Dec 2026 (André's
+   go; quiet side commit 951d417, `scripts/calculon/qs/activity.py`, thresholds in
+   `configs/quiet/recipe.yaml` `activity:`):
    - per day `/scratch/andre_csillaghy/qs/<obsid>/activity.json`: `verdict`
      (`quiet`, `active` or `unknown`), `reasons` (compact source, V/I, frame
      variability, burst frames), the thresholds used, and per channel the peak over
@@ -105,8 +106,24 @@ Two lists, both read only by the bursts pipeline:
      day, columns `obsid,date,made,reasons,active_channels,quiet_root,cleanup_ok`
      (`reasons` and `active_channels` separated by `;`). The quiet side rewrites it
      whole each tick (temporary file, then rename), so a read never sees half a file.
-   The thresholds come from the 14 finished quiet days and go into
-   `configs/quiet/recipe.yaml` under `activity:`.
+   Its rules: a noise storm = median brightest point ≥ 3× the disk level, median
+   |V/I| ≥ 0.3, at most 30 beams, in ≥ 2 channels. A burst = a 10 s frame ≥ 2× the
+   channel median and ≥ 3× the disk level, seen within 6 s in a channel ≥ 5 MHz
+   away. Bright frames in both channels of one pair at 178 MHz (12 Jul 2014,
+   1 Dec 2015) are in the TV/DAB band and are not counted. `bright_channels`
+   (median brightest point ≥ 10 MK) is reported only, not a reason. Its burst times
+   are 10 s frames, pointers for where to look; the native-step burst catalogue
+   below is the real one.
+
+   First hand-off (29 Dec 2026): 12 days, all finished by the quiet run. Eight were
+   already in `active_days.csv`; four came only from the hand-off (26 Mar 2015,
+   14 and 18 Dec 2024, 2 Jan 2025) and form the group `quiet_handoff`. A copy is
+   `configs/active/quiet_handoff.csv`; `active_list.py --handoff` reads it, and the
+   column `quiet_handoff` gives the quiet side's reasons for every day it handed
+   over. Figure: `figures/active/quiet_handoff_days.png`.
+
+   André (29 Dec 2026): "we will keep two separate lists for now". The quiet list
+   does not change; the hand-off adds days to the bursts list.
 
 A day from the hand-off list is taken only when `cleanup_ok` is true. A day whose
 pairs failed still gets it (a failed stage counts as finished after its retries). A
@@ -218,7 +235,7 @@ Its MS is 0.5 s; 0.25 s needs a new ASVO request.
 
 ## The list
 
-`configs/active/active_days.csv`, built by `scripts/active_list.py`. 350 days, in
+`configs/active/active_days.csv`, built by `scripts/active_list.py`. 354 days, in
 this order:
 
 | Group | Days | What |
@@ -226,10 +243,15 @@ this order:
 | storm_imaged | 6 | quiet pipeline, scan mean above 10 MK in ≥ 5 channels: 27 Aug 2014, 15 Oct 2014, 26 Nov 2024, 7 Oct 2025, 27 Dec 2025, 13 Jun 2026 |
 | storm_partial | 2 | quiet pipeline, above 10 MK in 1–2 channels: 21 Nov 2024, 5 Dec 2024 |
 | frames_bright | 1 | 17 Sep 2014: single 10 s frames up to 8.9× the scan mean, frequency drift; solar or interference, not confirmed |
+| quiet_handoff | 4 | handed over by the quiet activity step, in no group above: 26 Mar 2015 (storm in 3 ch, bursts in 5), 14 Dec 2024 (storm 17, bursts 4), 18 Dec 2024 (storm 10, bursts 5), 2 Jan 2025 (storm 5) |
 | radio_burst | 13 | Phase III, GOES-quiet, Learmonth or ASSA burst in the scan |
 | burst_event | 27 | the October candidates; 21 have a board product |
 | stix_flare | 76 | STIX M/X flares seen from Earth during an archived MWA observation (G0060 snapshots left out) |
 | goes_active | 225 | Phase III noon scans with a flare of C1 or above within 1 h |
+
+21 Nov 2024 (storm_partial: one channel, 268.72 MHz, at 48 MK) is quiet by the quiet
+side's storm and burst rules; its brightness may come from the Phase III flux scale
+(not confirmed). It stays on the list until its maps are checked.
 
 15 Oct and 27 Aug 2014 had bad maps in the old gallery; whether their bright source
 is a storm or a calibration error is not confirmed. For stix_flare the first MWA
