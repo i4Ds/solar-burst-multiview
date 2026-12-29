@@ -93,13 +93,23 @@ Two lists, both read only by the bursts pipeline:
 1. `configs/active/active_days.csv` (from `scripts/active_list.py`): the days known
    today, in groups (noise storms, bright frames, radio bursts, October events,
    STIX M/X flares, GOES-active Phase III days).
-2. The quiet pipeline's hand-off list. The quiet controller gets an activity step
-   that writes `/scratch/andre_csillaghy/qs/<obsid>/activity.json` (compact source,
-   V/I, frame variability, burst frames in the 10 s maps) and appends each active day
-   to one hand-off file. The quiet-Sun session sends the file format before it
-   installs this.
+2. The quiet pipeline's hand-off list (draft format from the quiet-Sun session,
+   29 Dec 2026; the quiet-side step is not installed until André says go):
+   - per day `/scratch/andre_csillaghy/qs/<obsid>/activity.json`: `verdict`
+     (`quiet`, `active` or `unknown`), `reasons` (compact source, V/I, frame
+     variability, burst frames), the thresholds used, and per channel the peak over
+     the disk, the largest V/I, the frame max/min ratio, compact yes/no, the burst
+     frames in the 10 s maps and active yes/no. `unknown` means no maps (a failed
+     run); such a day is never handed over on that alone.
+   - all days `/scratch/andre_csillaghy/qs/active_handoff.csv`, one row per active
+     day, columns `obsid,date,made,reasons,active_channels,quiet_root,cleanup_ok`
+     (`reasons` and `active_channels` separated by `;`). The quiet side rewrites it
+     whole each tick (temporary file, then rename), so a read never sees half a file.
+   The thresholds come from the 14 finished quiet days and go into
+   `configs/quiet/recipe.yaml` under `activity:`.
 
-A day in both lists is taken once. The bursts controller reads the hand-off file on
+A day from the hand-off list is taken only when `cleanup_ok` is true. A day in both
+lists is taken once. The bursts controller reads the hand-off file on
 every tick, so a storm the quiet pipeline finds starts here without anyone's action.
 
 ## Days in both lists
@@ -158,12 +168,17 @@ are not changed.
 **ID:** `<obsid>_<YYYYMMDDThhmmss.s>_<MHz>`, e.g. `1419137296_20241225T043512.3_162.56`.
 
 - Time: UTC centre of the peak frame, to 0.1 s.
-- MHz: centre of the coarse channel, 2 decimals.
+- MHz: the channel centre as written in the FITS header of the product the burst
+  is measured on, 2 decimals. Not from the coarse-channel number: P-AIRCARS shifts
+  the fine-channel frequencies by about −0.2 MHz (12 Jul 2014 interference test).
 - One ID per burst per channel. Bursts in several channels that overlap in time get
   one `event_id` (`<obsid>_<YYYYMMDDThhmmss.s>`, start of the earliest channel).
-- The ID never changes. On a rerun a burst that matches an old one (same channel,
-  peak within one frame) keeps the old ID; new bursts get new IDs; bursts no
-  longer found keep their row, marked `gone` with the run that lost them.
+- The ID never changes. On a rerun a burst whose start–end interval overlaps an
+  old one in the same channel keeps the old ID. This still works when the rerun
+  uses a finer time step (0.5 → 0.25 s, or a finer MS from ASVO). When several new
+  bursts fall inside one old one, the old ID becomes their `event_id` and each
+  piece gets its own ID, noted `split from <old id>`. New bursts get new IDs;
+  bursts no longer found keep their row, marked `gone` with the run that lost them.
 
 The same ID names the burst's maps, figures, movie, gallery anchor and its STIX /
 e-Callisto context, so a burst can be found from any of them.
@@ -181,8 +196,9 @@ from per-day files `<root>/<obsid>/bursts/bursts.csv`; a copy goes into the repo
 | `vi`, `qi`, `ui` | polarisation fractions at the peak |
 | `x_arcsec`, `y_arcsec` | helioprojective position of the peak |
 | `dt_s` | time step used (0.25 or 0.5) |
-| `origin` | `solar` or `instrumental`, with the evidence in `note` |
+| `origin`, `origin_test`, `note` | `solar` or `instrumental`, the test that set it, the evidence. A test on a single frame alone never sets `instrumental`. The only instrumental case with evidence so far is narrowband interference (< 0.2 MHz, one fine channel). |
 | `stix_flare`, `ecallisto`, `goes_class` | context matches |
+| `split_from` | old ID, if this burst is a piece of one |
 | `products` | path of the burst's maps and figures |
 | `run`, `status` | pipeline version that found it; `ok` or `gone` |
 
