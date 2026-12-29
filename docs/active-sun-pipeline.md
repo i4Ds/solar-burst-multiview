@@ -108,8 +108,11 @@ Two lists, both read only by the bursts pipeline:
    The thresholds come from the 14 finished quiet days and go into
    `configs/quiet/recipe.yaml` under `activity:`.
 
-A day from the hand-off list is taken only when `cleanup_ok` is true. A day in both
-lists is taken once. The bursts controller reads the hand-off file on
+A day from the hand-off list is taken only when `cleanup_ok` is true. A day whose
+pairs failed still gets it (a failed stage counts as finished after its retries). A
+day that fails before any maps exist has verdict `unknown` and is never handed over;
+if it matters (a known flare day), it comes in through `active_days.csv`. A day in
+both lists is taken once. The bursts controller reads the hand-off file on
 every tick, so a storm the quiet pipeline finds starts here without anyone's action.
 
 ## Days in both lists
