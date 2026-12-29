@@ -673,10 +673,10 @@ def pc_qa(root: Path, obsid: str, pair: str) -> int:
     # An earlier result must not stand in for this run: on 24 Dec 2026 a QA that crashed
     # (bare "python" on the PATH had no astropy) left the 21 Dec qa.json, and the band was
     # reported "poor" from it. The old files go aside first; this interpreter runs the tests.
-    for d in (out / tag, out / pair):
+    for qd in (out / tag, out / pair):
         for f in ("qa.json", "qa.md"):
-            if (d / f).exists():
-                (d / f).replace(d / f"{f}.prev")
+            if (qd / f).exists():
+                (qd / f).replace(qd / f"{f}.prev")
     rc = subprocess.run([sys.executable, "-m", "solarburst.qa", "run", tag, "--base", str(P), "--out", str(out)],
                         env=env, check=False).returncode
     js = out / tag / "qa.json"
