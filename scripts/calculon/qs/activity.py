@@ -119,13 +119,16 @@ def channel(fr: list[dict], c: dict) -> dict:
 
 
 def no_selfcal(root: Path, obsid: str, pair: str) -> set[int]:
-    """Coarse channels of a pair whose self-calibration failed (test S01 fails). P-AIRCARS
+    """Coarse channels of a pair whose intensity self-calibration failed (test S01 fails with
+    "intselfcal" missing; a missing polarisation marker alone is common and harmless here:
+    12 Jul, 15 Oct 2014, 26 Nov 2024). P-AIRCARS
     then images with the calibrator solutions alone (7 Jan 2025: 5 MK, dynamic range 4), so
     such maps say nothing about the Sun. Other poor bands are judged: a failed quiet-Sun
     test can come from the Sun itself, and most noise-storm days have poor bands."""
     q = read_json(root / obsid / "qa" / pair / "qa.json") or {}
     return {int(m.group(1)) for r in q.get("results", [])
-            if r.get("id") == "S01" and r.get("status") == "fail" and (m := re.search(r"ch (\d+)", str(r.get("where"))))}
+            if r.get("id") == "S01" and r.get("status") == "fail" and "intselfcal" in str(r.get("message"))
+            and (m := re.search(r"ch (\d+)", str(r.get("where"))))}
 
 
 def day(root: Path, obsid: str) -> dict:
@@ -143,7 +146,7 @@ def day(root: Path, obsid: str) -> dict:
                 per.setdefault(r["mhz"], []).append(r)
         for mhz, fr in per.items():
             if round(mhz / 1.28) in skip:
-                not_judged.append({"pair": pair, "mhz": mhz, "reason": "self-calibration failed (S01)"})
+                not_judged.append({"pair": pair, "mhz": mhz, "reason": "intensity self-calibration failed (S01)"})
                 continue
             fr.sort(key=lambda x: x["time"])
             chans[mhz] = {"pair": pair, "mhz": mhz, **channel(fr, c), "frames_detail": fr}

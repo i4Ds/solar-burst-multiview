@@ -75,7 +75,12 @@ def main() -> int:
         q = root / "1000000002" / "qa" / "113-114"
         q.mkdir(parents=True)
         q.joinpath("qa.json").write_text(json.dumps({"results": [
-            {"id": "S01", "status": "fail", "where": "ch 113"}, {"id": "S01", "status": "fail", "where": "ch 114"}]}))
+            {"id": "S01", "status": "fail", "where": "ch 113", "message": "missing: intselfcal, polselfcal"},
+            {"id": "S01", "status": "fail", "where": "ch 114", "message": "missing: intselfcal"}]}))
+        q = root / "1000000002" / "qa" / "103-104"      # polarisation marker only: still judged
+        q.mkdir(parents=True)
+        q.joinpath("qa.json").write_text(json.dumps({"results": [
+            {"id": "S01", "status": "fail", "where": "ch 103", "message": "missing: polselfcal"}]}))
         for ob, (kind, verdict) in want.items():
             res = activity.day(root, ob)
             assert res["verdict"] == verdict, (kind, res["verdict"], res["reasons"])
