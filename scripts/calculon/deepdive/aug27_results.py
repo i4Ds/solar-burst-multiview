@@ -313,6 +313,10 @@ for a, (lab, qa) in zip(axs, [("21 Dec (old checks)", qa_old), ("29 Dec (fixed c
             a.add_patch(plt.Rectangle((j, i), 0.95, 0.9, color=COL[s]))
             if s in ("fail", "warn", "error", "burst"):
                 a.text(j + 0.47, i + 0.45, str(c[s]), ha="center", va="center", fontsize=6)
+    for j, p in enumerate(IMG):
+        if p not in qa:
+            a.text(j + 0.47, len(ids) / 2, "not imaged on 21 Dec\n(P-AIRCARS uv-taper crash)", rotation=90,
+                   ha="center", va="center", fontsize=8, color="0.3")
     a.set_xlim(0, len(IMG)); a.set_ylim(0, len(ids))
     a.set_xticks([j + 0.47 for j in range(len(IMG))])
     a.set_xticklabels([f"{cubes[p]['f'][0]:.0f}" for p in IMG], fontsize=7); a.set_xlabel("MHz")
