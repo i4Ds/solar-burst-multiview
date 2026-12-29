@@ -44,6 +44,10 @@ DIVES = [
      "17 September is a noise storm that NOAA does not list. 12 July is mostly quiet, with a "
      "compact source off the west limb above 177 MHz. The calibrator interference test fails on "
      "unflagged edge channels, and on 12 July on a centre channel flagged one too low."),
+    ("sep17-2014", "deepdive-sep17-2014.md", "17 September 2014, step by step", ["1094959208"],
+     "Every P-AIRCARS step on 177.91 and 179.20 MHz. The two channels agree (ratio 0.94-0.97) until the "
+     "polarisation (D) table; its normalisation raises the Y feed, doubles Stokes I and makes 179.20 MHz "
+     "1.51 times brighter. Without D the final image has ratio 0.94. Why D raises Y is not confirmed."),
     ("oct15-2014", "deepdive-oct15-2014.md", "15 October 2014", ["1097380880"],
      "An active Sun: radio continuum and bursts during the whole scan (NOAA, Learmonth); two "
      "compact sources near NOAA 12187 and above 12192 behind the east limb."),
@@ -96,15 +100,17 @@ def page(title: str, body: str, root: str, current: bool = False) -> str:
 """
 
 
-def convert(md: str, media: Path) -> str:
+def convert(md: str, media: Path, slug: str) -> str:
+    """Figures go to media/deepdive/<slug>/, so two deep dives never overwrite each other's files."""
+    (media / slug).mkdir(parents=True, exist_ok=True)
     slugs = {doc: slug for slug, doc, *_ in DIVES}
 
     def img(m):
         alt, src = m.group(1), m.group(2)
         f = (REPO / "docs" / src).resolve()
         if f.exists():
-            shutil.copy2(f, media / f.name)
-            src = f"../media/deepdive/{f.name}"
+            shutil.copy2(f, media / slug / f.name)
+            src = f"../media/deepdive/{slug}/{f.name}"
         return f"![{alt}]({src})"
 
     def link(m):
@@ -134,7 +140,7 @@ def main(gallery: Path) -> None:
         md = (REPO / "docs" / doc).read_text()
         days = " · ".join(f'<a href="../o/{o}.html">{o}</a>' for o in obsids)
         body = (f'<p class="note">Deep dive. Observation pages: {days}. '
-                f'Source: <a href="{GH}{doc}">docs/{doc}</a>.</p>\n' + convert(md, media))
+                f'Source: <a href="{GH}{doc}">docs/{doc}</a>.</p>\n' + convert(md, media, slug))
         (gallery / "dd" / f"{slug}.html").write_text(page(f"Deep dive: {title}", body, ".."))
         items.append(f'<li><p><a href="dd/{slug}.html"><strong>{html.escape(title)}</strong></a><br>'
                      f'{html.escape(finding)}</p></li>')
@@ -167,6 +173,11 @@ def main(gallery: Path) -> None:
                     r"\1" + "\n    " + NAV_DD.format(root=root), s, count=1)
         if s2 != s:
             p.write_text(s2)
+    # figures from before the per-slug folders: drop the ones no page uses any more
+    used = "".join(p.read_text() for p in (gallery / "dd").glob("*.html"))
+    for f in media.glob("*"):
+        if f.is_file() and f"media/deepdive/{f.name}" not in used:
+            f.unlink()
     print("wrote", gallery / "deepdives.html", "and", len(DIVES), "pages")
 
 
