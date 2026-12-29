@@ -1,6 +1,6 @@
 # Deep dive: 12 July 2014 (1089174016) and 17 September 2014 (1094959208)
 
-Follows [deep-dive-template.md](deep-dive-template.md). Started 23 December 2026.
+Follows [deep-dive-template.md](deep-dive-template.md). Started 23 December 2026, last updated 29 December 2026.
 Working files on calculon: `/scratch/andre_csillaghy/qs/deepdive/<obsid>/`.
 
 ## 1. The oddity
@@ -78,7 +78,7 @@ bands with AIA 193 Å, then Stokes Q, U and V of the same bands. Numbers:
   below 2 % of I.
 - 131.84 MHz: the brightest point varies by a factor of 21 over the scan, and V/I reaches
   +0.42 in one frame. Its pair partner (133.12 MHz) varies by 1.5. A short event in one
-  channel only. Its cause is not confirmed.
+  channel only: interference at 132.015 MHz (shown below).
 - 177–241 MHz: the brightest point is a compact source at x +1150″ to +1215″,
   y −420″ to −480″: 1.3 solar radii, off the west limb. Nearest regions: NOAA 12107
   (S19W80, x +885″, y −315″) and 12104 (at the limb). The source is 280″ further out
@@ -121,8 +121,36 @@ channels.
 by up to 17 % in the last 40 s. The short bright dashes near 132 MHz are one 160 kHz
 channel, 132.075 MHz, at up to 11 × its median, while the five channels next to it stay
 within 9 %. Solar bursts are megahertz wide, so this is narrowband interference. The
-21-fold variation at 131.84 MHz in the maps may come from the same channel; **not
-confirmed** (it needs the maps remade without 132.075 MHz).
+21-fold variation at 131.84 MHz in the maps comes from this channel (test below).
+
+### 12 July: 131.84 MHz remade without the interference (29 December)
+
+Test: the same pair (131.84 / 133.12 MHz) run three times with the production recipe.
+Once as it is, and once with the two fine channels that `sun_rfi_flag.py` finds flagged
+in the Sun data: 132.015 MHz (45 × the other channels, the dashes in the dynamic
+spectrum above) and 131.535 MHz (4.7 ×). The dynamic spectrum calls the first one
+132.075 MHz because it averages 160 kHz. Scripts: `scripts/calculon/deepdive/jul12_rfi.sbatch`,
+`jul12_rfi_compare.py`.
+
+![](../figures/quiet2014/jul12_deepdive/jul12_rfi_flag_compare.svg)
+
+| Run | 131.84 MHz: brightest point per frame | max / min | largest \|V/I\| | 133.12 MHz max / min |
+|---|---|---|---|---|
+| production (20 Dec) | 0.07 – 1.70 MK | 23.8 | 0.31 | 1.54 |
+| rerun, as it is | 0.07 – 1.70 MK | 23.8 | 0.31 | 1.54 |
+| rerun, interference flagged | 0.77 – 1.03 MK | 1.33 | 0.015 | 1.56 |
+
+- With the two channels flagged, 131.84 MHz is steady. The bright streak south-east of the
+  disk in frames 5–6 and the dips in frames 3 and 7 are gone; V/I stays below 2 %.
+- 133.12 MHz does not change (frames within 0.5 %). The rise in frame 2, seen in both
+  channels and in both runs, is on the Sun.
+- In the frames where production was quiet (11–21), the flagged run is 16 % fainter
+  at 131.84 MHz (0.81 against 0.96 MK). Why is not known.
+- The first try came out identical to production. Our recipe passes
+  `--do_forcereset_weightflag`, which makes P-AIRCARS clear every flag of its input,
+  ours included (its log: "Restoring flags of measurement set"; calibrated data
+  identical, value for value). The test was run again without that option. The same
+  option clears input flags in every production run.
 
 ![](../figures/quiet2014/sep17_deepdive/sep17_goes_dynspec.svg)
 
@@ -172,20 +200,23 @@ Hyd A flags of this run are kept is not checked here.
   day.
 - **12 July 2014 is mostly quiet.** Below 162 MHz the maps look like a quiet Sun. Above
   it a compact source off the west limb dominates.
+- **The 21-fold variation at 131.84 MHz on 12 July is narrowband interference** at
+  132.015 MHz (and 131.535 MHz). Flagging these two fine channels makes the channel
+  steady (max/min 23.8 → 1.33). The pipeline does not flag it, and its recipe would
+  discard such flags anyway (`--do_forcereset_weightflag`).
 - **C03 fails on both days for reasons that are not interference**: unflagged edge
   channels (test artefact) and, on 12 July, a centre channel flagged one channel too low
   (P-AIRCARS).
 
 ## Open
 
-- 12 July: remake 131.84 MHz without the 132.075 MHz channel, to see whether its
-  21-fold variation is the interference.
-
+- Interference flagging in production: it needs the forced flag reset dropped from the
+  recipe, which on 3 December 2015 changed the polarisation calibration (André to decide).
+- Why the flagged 131.84 MHz run is 16 % fainter in the quiet frames.
 - Measure what the unflagged centre channel does to the 12 July calibration (one
   channel in 32).
 - Why channel 15 is flagged on 12 July only.
 - The compact source off the west limb on 12 July above 177 MHz: real or artefact.
-- 131.84 MHz on 12 July: the short event in one channel.
 - 17 September: why the D table's normalised gains are small, and whether the same step
   inflates the flux on a quiet day (for example 4 December 2015 at 177–179 MHz). This is
   the question of the deep dive: what does a noise storm do to the calibration?
