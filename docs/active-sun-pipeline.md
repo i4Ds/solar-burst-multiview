@@ -1,4 +1,4 @@
-# Active-Sun pipeline (proposal, 29 Dec 2026)
+# MWA bursts pipeline (proposal, 29 Dec 2026)
 
 Status: **proposal, not agreed by André yet.** Nothing runs on calculon.
 
@@ -7,18 +7,56 @@ Status: **proposal, not agreed by André yet.** Nothing runs on calculon.
 GOES and Learmonth/e-Callisto checks let noise storms into the quiet-Sun list.
 26 Nov 2024 has one compact source of 120–5700 MK in the scan mean, a total flux
 3–200× a quiet disk, and V/I of 94–99 % with Q and U near 0. André decided (29 Dec
-2026): such days go to an active-Sun list. They are not marked poor and not dropped.
-An active-Sun pipeline runs beside the quiet-Sun one.
+2026): such days go to an active-Sun list, are not marked poor and not dropped, and
+an active-Sun pipeline runs beside the quiet-Sun one.
 
-Figure `figures/active/qs_days_peak_tb.png`: the 14 days the quiet pipeline has
-imaged. Six are above 10 MK in the scan mean in at least 5 channels.
+André's answers on 29 Dec 2026:
+
+- The product is always at the best resolution the archive has, with new ASVO
+  requests where needed. A finer MS replaces the older one.
+- Full Stokes (I, Q, U, V).
+- The gallery is called **mwa-bursts**. It takes in all the burst work done so far
+  (October 2026 in Perth, the 30 Sep 2022 flare).
+- Every MS requested from ASVO goes to one place.
+- The work is integrated with the STIX work. Every burst is shown with the other
+  observatories (STIX, e-Callisto, GOES, AIA).
+
+Figures: `figures/active/qs_days_peak_tb.png` (the 14 quiet-pipeline days, six
+above 10 MK), `figures/active/october_bursts_contact.png` (the 21 October events).
+
+## Burst work that already exists
+
+| What | Where | Content |
+|---|---|---|
+| October board | `~/mwa-board/board.json`, calculon `~/mwa/board`, `~/mwa/products` | 22 events, 35 finished products: 4 s Stokes I at channel 127 at the burst peak; 1449551392 at 2 s in 11 channels |
+| Archive events | `docs/archive-events.md`, `docs/burst-imaging-plan.md` | the same events with positions, T_B and GOES/STIX notes |
+| 30 Sep 2022 flare | i4Ds/mwa-flares, `scripts/flare_site.py`, `docs/burst025s-significance.md` | 0.25 s, 2 s and 10 s bursts at 144 MHz on AIA, STIX |
+| STIX–MWA | i4Ds/STIX-MWA `_results/` | STIX flares during MWA observations (4,354; 123 M/X with archived MWA data), e-Callisto burst list and ranking |
+| Noise storms | `/scratch/andre_csillaghy/qs/<obsid>/` | quiet-pipeline products of the storm days, 10 s full Stokes |
+
+All of these go into mwa-bursts. The October products are shown as they are, with
+their recipe (4 s, one channel, Stokes I), until the new pipeline has redone them.
+
+## One place for the data
+
+- Every ASVO product goes to `/mnt/nas05/data02/MWA_data/data/mwa_data2` (already the
+  quiet pipeline's `download_to` and the October watcher's target).
+- One ledger: `configs/asvo_jobs.csv` (every job, its parameters, its tar),
+  `configs/calculon_obs.csv` (every tar on the NAS). Both pipelines read them before
+  any request; a tar already there is never requested again.
+- Best resolution: the raw visibilities (`submit-vis`) where the archive has them,
+  converted on calculon with Birli `--no-rfi` at the native resolution
+  (Phase III Sun 0.25 s / 160 kHz; Phase I 0.5 s / 40 kHz). Calibrators: one MS at
+  their best resolution, shared by every day that uses them.
+- When a finer MS of an observation exists, the coarser MS is deleted. Each
+  deletion is listed and confirmed by André first.
 
 ## What it reuses
 
-The active pipeline is the quiet-Sun controller (`scripts/calculon/qs/`) run a
-second time with its own settings. It needs no new controller.
+The bursts pipeline is the quiet-Sun controller (`scripts/calculon/qs/`) run a second
+time with its own settings. It needs no new controller.
 
-| | Quiet Sun | Active Sun |
+| | Quiet Sun | Bursts |
 |---|---|---|
 | Day list | `configs/quiet/*.csv` | `configs/active/active_days.csv` |
 | Recipe | `configs/quiet/recipe.yaml` | `configs/active/recipe.yaml` |
@@ -28,102 +66,83 @@ second time with its own settings. It needs no new controller.
 | P-AIRCARS run names | `qs2_<obsid>_ch<n>` | `as1_<obsid>_ch<n>` |
 | Controller job | `qs-controller` | `as-controller` |
 | Status | `~/qs/status.md` | `~/active/status.md` |
-| Stop file | `~/qs/STOP` | `~/active/STOP` |
 
-Its own copy of the code means an install of the active pipeline never replaces a
-file the quiet-Sun jobs are reading (fix F22).
+Its own copy of the code means an install never replaces a file the quiet-Sun jobs
+are reading (fix F22).
 
-## Shared things and how they are shared
+## Shared things
 
-- **P-AIRCARS server.** Both pipelines use the one Prefect server on the login node.
-  At most 8 P-AIRCARS runs at once, for both together. The active P-AIRCARS jobs carry
-  the Slurm name `qs-pc_self`, so the quiet controller already counts them without
-  any change to its code. The active controller counts both and starts at most
-  3 runs of its own (`limits.paircars_runs_own`).
-- **ASVO.** At most 3 jobs on the account, any origin; both controllers already count
-  every job on the account. The active pipeline makes no ASVO request without
-  André's go (`recipe.status: gate`).
-- **CPUs and scratch.** The quiet limits stay as they are. The active pipeline has
-  its own, smaller ones.
+- **P-AIRCARS server.** One Prefect server, at most 8 P-AIRCARS runs at once for both
+  pipelines. The bursts P-AIRCARS jobs carry the Slurm name `qs-pc_self`, so the quiet
+  controller counts them without any change. The bursts controller counts both and
+  starts at most 3 of its own.
+- **ASVO.** At most 3 jobs on the account, any origin; both controllers count every
+  job on the account.
+- **CPUs and scratch.** The quiet limits stay. The bursts pipeline has smaller ones.
 
-## Code changes needed in the shared controller code
+## Changes in the shared controller code
 
-All with defaults that keep the quiet pipeline exactly as it is now:
+Defaults keep the quiet pipeline exactly as it is. Asked of the quiet-Sun session
+on 29 Dec 2026; made only after its answer.
 
-1. `common.py`: the config folder from `QS_PROFILE` (default `quiet`), the day list
-   from `controller.yaml` `catalogue:` (default: the present quiet lists).
-2. `steps.py` `pc_tag`: the run name prefix from the recipe (`tag_prefix`, default `qs`).
-3. `controller.py` `sbatch`: the Slurm job name prefix from `controller.yaml`
-   (`job_prefix`, default `qs`), and the active P-AIRCARS stage keeps `qs-pc_self`.
-4. `columns/__init__.py`: the column modules from `controller.yaml` `columns:`
-   (default `[paircars]`). The active pipeline adds `columns/active.py`.
+1. `common.py`: config folder from `QS_PROFILE` (default `quiet`); day list from
+   `controller.yaml` `catalogue:`.
+2. `steps.py` `pc_tag`: prefix from the recipe (`tag_prefix`, default `qs`).
+3. `controller.py` `sbatch`: job-name prefix from `controller.yaml` (`job_prefix`,
+   default `qs`).
+4. `columns/__init__.py`: column modules from `controller.yaml` `columns:`
+   (default `[paircars]`); the bursts pipeline adds `columns/bursts.py`.
 
-`queue()` and the quiet limits are not changed. These changes are agreed with the
-quiet-Sun session before they are made; the quiet pipeline picks them up only at
-its next install.
+`queue()` and the quiet limits are not changed.
 
 ## Steps per day
 
-The quiet run of the same day has already done the calibration. The active run
-starts from it.
+1. **locate / ASVO / download**: the best-resolution data, as above.
+2. **convert**: Birli `--no-rfi` at native resolution, one MS per coarse channel.
+3. **calibrate**: the quiet recipe's calibration (calibrator, `pc_xfit`, `pc_xsun`).
+   For a day the quiet pipeline already did at the same resolution, its tables are
+   copied instead.
+4. **image**, per channel: P-AIRCARS self-calibration and full-Stokes maps at the
+   native time step over the whole scan.
+5. **bursts**, per day: light curve of the brightest source per channel (I and
+   V/I); background = 15 s running median; a burst = frames above it by more than
+   5 σ of the off-Sun noise. Burst list with time, frequency, position, T_B, V/I.
+6. **context**, per burst: STIX (flare list, light curve, position), e-Callisto
+   spectrum, GOES, AIA 193 Å, NOAA regions, from the STIX-MWA code.
+7. **figs**: the standard map figure (one AIA 193 Å panel top left, then every
+   channel) at the scan mean and at each burst; MWA dynamic spectrum from the maps
+   beside e-Callisto and STIX; light curves; a movie.
+8. **cleanup**: visibilities removed, maps and tables kept.
 
-1. **extract**: the Sun visibilities again from the tar the quiet run used
-   (`source.json`). No ASVO request for days the quiet pipeline imaged.
-2. **as_cal**, per channel: the final calibrator tables of the quiet run (after
-   `pc_xp` / `pc_xs`) copied into the active run folder. P-AIRCARS then uses them and
-   does not solve the calibrator again.
-3. **as_img**, per channel: P-AIRCARS self-calibration on the Sun and full-Stokes maps
-   at the time step agreed below, over the whole scan.
-4. **as_burst**, per day: light curve of the brightest source in every channel
-   (I and V/I), a 15 s running median as background, bursts = frames above it by
-   more than 5 σ of the off-Sun noise.
-5. **figs**: the standard map figure (one AIA 193 Å panel top left, then every
-   channel) at the scan mean and at the brightest burst; the dynamic spectrum from
-   the maps; light curves; a movie.
-6. **cleanup**: visibilities removed, maps and tables kept.
+## First day: proposal
 
-Days not imaged by the quiet pipeline (radio_burst, burst_event, goes_active) run
-the quiet steps first (calibrator, `pc_xfit`, `pc_xsun`) under the active root,
-then the steps above.
+**25 Dec 2024, 1419137296** (type II, GOES M4.9, STIX flare at the same time,
+e-Callisto). Its raw visibilities (ASVO 1114407) and a no-AOFlagger calibrator MS
+(1419161128, ASVO 1114408) are already on the NAS, so no ASVO request is needed. The
+October product is one 4 s Stokes I image at 162.5 MHz; the new one is at the native time step, all
+channels, full Stokes, with STIX beside it.
 
-## Product: to decide with André
-
-| Choice | Proposal | Why |
-|---|---|---|
-| Time step | 0.5 s | The finest the data have: the Phase III conversions are 0.5 s, the Phase I ones 0.5 s or 2 s. 0.25 s for Phase III needs a new ASVO request. |
-| Frames | every 0.5 s over the whole scan | 240–350 frames per channel; bursts picked from them afterwards. |
-| Stokes | I, Q, U, V | V/I is what marks a noise storm. |
-| Channels | all 24 | Same as the quiet run. |
-
-## First day
-
-26 Nov 2024 (1416628816): the brightest storm, Phase III, calibrator 3C444,
-quiet run finished.
-
-## Gallery
-
-To decide with André: a page in i4Ds/mwa-flares, or an "Active Sun" section of the
-quiet-Sun gallery i4Ds/mwa-quiet-sun.
+Alternative: 26 Nov 2024 (1416628816), the brightest noise storm. No STIX flare.
+Its MS is 0.5 s; 0.25 s needs a new ASVO request.
 
 ## The list
 
-`configs/active/active_days.csv`, built by `scripts/active_list.py` (29 Dec 2026).
-275 days, in this order:
+`configs/active/active_days.csv`, built by `scripts/active_list.py`. 350 days, in
+this order:
 
 | Group | Days | What |
 |---|---|---|
-| storm_imaged | 6 | imaged by the quiet pipeline, scan mean above 10 MK in ≥ 5 channels: 27 Aug 2014, 15 Oct 2014, 26 Nov 2024, 7 Oct 2025, 27 Dec 2025, 13 Jun 2026 |
-| storm_partial | 2 | imaged, above 10 MK in 1–2 channels: 21 Nov 2024, 5 Dec 2024 |
-| frames_bright | 1 | 17 Sep 2014: single 10 s frames up to 8.9× the scan mean, with a frequency drift; solar or interference, not confirmed |
+| storm_imaged | 6 | quiet pipeline, scan mean above 10 MK in ≥ 5 channels: 27 Aug 2014, 15 Oct 2014, 26 Nov 2024, 7 Oct 2025, 27 Dec 2025, 13 Jun 2026 |
+| storm_partial | 2 | quiet pipeline, above 10 MK in 1–2 channels: 21 Nov 2024, 5 Dec 2024 |
+| frames_bright | 1 | 17 Sep 2014: single 10 s frames up to 8.9× the scan mean, frequency drift; solar or interference, not confirmed |
 | radio_burst | 13 | Phase III, GOES-quiet, Learmonth or ASSA burst in the scan |
-| burst_event | 27 | burst candidates of `docs/burst-imaging-plan.md` |
-| goes_active | 226 | Phase III, a flare of C1 or above within 1 h |
+| burst_event | 27 | the October candidates; 21 have a board product |
+| stix_flare | 76 | STIX M/X flares seen from Earth during an archived MWA observation (G0060 snapshots left out) |
+| goes_active | 225 | Phase III noon scans with a flare of C1 or above within 1 h |
 
-15 Oct and 27 Aug 2014 had bad maps in the old gallery. Whether their bright
-source is a storm or a calibration error is not confirmed.
+15 Oct and 27 Aug 2014 had bad maps in the old gallery; whether their bright source
+is a storm or a calibration error is not confirmed. For stix_flare the first MWA
+observation of the flare is listed; it may be a short snapshot.
 
-Column `data`: 9 days have the quiet run's tar, 22 a tar on the NAS, 9 an ASVO job
-submitted in October, 5 are embargoed, 230 need an ASVO request.
-
-A day the quiet pipeline finishes later with a scan mean above 10 MK in ≥ 5 channels
-goes to the list when `active_list.py` is run again.
+Column `data`: 9 have the quiet run's tar, 41 a tar on the NAS, 5 are embargoed,
+the rest need an ASVO request.

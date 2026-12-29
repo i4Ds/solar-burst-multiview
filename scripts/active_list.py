@@ -14,7 +14,11 @@ load_catalogue reads it unchanged, then:
              frames_bright   imaged, single 10 s frames far brighter than the scan mean
                              (17 Sep 2014: solar or interference, not confirmed)
              radio_burst     Phase III, GOES-quiet, Learmonth/ASSA burst in the scan
-             burst_event     burst candidates of docs/burst-imaging-plan.md
+             burst_event     burst candidates of docs/burst-imaging-plan.md (October 2026,
+                             Perth); "October product" names the board products made then
+             stix_flare      STIX flares of estimated class M/X seen from Earth during an
+                             archived MWA observation (STIX-MWA mwa_stix_overlap, 2 Oct 2026);
+                             G0060 snapshots (IPS, 8-16 s, near the Sun) left out
              goes_active     Phase III, flare of class C1 or above within 1 h
   evidence   the measured numbers that put the day there
   data       where the visibilities are: qs (tar the quiet run used), nas (tar listed
@@ -30,6 +34,7 @@ import argparse
 import csv
 import glob
 import math
+import os
 from pathlib import Path
 
 import numpy as np
@@ -40,7 +45,9 @@ OUT = ROOT / "configs" / "active" / "active_days.csv"
 BASE = ["obs_id", "starttime_utc", "duration", "obsname", "sun_alt", "ha_h", "channel_numbers_csv",
         "cal_obs_id", "cal_name", "cal_dt_h"]
 EXTRA = ["group", "evidence", "data", "goes_max_class_1h"]
-ORDER = ["storm_imaged", "storm_partial", "frames_bright", "radio_burst", "burst_event", "goes_active"]
+ORDER = ["storm_imaged", "storm_partial", "frames_bright", "radio_burst", "burst_event", "stix_flare", "goes_active"]
+STIX = Path(os.environ.get("STIX_MWA", Path.home() / "Projects" / "STIX-MWA")) / "_results" / "mwa_stix_overlap" / "best_candidates_M_X_earth_archived.csv"
+BOARD = Path.home() / "mwa-board" / "board.json"
 
 
 def oid(v) -> str:
@@ -128,13 +135,32 @@ def main() -> int:
         if r.get("goes_quiet") == "True" and rr.get("radio_quiet_scan_final") == "False":
             add(o, "radio_burst", f"Learmonth bursts in scan {rr.get('lm_bursts_scan') or '-'}, "
                                   f"ASSA {rr.get('assa_bursts_scan') or '-'}")
+    import json
+    made: dict[str, list[str]] = {}
+    if BOARD.exists():
+        for pr in json.load(open(BOARD))["products"]:
+            pid = pr.get("id") or pr.get("product") or ""
+            if pr.get("state") == "done":
+                made.setdefault(pid.split("_")[0], []).append(pid)
     for r in csv.DictReader(open(ROOT / "configs" / "asvo" / "wanted-2026-10.csv")):
         if r["role"] != "target":
             continue
         o = oid(r["obsid"])
         base = rows.get(o) or {"obs_id": o, "starttime_utc": r["event_utc"]}
         add(o, "burst_event", f"e-Callisto/STIX-MWA candidate tier {r['tier']}, phase {r['phase']}, "
-                              f"burst {r['event_utc']} UT, batch {r['batch']}", base)
+                              f"burst {r['event_utc']} UT, batch {r['batch']}"
+                              + (f"; October product {' '.join(made[o])}" if o in made else ""), base)
+        if o in made:
+            out[o]["data"] = "nas"     # imaged in October, so its data were downloaded
+    if STIX.exists():
+        for r in csv.DictReader(open(STIX)):
+            if set(r["mwa_projects"].split()) <= {"G0060"} or r.get("visible_from_earth") != "True":
+                continue
+            o = oid(r["mwa_obs_ids"].replace(";", " ").split()[0])
+            add(o, "stix_flare", f"STIX flare {r['flare_id']} est. {r['goes_est_class']}, peak {r['peak_earth'][:19]} UT "
+                                 f"(Earth time) at ({float(r['hpc_x_earth']):.0f}\", {float(r['hpc_y_earth']):.0f}\"), "
+                                 f"MWA {r['mwa_projects']} overlap {float(r['mwa_overlap_s']):.0f} s",
+                {"obs_id": o, "starttime_utc": r["start_earth"][:19]})
     for r in p3:
         o = oid(r["obs_id"])
         if r.get("goes_quiet") != "True":
