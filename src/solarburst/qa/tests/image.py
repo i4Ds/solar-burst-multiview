@@ -12,7 +12,7 @@ import re
 import numpy as np
 
 from solarburst.qa.core import ERROR, FAIL, PASS, WARN, Result, Skip, check
-from solarburst.qa.measure import (centroid_offset_rsun, correlation_on_disk, disk_flux_jy, dynamic_range,
+from solarburst.qa.measure import (quiet_flux_within, centroid_offset_rsun, correlation_on_disk, disk_flux_jy, dynamic_range,
                                    flux_within, read_map, sun_at, tb_kelvin)
 from solarburst.qa.run import requested_times
 
@@ -211,15 +211,6 @@ def map_leakage(run, lim):
     return out
 
 
-def _pair_bursts(run, a, b, lim) -> dict:
-    """Burst frames of either channel of a pair, by time key: {time: peak / median}."""
-    out = {}
-    for ch in (a, b):
-        for p, v in _burst_frames(run.pbcor_images(ch), lim).items():
-            out[_time_key(p)] = max(v, out.get(_time_key(p), 0))
-    return out
-
-
 def _pair_maps(run, a, b):
     fa = {_time_key(p): p for p in run.pbcor_images(a)}
     fb = {_time_key(p): p for p in run.pbcor_images(b)}
@@ -229,7 +220,8 @@ def _pair_maps(run, a, b):
 @check("I05", "Flux ratio of the two channels of a pair", step="B9", kind="calibration", fix="F11")
 def pair_ratio(run, lim):
     """What: the flux of the higher channel of a pair over the lower one, within
-    the flux radius, in the final beam-corrected maps.
+    the flux radius, in the final beam-corrected maps, each map clipped at its
+    disk level first (quiet_flux_within).
 
     Why: the two channels are 1.28 MHz apart. The quiet-Sun spectrum cannot
     change much over that, so their ratio is known in advance from the
@@ -239,10 +231,13 @@ def pair_ratio(run, lim):
     (ratio 1.27 on 4 December 2015, 0.99 after the fix).
 
     Passes when: the ratio lies in the expected range widened by
-    pair.ratio_tolerance. In a burst frame of either channel (peak at least
-    quiet_sun.burst_peak_factor times the channel's median frame) a ratio
-    outside the range is a warning: a burst's spectrum can change over
-    1.28 MHz, the quiet Sun's cannot (27 Aug 2014, 196 MHz, 04:19:55).
+    pair.ratio_tolerance. The clipping keeps solar sources out of the verdict:
+    a noise storm or burst is a few beams wide and is cut to the disk level, and
+    its spectrum can change over 1.28 MHz while the quiet Sun's cannot. A scale
+    error on a whole channel still shows in full. (Before 29 Dec 2026 the maps
+    were not clipped: 27 Aug 2014 196 MHz failed in its burst map, 04:19:55; a
+    burst-frame warning then hid the instrumental 0.87 at 217 MHz in 11 of 28
+    maps, because the noise storm there varies by more than the burst limit.)
 
     Walkthrough: B9."""
     p = lim["pair"]
@@ -254,15 +249,15 @@ def pair_ratio(run, lim):
         lo, hi = sorted(x ** s for s in p["spectral_index"])
         tw, tf = p["ratio_tolerance"]["warn"], p["ratio_tolerance"]["fail"]
         maps = _pair_maps(run, a, b)
-        burst = _pair_bursts(run, a, b, lim)
+        fr = lim["quiet_sun"]["flux_radius_rsun"]
         for k, pa, pb in maps:
-            r = flux_within(read_map(pb), lim, lim["quiet_sun"]["flux_radius_rsun"]) / \
-                flux_within(read_map(pa), lim, lim["quiet_sun"]["flux_radius_rsun"])
-            res = Result.compare_range(r, (lo - tw, hi + tw), (lo - tf, hi + tf),
-                                       f"pair {a}-{b}" + (f" {k}" if len(maps) > 1 else ""), "", "{:.3f}",
-                                       f"expected {lo:.3f}-{hi:.3f} from the frequencies")
-            out.append(_burst_result(res, burst[k], "a burst's spectrum changes over 1.28 MHz")
-                       if k in burst else res)
+            ma, mb = read_map(pa), read_map(pb)
+            r = quiet_flux_within(mb, lim, fr) / quiet_flux_within(ma, lim, fr)
+            raw = flux_within(mb, lim, fr) / flux_within(ma, lim, fr)
+            out.append(Result.compare_range(r, (lo - tw, hi + tw), (lo - tf, hi + tf),
+                                            f"pair {a}-{b}" + (f" {k}" if len(maps) > 1 else ""), "", "{:.3f}",
+                                            f"expected {lo:.3f}-{hi:.3f} from the frequencies; "
+                                            f"unclipped (with compact sources) {raw:.3f}, not judged"))
     return out
 
 
@@ -275,9 +270,9 @@ def pair_correlation(run, lim):
     channel shows a different picture (a calibration error that moves or
     distorts emission), even if the fluxes agree.
 
-    Passes when: the correlation is at least pair.correlation. In a burst
-    frame a lower value is a warning (a burst can look different 1.28 MHz
-    apart).
+    Passes when: the correlation is at least pair.correlation. Each map is
+    clipped at its disk level first, so a noise storm or burst (which can look
+    different 1.28 MHz apart) does not decide the value.
 
     Walkthrough: B9."""
     c = lim["pair"]["correlation"]
@@ -286,13 +281,10 @@ def pair_correlation(run, lim):
     out = []
     for a, b in run.pairs:
         maps = _pair_maps(run, a, b)
-        burst = _pair_bursts(run, a, b, lim)
         for k, pa, pb in maps:
             v = correlation_on_disk(read_map(pa), read_map(pb), lim)
-            res = Result.compare_min(v, c["warn"], c["fail"],
-                                     f"pair {a}-{b}" + (f" {k}" if len(maps) > 1 else ""), "", "{:.3f}")
-            out.append(_burst_result(res, burst[k], "a burst can look different 1.28 MHz apart")
-                       if k in burst else res)
+            out.append(Result.compare_min(v, c["warn"], c["fail"],
+                                          f"pair {a}-{b}" + (f" {k}" if len(maps) > 1 else ""), "", "{:.3f}"))
     return out
 
 

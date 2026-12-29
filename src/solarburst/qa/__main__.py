@@ -96,7 +96,7 @@ def cmd_catalogue(a):
            "The tests look for instrumental and software effects, never for solar ones. Bursts, noise storms "
            "and other real solar sources are kept in every product. A test either measures something they do "
            "not change (I01 takes the quiet-Sun level, not the brightest pixel) or gives a warning, never a "
-           "failure, in a frame with a burst (I05, I06, I07). No test or fix removes or flags data of the Sun.", "",
+           "failure, in a frame with a burst (I07); the pair tests clip compact sources to the disk level (I05, I06). No test or fix removes or flags data of the Sun.", "",
            "No test names a source, a day or a frequency. The calibrator, its position and size come from the "
            "calibrator metafits and [configs/qa/calibrators.yaml](../configs/qa/calibrators.yaml); the Sun's "
            "position and radius from the ephemeris at the image time; the channels, frequencies and time range "

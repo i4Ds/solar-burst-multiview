@@ -105,6 +105,24 @@ def flux_within(m: Map, lim: dict, radius_rsun: float) -> float:
     return float(d[disk_mask(m, lim, radius_rsun)].sum() / m.beam_pixels)
 
 
+def disk_level(m: Map, lim: dict) -> float:
+    """The disk level of a map (Jy/beam): within the flux radius, the
+    quiet_sun.centroid_ref_percentile percentile of the positive pixels."""
+    msk = disk_mask(m, lim, lim["quiet_sun"]["flux_radius_rsun"])
+    d = np.nan_to_num(m.data)
+    pos = d[msk & (d > 0)]
+    return float(np.percentile(pos, lim["quiet_sun"]["centroid_ref_percentile"])) if pos.size else float(d.max())
+
+
+def quiet_flux_within(m: Map, lim: dict, radius_rsun: float) -> float:
+    """Flux density (Jy) within `radius_rsun`, with the map clipped at its disk
+    level (disk_level) first. A compact bright source (noise storm, burst; a few
+    beams) is cut to the disk level and adds almost nothing, so the value follows
+    the quiet Sun; a scale error on the whole channel changes it fully."""
+    d = np.clip(np.nan_to_num(m.data), None, disk_level(m, lim))
+    return float(d[disk_mask(m, lim, radius_rsun)].sum() / m.beam_pixels)
+
+
 def tb_kelvin(jy_per_beam: float, m: Map) -> float:
     """Rayleigh-Jeans brightness temperature of a value in Jy/beam:
     T = S c^2 / (2 k f^2 Omega_beam)."""
@@ -204,12 +222,18 @@ def resample_onto(b: Map, a: Map) -> np.ndarray:
     return map_coordinates(np.nan_to_num(b.data), [by, bx], order=1, cval=np.nan)
 
 
-def correlation_on_disk(a: Map, b: Map, lim: dict) -> float:
-    """Pearson correlation of two maps over the flux radius, b resampled onto a's grid."""
+def correlation_on_disk(a: Map, b: Map, lim: dict, clip: bool = True) -> float:
+    """Pearson correlation of two maps over the flux radius, b resampled onto a's
+    grid. With clip, each map is first clipped at its disk level (disk_level), so a
+    compact source (noise storm, burst) does not decide the value."""
     msk = disk_mask(a, lim, lim["quiet_sun"]["flux_radius_rsun"])
     bb = resample_onto(b, a)
+    aa = np.nan_to_num(a.data)
+    if clip:
+        aa = np.clip(aa, None, disk_level(a, lim))
+        bb = np.clip(bb, None, disk_level(b, lim))
     ok = msk & np.isfinite(bb)
-    return float(np.corrcoef(np.nan_to_num(a.data[ok]), bb[ok])[0, 1])
+    return float(np.corrcoef(aa[ok], bb[ok])[0, 1])
 
 
 def centroid_pixels(m: Map, lim: dict, level: float = 0.5) -> tuple[float, float]:

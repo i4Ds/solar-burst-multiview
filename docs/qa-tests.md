@@ -4,7 +4,7 @@ Written by `python -m solarburst.qa catalogue` from the test code; do not edit b
 
 Each test measures one thing in a finished P-AIRCARS run and compares it with a limit in [configs/qa/limits.yaml](../configs/qa/limits.yaml). A **calibration** test finds a problem in the data or in its calibration; a **software** test finds a bug in the pipeline. The step is the section of the [P-AIRCARS walkthrough](paircars-walkthrough-dec4.md) that explains what is tested; the fix is the entry of the fix library that applies when the test fails.
 
-The tests look for instrumental and software effects, never for solar ones. Bursts, noise storms and other real solar sources are kept in every product. A test either measures something they do not change (I01 takes the quiet-Sun level, not the brightest pixel) or gives a warning, never a failure, in a frame with a burst (I05, I06, I07). No test or fix removes or flags data of the Sun.
+The tests look for instrumental and software effects, never for solar ones. Bursts, noise storms and other real solar sources are kept in every product. A test either measures something they do not change (I01 takes the quiet-Sun level, not the brightest pixel) or gives a warning, never a failure, in a frame with a burst (I07); the pair tests clip compact sources to the disk level (I05, I06). No test or fix removes or flags data of the Sun.
 
 No test names a source, a day or a frequency. The calibrator, its position and size come from the calibrator metafits and [configs/qa/calibrators.yaml](../configs/qa/calibrators.yaml); the Sun's position and radius from the ephemeris at the image time; the channels, frequencies and time range from the run.
 
@@ -457,7 +457,8 @@ Code: [src/solarburst/qa/tests/image.py:158](../src/solarburst/qa/tests/image.py
 calibration test · walkthrough B9 · fix F11
 
 **What.** the flux of the higher channel of a pair over the lower one, within
-the flux radius, in the final beam-corrected maps.
+the flux radius, in the final beam-corrected maps, each map clipped at its
+disk level first (quiet_flux_within).
 
 **Why.** the two channels are 1.28 MHz apart. The quiet-Sun spectrum cannot
 change much over that, so their ratio is known in advance from the
@@ -467,14 +468,17 @@ one of the two channels. This is how the lost calibrator flags were found
 (ratio 1.27 on 4 December 2015, 0.99 after the fix).
 
 **Passes when.** the ratio lies in the expected range widened by
-pair.ratio_tolerance. In a burst frame of either channel (peak at least
-quiet_sun.burst_peak_factor times the channel's median frame) a ratio
-outside the range is a warning: a burst's spectrum can change over
-1.28 MHz, the quiet Sun's cannot (27 Aug 2014, 196 MHz, 04:19:55).
+pair.ratio_tolerance. The clipping keeps solar sources out of the verdict:
+a noise storm or burst is a few beams wide and is cut to the disk level, and
+its spectrum can change over 1.28 MHz while the quiet Sun's cannot. A scale
+error on a whole channel still shows in full. (Before 29 Dec 2026 the maps
+were not clipped: 27 Aug 2014 196 MHz failed in its burst map, 04:19:55; a
+burst-frame warning then hid the instrumental 0.87 at 217 MHz in 11 of 28
+maps, because the noise storm there varies by more than the burst limit.)
 
 **Walkthrough.** B9.
 
-Code: [src/solarburst/qa/tests/image.py:229](../src/solarburst/qa/tests/image.py#L229)
+Code: [src/solarburst/qa/tests/image.py:220](../src/solarburst/qa/tests/image.py#L220)
 
 ### I06
 
@@ -488,13 +492,13 @@ flux radius.
 channel shows a different picture (a calibration error that moves or
 distorts emission), even if the fluxes agree.
 
-**Passes when.** the correlation is at least pair.correlation. In a burst
-frame a lower value is a warning (a burst can look different 1.28 MHz
-apart).
+**Passes when.** the correlation is at least pair.correlation. Each map is
+clipped at its disk level first, so a noise storm or burst (which can look
+different 1.28 MHz apart) does not decide the value.
 
 **Walkthrough.** B9.
 
-Code: [src/solarburst/qa/tests/image.py:269](../src/solarburst/qa/tests/image.py#L269)
+Code: [src/solarburst/qa/tests/image.py:264](../src/solarburst/qa/tests/image.py#L264)
 
 ### I07
 
@@ -519,7 +523,7 @@ for that frame only, while a calibration error moves every frame.
 
 **Walkthrough.** B5.2 (position of the Sun), B8.6 (solar coordinates).
 
-Code: [src/solarburst/qa/tests/image.py:299](../src/solarburst/qa/tests/image.py#L299)
+Code: [src/solarburst/qa/tests/image.py:291](../src/solarburst/qa/tests/image.py#L291)
 
 ### I08
 
@@ -538,7 +542,7 @@ most images.time_before_start_s before its start (one integration).
 
 **Walkthrough.** B8.4, open questions.
 
-Code: [src/solarburst/qa/tests/image.py:330](../src/solarburst/qa/tests/image.py#L330)
+Code: [src/solarburst/qa/tests/image.py:322](../src/solarburst/qa/tests/image.py#L322)
 
 ### I09
 
@@ -562,7 +566,7 @@ P-AIRCARS cutout of it (software.cutout_rsun).
 
 **Walkthrough.** B8.4, open questions.
 
-Code: [src/solarburst/qa/tests/image.py:371](../src/solarburst/qa/tests/image.py#L371)
+Code: [src/solarburst/qa/tests/image.py:363](../src/solarburst/qa/tests/image.py#L363)
 
 ### I10
 
@@ -583,7 +587,7 @@ the centroids differ by at most software.pixel_shift pixels.
 
 **Walkthrough.** B8.5 (correct for the primary beam), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:408](../src/solarburst/qa/tests/image.py#L408)
+Code: [src/solarburst/qa/tests/image.py:400](../src/solarburst/qa/tests/image.py#L400)
 
 ### I11
 
@@ -601,4 +605,4 @@ and every radius-based measurement.
 
 **Walkthrough.** B8.6 (convert to solar coordinates), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:448](../src/solarburst/qa/tests/image.py#L448)
+Code: [src/solarburst/qa/tests/image.py:440](../src/solarburst/qa/tests/image.py#L440)
