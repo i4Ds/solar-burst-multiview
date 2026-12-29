@@ -585,7 +585,16 @@ class Controller:
         other = build(self.cfg.get("interleave") or [])
         for i in range(max(len(main), len(other))):
             ordered += other[i:i + 1] + main[i:i + 1]
+        if self.cfg.get("pause"):
+            # Pause (29 Dec 2026, André: "finish those that you are doing and then pause"):
+            # only days whose P-AIRCARS work has begun go on, until their clean-up.
+            ordered = [d for d in ordered if self.in_progress(d.obsid)]
         return ordered
+
+    def in_progress(self, obsid: str) -> bool:
+        """P-AIRCARS work has begun on the day (any pc_ stage has a state) and it is not cleaned up."""
+        sd = State(self.root, obsid).dir
+        return State(self.root, obsid).get("cleanup") != "ok" and sd.exists() and any(sd.glob("pc_*"))
 
     # ------------------------------------------------------------ tick
 

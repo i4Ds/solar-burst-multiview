@@ -103,6 +103,11 @@ interleave:
 # dont start new ones"). Days of these years that have not started leave the queue; started
 # days are finished. Products and data on the NAS stay. Remove a year to take it up again.
 skip_years: [2025, 2026]
+# Pause (29 Dec 2026, André: "and actually for everything. finish those that you are doing
+# and then pause"): only days whose P-AIRCARS work has begun continue, to their clean-up; no
+# new day starts, nothing new is fetched. Ready ASVO jobs are still downloaded before they
+# expire. Set to false to resume.
+pause: true
 
 # Tests on finished P-AIRCARS runs that the pipeline did not make: the reference
 # days, to set and check the test limits (phase 2). Read-only, nothing is rerun.

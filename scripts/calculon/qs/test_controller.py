@@ -29,7 +29,7 @@ def fake_derive(root: Path, obsid: str, pairs: list[str]) -> None:
     (root / obsid / "raw").mkdir(exist_ok=True)
 
 
-def run(tmp: Path, only=None, squeue=(), gate=None, ready_ahead=6):
+def run(tmp: Path, only=None, squeue=(), gate=None, ready_ahead=6, pause=False):
     from qs.controller import Controller
     (tmp / "squeue").write_text(" ".join(squeue))
     os.environ["QS_FAKE_SQUEUE"] = str(tmp / "squeue")
@@ -38,6 +38,8 @@ def run(tmp: Path, only=None, squeue=(), gate=None, ready_ahead=6):
     c.cfg["limits"]["asvo_running"] = 3
     c.cfg["limits"]["days_active"] = 3
     c.cfg["limits"]["days_ready_ahead"] = ready_ahead
+    c.cfg["pause"] = pause                      # live config may be paused
+    c.cfg["skip_years"] = []
     if gate is not None:
         c.cfg["gate"] = gate
         c.cfg["done_elsewhere"] = []
@@ -440,6 +442,15 @@ def main() -> int:
     changed = sorted(str(p) for p in before.keys() | after.keys() if before.get(p) != after.get(p))
     assert not changed, f"read-only tick changed files: {changed[:10]}"
     assert c.submitted, "read-only tick should still report what it would submit"
+
+    # Pause: only days with P-AIRCARS work begun stay in the queue.
+    from qs.controller import Controller
+    cp = Controller(dry=True)
+    q0 = cp.queue()
+    cp.cfg["pause"] = True
+    begun = {d.obsid for d in q0 if cp.in_progress(d.obsid)}
+    assert {d.obsid for d in cp.queue()} == begun, "pause keeps only days in progress"
+    print(f"pause: {len(begun)} of {len(q0)} days kept")
 
     print(f"ALL CONTROLLER TESTS PASSED ({tmp})")
     return 0
