@@ -118,18 +118,33 @@ def channel(fr: list[dict], c: dict) -> dict:
     return out
 
 
+def no_selfcal(root: Path, obsid: str, pair: str) -> set[int]:
+    """Coarse channels of a pair whose self-calibration failed (test S01 fails). P-AIRCARS
+    then images with the calibrator solutions alone (7 Jan 2025: 5 MK, dynamic range 4), so
+    such maps say nothing about the Sun. Other poor bands are judged: a failed quiet-Sun
+    test can come from the Sun itself, and most noise-storm days have poor bands."""
+    q = read_json(root / obsid / "qa" / pair / "qa.json") or {}
+    return {int(m.group(1)) for r in q.get("results", [])
+            if r.get("id") == "S01" and r.get("status") == "fail" and (m := re.search(r"ch (\d+)", str(r.get("where"))))}
+
+
 def day(root: Path, obsid: str) -> dict:
     from qs.steps import _hpc_maps
     c = cfg()
     d = read_json(root / obsid / "derive.json")
     chans: dict[float, dict] = {}
+    not_judged: list[dict] = []
     for pair in sorted(d.get("pairs") or {}, key=lambda s: int(s.split("-")[0])):
+        skip = no_selfcal(root, obsid, pair)
         per: dict[float, list] = {}
         for f in _hpc_maps(obsid, pair, d["datedir"]):
             r = frame(f, c)
             if r:
                 per.setdefault(r["mhz"], []).append(r)
         for mhz, fr in per.items():
+            if round(mhz / 1.28) in skip:
+                not_judged.append({"pair": pair, "mhz": mhz, "reason": "self-calibration failed (S01)"})
+                continue
             fr.sort(key=lambda x: x["time"])
             chans[mhz] = {"pair": pair, "mhz": mhz, **channel(fr, c), "frames_detail": fr}
     # a burst frame counts when another channel has one within burst_dt_s
@@ -153,7 +168,7 @@ def day(root: Path, obsid: str) -> dict:
     verdict = "unknown" if not chans else ("active" if reasons else "quiet")
     res = {"obsid": obsid, "date": d.get("datedir", ""), "made": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
            "code_commit": git_commit(), "verdict": verdict, "reasons": reasons,
-           "bright_channels": sorted(bright), "thresholds": c,
+           "bright_channels": sorted(bright), "not_judged": not_judged, "thresholds": c,
            "channels": [{k: v for k, v in ch.items()} for _, ch in sorted(chans.items())]}
     write_json(root / obsid / "activity.json", res)
     print(f"ACTIVITY {obsid} {verdict} {'; '.join(reasons)}")

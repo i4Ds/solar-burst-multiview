@@ -71,9 +71,17 @@ def main() -> int:
                 "1000000006": ("onepair", "quiet")}
         for ob, (kind, _) in want.items():
             make_day(root, ob, kind)
+        # storm day: self-calibration failed on pair 113-114 (S01) -> those channels not judged
+        q = root / "1000000002" / "qa" / "113-114"
+        q.mkdir(parents=True)
+        q.joinpath("qa.json").write_text(json.dumps({"results": [
+            {"id": "S01", "status": "fail", "where": "ch 113"}, {"id": "S01", "status": "fail", "where": "ch 114"}]}))
         for ob, (kind, verdict) in want.items():
             res = activity.day(root, ob)
             assert res["verdict"] == verdict, (kind, res["verdict"], res["reasons"])
+        st = json.loads((root / "1000000002" / "activity.json").read_text())
+        assert sorted(n["mhz"] for n in st["not_judged"]) == [144.64, 145.92], st["not_judged"]
+        assert all(c["pair"] == "103-104" for c in st["channels"]), st["channels"]
         rfi = json.loads((root / "1000000003" / "activity.json").read_text())
         ch = next(c for c in rfi["channels"] if c["mhz"] == 131.84)
         assert ch["burst_frames"] and not ch["bursts_confirmed"], ch
