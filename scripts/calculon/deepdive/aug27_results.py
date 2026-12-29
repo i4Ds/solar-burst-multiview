@@ -218,6 +218,26 @@ ax.set_xlabel("seconds after 04:16:55 UT"); ax.set_ylabel("fine structure on the
 ax.grid(alpha=0.3); ax.legend()
 ax.set_title("How much fine structure each 10 s map has on the disk, both channels of the 216/217 MHz pair")
 save(fig, "fine_structure_over_time")
+# the same in every band, each divided by its median before the burst: one band or all of them?
+fig, axs = plt.subplots(1, 2, figsize=(16, 4.6), constrained_layout=True)
+cm = plt.get_cmap("viridis")
+pre = tsec < 175                       # before 04:19:50
+for j, p in enumerate(IMG):
+    dd = cubes[p]["d"][:, 0]
+    sharp = np.array([np.nanstd((fr - uniform_filter(fr, 5))[R < RSUN]) for fr in dd])
+    disk = np.array([np.nanmedian(fr[R < 0.8 * RSUN]) for fr in dd])
+    col = cm(j / max(1, len(IMG) - 1))
+    axs[0].plot(tsec, sharp / np.median(sharp[pre]), "o-", ms=3, color=col, label=f"{cubes[p]['f'][0]:.0f} MHz")
+    axs[1].plot(tsec, disk / np.median(disk[pre]), "o-", ms=3, color=col)
+for a, t in zip(axs, ("fine structure on the disk", "disk median brightness")):
+    a.axvspan(180, 190, color="0.85", zorder=0)
+    a.text(185, a.get_ylim()[1], "solar burst\n04:19:55", ha="center", va="top", fontsize=8)
+    a.set_xlabel("seconds after 04:16:55 UT"); a.set_ylabel(f"{t} / its median before 04:19:50")
+    a.grid(alpha=0.3)
+axs[0].legend(fontsize=7, ncol=2)
+axs[0].set_title("Fine structure of each 10 s map, every band (first channel of each pair)")
+axs[1].set_title("Disk median of each 10 s map, every band")
+save(fig, "fine_structure_all_bands")
 
 # ------------------------------------------------------------------ channel ratio
 def ratio_series(p, sel):
