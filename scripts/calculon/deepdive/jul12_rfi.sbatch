@@ -66,6 +66,11 @@ EOF
   PYTHONPATH=$QS_BIN python "$QS_BIN/sun_rfi_flag.py" "$MS" "$R/$ARM/rfi" $APPLY ) && touch "$R/$ARM/rfi_done"
 [ -f "$R/$ARM/rfi_done" ] || { echo RFI_STEP_FAILED; exit 1; }
 CALDIR=$R/$ARM/cal; mkdir -p "$CALDIR"
+# The recipe's --do_forcereset_weightflag clears every flag even with the .reset marker
+# (3 Dec 2015 deep dive, B4). sun_rfi_flag.py --apply already did that reset and then flagged
+# only the bad channels, so the flag arm runs without the option (29 Dec 2026: the first
+# flag run lost its two flags this way and came out identical to ref).
+[ "$ARM" = flag ] && PC_OPTIONS=$(echo "$PC_OPTIONS" | sed 's/--do_forcereset_weightflag//; s/  */ /g')
 [ -d "$CALDIR/${CAL}_ch$PAIR.ms" ] || cp -a "$RAW/${CAL}_ch$PAIR.ms" "$RAW/$CAL.metafits" "$CALDIR/"
 unset PAIRCARS_ENV
 export PAIRCARS_VERSION=$PCV NO_NOTIFY=1 SUN CAL CALDIR TRANGE TRES DATEDIR PC_OPTIONS SILENT_MIN
