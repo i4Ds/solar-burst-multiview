@@ -21,17 +21,41 @@ def selfcal_finished(run, lim):
     looks plausible but is not self-calibrated.
 
     Passes when: every channel has its intensity marker, and its polarisation
-    marker when the run asked for Stokes Q, U, V.
+    marker when the run asked for Stokes Q, U, V. A rerun that reused the
+    self-calibration tables of an earlier attempt (P-AIRCARS logs "Self-
+    calibration solutions exist") passes when those tables are in the products
+    (27 Aug 2014, 79-99 MHz, imaged again after the calc_uvtaper patch).
 
     Walkthrough: B5 (intensity self-calibration), B7 (polarisation)."""
     out = []
+    reused = _selfcal_reused(run)
     for ch in run.channels:
         stem = f"selfcal_{run.sun_obsid}_ch_{ch}_t_"
         need = [".intselfcal_succeed_" + stem] + ([".polselfcal_succeed_intselfcal_" + stem] if _polarised(run) else [])
         missing = [n.strip("._").split("_")[0] for n in need if not run.work_glob(n + "*")]
+        exts = ["gcal"] + (["leakage"] if _polarised(run) else [])
+        if missing and reused and all(run.selfcal_table(ch, e) for e in exts):
+            out.append(Result(PASS, f"ch {ch}", True, "all markers present", "",
+                              "this attempt reused the self-calibration tables of an earlier one (its markers "
+                              "were deleted with its work folder): " + ", ".join(exts) + " present"))
+            continue
         out.append(Result(FAIL if missing else PASS, f"ch {ch}", not missing, "all markers present", "",
                           ("missing: " + ", ".join(missing)) if missing else ""))
     return out
+
+
+def _selfcal_reused(run) -> bool:
+    """True when the newest self-calibration log of the run says P-AIRCARS found
+    existing solutions and did not self-calibrate again (a rerun that only images)."""
+    logs = sorted((run.base / "out" / run.tag / "logs").glob("*subflow_selfcal_*.log"))
+    try:
+        logs += sorted(run.logs.glob("*subflow_selfcal_*.log"))
+    except Exception:  # noqa: BLE001  (work folder deleted)
+        pass
+    if not logs:
+        return False
+    newest = max(logs, key=lambda p: p.stat().st_mtime)
+    return "Self-calibration solutions exist" in newest.read_text(errors="replace")
 
 
 def _step_fluxes(run, ch, lim):

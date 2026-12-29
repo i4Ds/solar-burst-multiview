@@ -286,7 +286,10 @@ calibrator solutions only, and the run still ends "Successful". The map then
 looks plausible but is not self-calibrated.
 
 **Passes when.** every channel has its intensity marker, and its polarisation
-marker when the run asked for Stokes Q, U, V.
+marker when the run asked for Stokes Q, U, V. A rerun that reused the
+self-calibration tables of an earlier attempt (P-AIRCARS logs "Self-
+calibration solutions exist") passes when those tables are in the products
+(27 Aug 2014, 79-99 MHz, imaged again after the calc_uvtaper patch).
 
 **Walkthrough.** B5 (intensity self-calibration), B7 (polarisation).
 
@@ -313,7 +316,7 @@ from its value at the first step.
 
 **Walkthrough.** B9 (the flux ratio through the pipeline).
 
-Code: [src/solarburst/qa/tests/selfcal.py:46](../src/solarburst/qa/tests/selfcal.py#L46)
+Code: [src/solarburst/qa/tests/selfcal.py:70](../src/solarburst/qa/tests/selfcal.py#L70)
 
 ### S03
 
@@ -332,7 +335,7 @@ solutions.
 
 **Walkthrough.** B7.2 (why the rescaling makes the image brighter).
 
-Code: [src/solarburst/qa/tests/selfcal.py:85](../src/solarburst/qa/tests/selfcal.py#L85)
+Code: [src/solarburst/qa/tests/selfcal.py:109](../src/solarburst/qa/tests/selfcal.py#L109)
 
 ### S04
 
@@ -351,7 +354,7 @@ most polarisation.solved_leakage_fraction.
 
 **Walkthrough.** B7.1, B7.4 (rounds of polarisation self-calibration).
 
-Code: [src/solarburst/qa/tests/selfcal.py:114](../src/solarburst/qa/tests/selfcal.py#L114)
+Code: [src/solarburst/qa/tests/selfcal.py:138](../src/solarburst/qa/tests/selfcal.py#L138)
 
 ## B8. The final images
 
