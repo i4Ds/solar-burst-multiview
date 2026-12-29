@@ -24,7 +24,8 @@ RSUN = 950.0                                 # arcsec, optical radius on 27 Aug 
 VMAX = 1.6                                   # MK, the agreed scale
 PAIRS = ["62-63", "69-70", "76-77", "84-85", "93-94", "103-104", "113-114", "125-126", "139-140", "153-154",
          "169-170", "187-188"]
-FAILED = {"62-63": (79.36, 80.64), "69-70": (88.32, 89.60), "76-77": (97.28, 98.56)}
+FAILED = {p: v for p, v in {"62-63": (79.36, 80.64), "69-70": (88.32, 89.60), "76-77": (97.28, 98.56)}.items()
+          if not Path(f"/scratch/andre_csillaghy/overnight/analysis/qs2_1093148224_ch{p}_qs.npz").exists()}
 plt.rcParams.update({"font.size": 9, "svg.fonttype": "none"})
 COL = {"pass": "#2ca02c", "warn": "#ff9f1c", "burst": "#1f77b4", "fail": "#d62728", "error": "#8e44ad", "skip": "#bbbbbb"}
 LAB = {"pass": "pass", "warn": "warning", "burst": "burst frame (solar, kept)", "fail": "fail (instrumental)",
@@ -107,8 +108,8 @@ ax.set_yticks([2.45, 1.45, 0.45]); ax.set_yticklabels([r[1] for r in rows])
 ax.legend(handles=[Patch(color=COL["pass"], label="ok"), Patch(color=COL["warn"], label="poor"),
                    Patch(color=COL["fail"], label="fail"), Patch(color=COL["skip"], label="skip")],
           loc="upper left", bbox_to_anchor=(1, 1), fontsize=8)
-ax.set_title("The 12 channel pairs of the observation and how far each got in the pipeline. "
-             "The 3 lowest crash in P-AIRCARS's imaging set-up (calc_uvtaper).")
+ax.set_title("The 12 channel pairs and how far each got in the pipeline. The 3 lowest crashed on 21 Dec in "
+             "P-AIRCARS calc_uvtaper; imaged on 29 Dec after the patch (calculon P-AIRCARS 48a858694).")
 save(fig, "bands_imaged")
 
 # ------------------------------------------------------------------ the 24 channels, mean of the scan
@@ -390,12 +391,12 @@ for a, f in zip(axs.flat, fl):
     a.bar(edges[:-1], cnt, width=np.diff(edges), align="edge", color="C0" if ok else "C3", edgecolor="k")
     a.axhline(0.01 * cnt.max(), color="k", ls="--", lw=1); a.set_yscale("log")
     a.set_title(f"{f:.1f} MHz: {len(cnt)} bins of {bin_m:.0f} m\n" + ("a bin below 1 %: taper found" if ok
-                else "no bin below 1 %: crash"), fontsize=8, color="k" if ok else "C3")
+                else "no bin below 1 %: crashed; patch: longest baseline"), fontsize=8, color="k" if ok else "C3")
     a.set_xlabel("baseline |uv| (m)", fontsize=8)
 axs[0, 0].set_ylabel("baselines"); axs[1, 0].set_ylabel("baselines")
 fig.suptitle("P-AIRCARS calc_uvtaper (utils/imaging.py:155) for every pair: it needs one histogram bin below "
              "1 % of the fullest (dashed). Baselines rebuilt from the metafits tile positions. "
-             "Red: the pairs whose imaging crashed (IndexError in the logs).", fontsize=10)
+             "Red: the pairs whose imaging crashed on 21 Dec (IndexError). The patch now takes the longest baseline there.", fontsize=10)
 save(fig, "uvtaper_low_bands")
 print("RESULTS_OK", flush=True)
 
