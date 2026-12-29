@@ -1,6 +1,14 @@
 # Stage graph on the gallery day pages (plan, 29 Dec 2026)
 
-André, 29 Dec 2026: "Yes, plan it". Plan only; nothing is built yet.
+André, 29 Dec 2026: "Yes, plan it", then "Build it".
+
+**Status (29 Dec 2026): built and checked, not published.** Code: `scripts/qs_pull.py`
+(copies the states), `scripts/qs_stage_graph.py` (draws), `scripts/qs_page.py` (puts it
+first in Steps). Checked in the browser on 1 Dec 2015, 18 Dec 2024 and 7 Jan 2025
+(still processing). Two things found while checking are handled: days whose data were
+on the NAS show "download: on the NAS", and stages skipped because the run before them
+failed say "upstream failed", not "not needed". The gallery must be built in the
+main checkout (it has the gallery figures a worktree lacks), then published.
 
 Example: `prototypes/workflow/results/stage_graph_1418529616.svg` (18 Dec 2024),
 made by `prototypes/workflow/stage_graph.py`.

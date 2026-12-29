@@ -11,7 +11,8 @@ order:
   Tests                      (solarburst.qa results per pair, qa/<pair>/qa.json; poor bands and why)
   Calibrator                 (calibrator imaged with its own P-AIRCARS solutions, test C07)
   pointing (added by the caller)
-  Steps                      (every step figure, with its lede)
+  Steps                      (first the stage graph of the day, qs_stage_graph.py, drawn from the
+                              state files qs_pull.py copies; then every step figure, with its lede)
 
 Captions state facts from the metrics only; bands below the recipe's quality
 thresholds are labelled with the measured reason. No obsid appears in this code.
@@ -26,6 +27,26 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 DATA = REPO / "data" / "qs"
+GRAPH: dict[str, dict] = {}     # obsid -> stage-graph facts for the caption (filled by copy_media)
+
+
+def _stage_graph(obsid: str, dest: Path) -> None:
+    """Draw the day's stage graph into the media folder, when its state files were pulled."""
+    if not (DATA / obsid / "state").is_dir():
+        return
+    try:
+        import qs_stage_graph
+        from qs.common import load_catalogue
+        if not hasattr(_stage_graph, "cat"):
+            _stage_graph.cat = {d.obsid: d for d in load_catalogue()}
+        day = _stage_graph.cat.get(obsid)
+        info = qs_stage_graph.draw(obsid, day.cal if day else None, dest / "stage_graph.svg",
+                                   str(day.date) if day else "")
+        info["made"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+        info["caption"] = qs_stage_graph.caption(info)
+        GRAPH[obsid] = info
+    except Exception as e:  # noqa: BLE001  a graph that fails never stops the page
+        print(f"stage graph {obsid}: {type(e).__name__}: {e}")
 
 
 def _e(s) -> str:
@@ -59,6 +80,9 @@ def copy_media(media_dir: Path, keep=lambda obsid: True) -> dict[str, str]:
                 out[f"qs/{d.name}/{png.name}"] = f"media/qs/{d.name}/{svg.name}"
             else:
                 out[f"qs/{d.name}/{png.name}"] = f"media/qs/{d.name}/{png.name}"
+        _stage_graph(d.name, dest)
+        if d.name in GRAPH:
+            out[f"qs/{d.name}/stage_graph"] = f"media/qs/{d.name}/stage_graph.svg"
     return out
 
 
@@ -224,8 +248,13 @@ def body(d: dict, head_block: str, media: dict[str, str], pointing_html: str, pr
 
     # steps
     steps = [e for e in idx if not e.get("error") and not e["file"].startswith(("01_goes_dynspec", top))]
-    if steps:
+    g = GRAPH.get(o)
+    if steps or g:
         out.append('<h2 class="section">Steps</h2>\n')
+    if g:
+        out.append('<h3>All stages of the day</h3>\n')
+        out.append(_fig(media, f"qs/{o}/stage_graph", "Stage graph", _e(g["caption"]), prefix, g["made"]))
+    if steps:
         for e in steps:
             out.append(f'<h3>{_e(e["column"])}: {_e(e["step"])}</h3>\n')
             out.append(_fig(media, f"qs/{o}/{e['file']}", e["step"], _e(e["lede"]), prefix, made(e["file"])))
