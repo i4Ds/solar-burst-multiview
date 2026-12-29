@@ -33,7 +33,7 @@ def amp_tf(ms: Path, max_m: float):
         n = t.nrows()
         nch = len(freq)
         s_ = np.zeros((len(times), nch)); c_ = np.zeros((len(times), nch))
-        step = 200_000
+        step = 25_000   # rows per read: 200 000 rows of 768 channels used 22 GB (29 Dec 2026)
         for r0 in range(0, n, step):
             nr = min(step, n - r0)
             uvw = t.getcol("UVW", r0, nr)
@@ -113,7 +113,7 @@ def main() -> int:
         # unflagged one only in these channels.
         from casacore.tables import table
         with table(str(a.ms), readonly=False, ack=False) as t:
-            n = t.nrows(); step = 200_000
+            n = t.nrows(); step = 25_000   # rows per read: 200 000 rows of 768 channels used 22 GB (29 Dec 2026)
             for r0 in range(0, n, step):
                 nr = min(step, n - r0)
                 fl = t.getcol("FLAG", r0, nr)

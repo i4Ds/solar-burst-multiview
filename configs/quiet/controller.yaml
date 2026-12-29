@@ -78,7 +78,7 @@ resources:
   download:   {cpus: 2,  mem: 4G,   time: "23:59:00"}
   extract:    {cpus: 2,  mem: 4G,   time: "06:00:00"}
   derive:     {cpus: 2,  mem: 8G,   time: "01:00:00"}
-  pc_run:     {cpus: 1,  mem: 4G,   time: "23:59:00"}   # driver only; P-AIRCARS submits its own workers
+  pc_run:     {cpus: 1,  mem: 8G,   time: "23:59:00"}   # driver; P-AIRCARS submits its own workers. 8G for the interference flagging (sun_rfi_flag.py, 29 Dec 2026)
   pc_xfit:    {cpus: 1,  mem: 4G,   time: "00:30:00"}   # cross-hand phase fit over the day (F23)
   pc_check:   {cpus: 4,  mem: 16G,  time: "03:00:00"}
   pc_qa:      {cpus: 4,  mem: 32G,  time: "02:00:00"}   # the tests read the calibrated MS (D04)

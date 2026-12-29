@@ -75,10 +75,19 @@ paircars:
   # the calculon default (calculon-new), which keeps the calibrator flags.
   # --keep_calibrated_ms: the tests read the calibrated Sun data (D04); removed
   # at clean-up. mem_frac 0.10 and wall 23:59 from F2.
+  # --do_forcereset_weightflag dropped 29 Dec 2026 (interference flagging below keeps its flags;
+  # it does the same weight/flag reset itself). Days run before then were made with it.
   options: >-
-    --do_forcereset_weightflag --pol IQUV
+    --pol IQUV
     --cpu_frac 0.05 --mem_frac 0.10 --cluster --partition cpu-daily
     --max_worker 1 --walltime 23:59:00 --keep_calibrated_ms
+  # Interference flagging of the Sun MS before P-AIRCARS (sun_rfi_flag.py; 29 Dec 2026, André:
+  # "Yes, flag it"). Narrow fine-channel spikes only; bursts are MHz wide and are not flagged.
+  # Test: 12 Jul 2014 131.84 MHz frame peaks 0.07-1.6 MK -> steady 0.81 MK, |V/I| 0.31 -> 0.015.
+  # Results per pair: <day>/rfi/<pair>.json and .svg. Not a version change: finished days are
+  # not rerun.
+  rfi_flag:
+    enabled: true
   image_timeres: 10       # seconds; "scan" would give one map over the interior time range
   quack_s: 4.0            # P-AIRCARS drops 4 s at each end when it splits; TRANGE stays inside
   trange_margin_s: 1.5    # measured: the 1 Dec 2015 split lost 5.25 s at each end

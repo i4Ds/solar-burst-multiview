@@ -285,6 +285,26 @@ def pc_run(root: Path, obsid: str, pair: str, label: str) -> int:
         env.update(CAL="", CALDIR="")
         extra.append(r["no_calibrator_extra"])
     env["EXTRA"] = " ".join(extra)
+    if r.get("rfi_flag", {}).get("enabled"):
+        # Interference flagging (29 Dec 2026, André: "Yes, flag it"; test on 12 Jul, 27 Aug 2014
+        # and 8 Dec 2015). A fresh copy of the Sun MS goes into the P-AIRCARS data folder
+        # (burst_series.sh then skips its own copy); sun_rfi_flag.py does the flag reset that
+        # P-AIRCARS would do, flags the narrow-band interference channels and writes .reset.
+        # The recipe options no longer carry --do_forcereset_weightflag, so the flags stay.
+        src = Path(env["SRC_MS"])
+        dd = P / "data" / tag
+        dd.mkdir(parents=True, exist_ok=True)
+        shutil.rmtree(dd / src.name, ignore_errors=True)
+        sh(["cp", "-a", str(src), d["metafits"], str(dd)])
+        out = root / obsid / "rfi"
+        out.mkdir(exist_ok=True)
+        args = [sys.executable, str(BIN / "sun_rfi_flag.py"), str(dd / src.name), str(out / pair), "--apply"]
+        if r["rfi_flag"].get("sigma"):
+            args += ["--sigma", str(r["rfi_flag"]["sigma"])]
+        rc = subprocess.run(args, env=dict(os.environ, PYTHONPATH=str(BIN)), check=False).returncode
+        if rc:
+            print(f"RFI_FLAG_FAILED rc={rc}")
+            return rc
     # Run a private copy (20 Dec 2026): install.sh replaces ~/mwa/qs/bin/burst_series.sh on the
     # NFS home, and a bash already reading the old file on a compute node then stopped silently
     # when P-AIRCARS finished (8 of the 26 Mar 2015 pairs, F22).
