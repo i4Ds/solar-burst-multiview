@@ -183,11 +183,15 @@ class Run:
     @cached_property
     def channels(self) -> list[int]:
         """Coarse channels of this run, from the self-cal tables of the products."""
-        ch = sorted({int(m.group(1)) for p in (self.target_out / "caltables").glob("*_ch_*")
-                     if (m := re.search(r"_ch_(\d+)\.", p.name))})
-        if not ch:
-            raise FileNotFoundError(f"no per-channel tables in {self.target_out / 'caltables'}")
-        return ch
+        # The self-cal tables are missing when self-calibration failed: P-AIRCARS then images
+        # with the calibrator solutions and still ends "Successful" (7 Jan 2025, 1420259416,
+        # 144-241 MHz). Take the channels from the calibrator tables then, so that S01 reports
+        # the failure instead of every test crashing.
+        for d in (self.target_out / "caltables", self.out_date_dir / "calibrators" / "caltables"):
+            ch = sorted({int(m.group(1)) for p in d.glob("*_ch_*") if (m := re.search(r"_ch_(\d+)\.", p.name))})
+            if ch:
+                return ch
+        raise FileNotFoundError(f"no per-channel tables in {self.target_out / 'caltables'} or the calibrator tables")
 
     @staticmethod
     def mhz(chan: int) -> float:
