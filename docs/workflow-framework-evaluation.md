@@ -10,7 +10,7 @@ framework?"
 frameworks do not fit better. Each one needs either a server running all the time
 or a main process that must stay alive for the whole run. Our controller needs
 neither, and that is why it survives a dropped VPN and the 23:59 Slurm limit.
-A framework would replace about 300 of our ~2,400 lines (the part that walks the
+A framework would replace about 300 of our ~2,600 lines (the part that walks the
 stages). It would not replace the rest: the ASVO rules, the NAS rules, the queue
 order, the disk limits and the fix library.
 
@@ -31,10 +31,17 @@ The real work runs in separate Slurm jobs, so a controller that ends kills nothi
 | ASVO downloads | at most 3 at once; every tick downloads Ready jobs before their links expire (7 days) | `asvo_sweep` |
 | NAS tar extraction | at most 2 per active day; stops below 10 TB free | `data_ready` |
 | P-AIRCARS run per channel pair | at most 8 at once (one Prefect server, 22 at once failed on 19 Dec); none while the Prefect server does not answer | `sbatch`, `prefect_ok` |
+| Cross-hand phase: `pc_xfit` (once per day, after every pair's first run), then `pc_xp` per pair only if a fit was made; `pc_xsun` (once per day), then `pc_xs` per pair only if the angle is above the limit | a day-wide step between two per-pair steps | `columns/paircars.py` |
 | Tests (solarburst.qa), figures, clean-up | after the runs of a day are final | `columns/paircars.py`, `process` |
+| Solar activity | inside the clean-up job: `activity.json` per day (noise storm, bursts in two pairs); an error never blocks the clean-up | `activity.py`, `steps.py` `cleanup` |
+| Hand-off to the active-Sun pipeline | every tick rewrites `active_handoff.csv` from all `activity.json`; the bursts pipeline reads it | `activity.py` `handoff`, end of `tick` |
 | Retry | only when a fix-library entry matches the failure; an unknown failure is listed for André | `fixes.py`, `configs/quiet/fixes.yaml` |
 | New recipe version | finished products marked stale and redone; data kept | `stale_check` |
 | Days at once | 3 days being processed, 6 downloaded ahead; Phase III days interleaved | `queue`, `tick` |
+
+The full day graph is: locate → extract → derive → pc_self per pair → pc_xfit
+(day) → pc_xp per pair (if fitted) → pc_xsun (day) → pc_xs per pair (if needed) →
+pc_check, pc_qa per pair → figs → clean-up (with activity) → hand-off list (each tick).
 
 The bursts pipeline (`docs/active-sun-pipeline.md`) is the same controller with a
 second set of settings. Both must share the ASVO limit and the P-AIRCARS slots.
@@ -76,6 +83,11 @@ not looked at in depth; it shares the main-process problem.
 
 A quiet day (Q1) and an active day (A1) run at the same time, with one limit of
 2 P-AIRCARS runs for both.
+
+The stubs are simpler than the real graph: they have no cross-hand phase steps
+(pc_xfit/pc_xp/pc_xsun/pc_xs), activity is a stage of its own instead of part of
+the clean-up, and there is no hand-off list. What these add is judged from the
+documentation under [The real graph in a framework](#the-real-graph-in-a-framework).
 
 ![Timelines of the three prototypes](../prototypes/workflow/results/prototype_timelines.svg)
 
@@ -125,6 +137,25 @@ restarts.
 All three call a failed pair a successful day. Our controller writes the pair as
 `fail` and the page shows it. In a framework we would have to add that ourselves.
 
+### The real graph in a framework
+
+- **Day-wide step between per-pair steps, with optional reruns** (pc_xfit then pc_xp
+  only where a fit was made; pc_xsun then pc_xs only above the angle limit).
+  Prefect: plain Python `if`. Snakemake: one more checkpoint per day-wide step,
+  and the reruns as inputs chosen after it. Airflow: a second mapping over the pairs
+  after each day-wide task, with a skip inside the task; it works, but the graph
+  doubles and "skipped" must be told apart from "failed". Our controller does it with
+  the `needs` functions it has now.
+- **Activity inside the clean-up, never blocking it.** Any framework: a step whose
+  errors are caught, as now.
+- **Hand-off list to the bursts pipeline.** This is where Airflow is better than
+  the others: an "asset" (a file it tracks) can start a run of the other pipeline
+  when it changes. Prefect can do the same with events. Snakemake and Nextflow
+  have nothing for this. Our controller rewrites `active_handoff.csv` each tick and
+  the other controller reads it; that is simple and needs nothing running.
+
+None of this changes the answer.
+
 ## Why the controller fits calculon
 
 1. **No service to keep alive.** Airflow, Prefect and Dagster need a server and a
@@ -139,8 +170,8 @@ All three call a failed pair a successful day. Our controller writes the pair as
 3. **Waiting is free.** ASVO conversions take hours to days; download links end
    after 7 days. A tick checks them and exits. Frameworks are built for tasks that
    run, not for waiting on a service outside the cluster.
-4. **Most of our code is rules, not plumbing.** Of ~2,400 lines
-   (`controller.py`, `steps.py`, `common.py`, `fixes.py`, `columns/`), about 300
+4. **Most of our code is rules, not plumbing.** Of ~2,600 lines
+   (`controller.py`, `steps.py`, `common.py`, `fixes.py`, `activity.py`, `columns/`), about 300
    walk the stage graph. The rest is ASVO, NAS, disk, queue order, recipe
    versions and the fix library. All of it would stay, inside the framework.
 
@@ -174,3 +205,4 @@ keep working.
   from the documentation and from `docs/calculon-paircars.md`, not from tests.
 - Java 17 on calculon (for Nextflow) was not checked.
 - The Snakemake Slurm plugin's behaviour on restart was tested only with local jobs.
+- The cross-hand phase steps and the hand-off were not prototyped (see above).
