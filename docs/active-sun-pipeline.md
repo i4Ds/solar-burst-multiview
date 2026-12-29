@@ -1,6 +1,6 @@
 # MWA bursts pipeline (proposal, 29 Dec 2026)
 
-Status: **proposal, not agreed by André yet.** Nothing runs on calculon.
+Status: **proposal, not agreed by André yet.** Nothing runs on calculon. It builds on the quiet-Sun pipeline (André, 29 Dec 2026: "it is building up on this one") and runs as its own session.
 
 ## Why
 
@@ -75,25 +75,43 @@ are reading (fix F22).
 - **P-AIRCARS server.** One Prefect server, at most 8 P-AIRCARS runs at once for both
   pipelines. The bursts P-AIRCARS jobs carry the Slurm name `qs-pc_self`, so the quiet
   controller counts them without any change. The bursts controller counts both and
-  starts at most 3 of its own.
-- **ASVO.** At most 3 jobs on the account, any origin; both controllers count every
-  job on the account.
+  starts at most 3 of its own. **These runs come out of the quiet budget:** while the
+  bursts pipeline runs 3, the quiet pipeline gets 5.
+- **ASVO.** At most 3 jobs on the account, any origin. Both controllers count every
+  job on the account (`giant-squid list`), so this holds when the bursts side starts
+  requesting. Each controller re-requests expired jobs only from its own root.
 - **CPUs and scratch.** The quiet limits stay. The bursts pipeline has smaller ones.
+
+## Days in both lists
+
+The noise-storm days are also in the quiet catalogue. Rule: the bursts pipeline
+takes a day only when the quiet pipeline has finished it (`cleanup.ok` under
+`/scratch/andre_csillaghy/qs/<obsid>/state`, read only) or will never run it
+(Phase III days that are not quiet, days not in the quiet catalogue). So the two
+never process the same observation at the same time, and the quiet `queue()` is not
+changed.
 
 ## Changes in the shared controller code
 
-Defaults keep the quiet pipeline exactly as it is. Asked of the quiet-Sun session
-on 29 Dec 2026; made only after its answer.
+Defaults keep the quiet pipeline exactly as it is. The quiet-Sun session agreed in
+principle on 29 Dec 2026 (decision is André's).
 
 1. `common.py`: config folder from `QS_PROFILE` (default `quiet`); day list from
    `controller.yaml` `catalogue:`.
 2. `steps.py` `pc_tag`: prefix from the recipe (`tag_prefix`, default `qs`).
-3. `controller.py` `sbatch`: job-name prefix from `controller.yaml` (`job_prefix`,
+3. `steps.py` calibrator folder (`CALDIR = paircars/data/qs_<cal>_ch<pair>`, read
+   also by `cal_selfcheck.py`): the same prefix. Otherwise a day that moves to the
+   bursts pipeline would run P-AIRCARS in, and clean up, the quiet pipeline's copy
+   of the same calibrator.
+4. `controller.py` `sbatch`: job-name prefix from `controller.yaml` (`job_prefix`,
    default `qs`).
-4. `columns/__init__.py`: column modules from `controller.yaml` `columns:`
+5. `columns/__init__.py`: column modules from `controller.yaml` `columns:`
    (default `[paircars]`); the bursts pipeline adds `columns/bursts.py`.
 
-`queue()` and the quiet limits are not changed.
+A new test in `test_controller.py` checks that without `QS_PROFILE` and the new keys
+the tags, job names, calibrator folders and column list are exactly today's. The
+existing tests must pass before anything is pushed. `queue()` and the quiet limits
+are not changed.
 
 ## Steps per day
 
