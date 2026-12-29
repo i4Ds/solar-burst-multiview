@@ -316,10 +316,11 @@ for a, (lab, qa) in zip(axs, [("21 Dec (old checks)", qa_old), ("29 Dec (fixed c
     a.set_xticks([j + 0.47 for j in range(len(IMG))])
     a.set_xticklabels([f"{cubes[p]['f'][0]:.0f}" for p in IMG], fontsize=7); a.set_xlabel("MHz")
     a.set_yticks([i + 0.45 for i in range(len(ids))]); a.set_yticklabels([TITLE.get(t, t) for t in ids], fontsize=7)
-    a.set_title(f"worst result of each check, per band: {lab} (number of failing/warning results)")
+    a.set_title(lab)
 axs[1].legend(handles=[Patch(color=v, label=LAB[k]) for k, v in COL.items()], loc="upper left",
               bbox_to_anchor=(1, 1), fontsize=8)
-fig.suptitle("All QA checks, before and after the fixed checks")
+fig.suptitle("Worst result of each QA check per band, before and after the fixed checks. Number: failing or warning maps. "
+             "Grey: skipped (needs files deleted at the clean-up).")
 save(fig, "qa_verdicts")
 
 # ------------------------------------------------------------------ measured QA quantities vs limits
@@ -397,3 +398,29 @@ fig.suptitle("P-AIRCARS calc_uvtaper (utils/imaging.py:155) for every pair: it n
              "Red: the pairs whose imaging crashed (IndexError in the logs).", fontsize=10)
 save(fig, "uvtaper_low_bands")
 print("RESULTS_OK", flush=True)
+
+# ------------------------------------------------------------------ pair ratio: quiet disk vs with the compact source
+import re as _re
+fig, axs = plt.subplots(1, 2, figsize=(16, 4.8), constrained_layout=True, sharey=True)
+for j, p in enumerate(IMG):
+    ev = [e for e in qa_new.get(p, []) if e["id"] == "I05"]
+    if not ev:
+        continue
+    q = np.array([e["value"] for e in ev])
+    u = np.array([float(_re.search(r"unclipped \(with compact sources\) ([\d.]+)", e["message"]).group(1))
+                  if "unclipped" in e["message"] else np.nan for e in ev])
+    col = cm(j / max(1, len(IMG) - 1)); lab = f"{cubes[p]['f'][0]:.0f}/{cubes[p]['f'][1]:.0f} MHz"
+    axs[0].plot(tsec[:len(u)], u, "o-", ms=3, color=col, label=lab)
+    axs[1].plot(tsec[:len(q)], q, "o-", ms=3, color=col, label=lab)
+lo_, hi_ = 0.95, 1.065
+for a, t in zip(axs, ("whole map, with the compact (noise-storm) source",
+                      "quiet disk only: map clipped at the disk level (what the QA now judges)")):
+    a.axhspan(lo_, hi_, color="#2ca02c", alpha=0.12, zorder=0)
+    a.axvspan(180, 190, color="0.85", zorder=0)
+    a.text(185, 1.17, "solar burst", ha="center", fontsize=8)
+    a.set_title(t); a.set_xlabel("seconds after 04:16:55 UT"); a.grid(alpha=0.3)
+axs[0].set_ylabel("flux ratio, higher / lower channel of a pair")
+axs[1].legend(fontsize=7, ncol=3, loc="lower right")
+fig.suptitle("Ratio of the two channels of each pair (1.28 MHz apart). Green band: what the quiet Sun allows. "
+             "Left: the noise storm moves it (solar). Right: only 216/217 MHz stays out (instrumental).")
+save(fig, "channel_ratio_quiet_vs_all")
