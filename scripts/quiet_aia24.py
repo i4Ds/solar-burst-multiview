@@ -135,14 +135,14 @@ def movie(recs, aia, aext, lo, hi, aia_lbl, date, cal, stem: Path) -> int:
             radio_axes(ax, r)
             ax.set_xlabel(""); ax.set_ylabel("")
             ax.tick_params(labelsize=5)
-            ax.set_title(f"{r['f']:.2f} MHz  {r['times'][j][11:19]}  peak {peak:.2f} MK", fontsize=6.5)
+            ax.set_title(f"{r['f']:.2f} MHz  {ts(r['times'][j]).isot[11:21]}  peak {peak:.2f} MK", fontsize=6.5)
         for ax in axes.flat[1 + len(recs):]:
             ax.axis("off")
         cb = fig.colorbar(im, ax=axes[1:, :], fraction=0.015, pad=0.01)
         cb.set_label("Stokes I T_B (MK)", fontsize=7)
         cb.ax.tick_params(labelsize=6)
         t = recs[0]["times"][min(i, len(recs[0]["times"]) - 1)]
-        fig.suptitle(f"{date}, {t[11:19]} UT (10 s frame {i + 1} of {nfr}). P-AIRCARS quiet-Sun pipeline, {cal}; "
+        fig.suptitle(f"{date}, {ts(t).isot[11:21]} UT (10 s frame {i + 1} of {nfr}). P-AIRCARS quiet-Sun pipeline, {cal}; "
                      f"Stokes I, jet 0–{MOVIE_VMAX:g} MK (brighter saturates); AIA with each channel's 50 % contour",
                      fontsize=8)
         buf = io.BytesIO()
