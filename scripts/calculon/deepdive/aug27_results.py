@@ -26,7 +26,15 @@ PAIRS = ["62-63", "69-70", "76-77", "84-85", "93-94", "103-104", "113-114", "125
          "169-170", "187-188"]
 FAILED = {"62-63": (79.36, 80.64), "69-70": (88.32, 89.60), "76-77": (97.28, 98.56)}
 plt.rcParams.update({"font.size": 9, "svg.fonttype": "none"})
-COL = {"pass": "#2ca02c", "warn": "#ff9f1c", "fail": "#d62728", "error": "#8e44ad", "skip": "#bbbbbb"}
+COL = {"pass": "#2ca02c", "warn": "#ff9f1c", "burst": "#1f77b4", "fail": "#d62728", "error": "#8e44ad", "skip": "#bbbbbb"}
+LAB = {"pass": "pass", "warn": "warning", "burst": "burst frame (solar, kept)", "fail": "fail (instrumental)",
+       "error": "error", "skip": "skipped"}
+
+
+def status(e):
+    """The result, with warnings that name a burst frame shown apart: they are solar."""
+    return "burst" if e["status"] == "warn" and str(e.get("message", "")).startswith("burst frame") else e["status"]
+
 
 
 def save(fig, name):
@@ -81,7 +89,7 @@ def mapax(ax, m, title, beam=None, vmax=VMAX):
     return im
 
 
-# ------------------------------------------------------------------ R01 state per band
+# ------------------------------------------------------------------ state per band
 st = {f.name for f in (Q / "state").iterdir()}
 fig, ax = plt.subplots(figsize=(12, 3.3), constrained_layout=True)
 rows = [("pc_self", "self-calibration + imaging"), ("pc_check", "Cen A self-check"), ("pc_qa", "QA")]
@@ -99,11 +107,11 @@ ax.set_yticks([2.45, 1.45, 0.45]); ax.set_yticklabels([r[1] for r in rows])
 ax.legend(handles=[Patch(color=COL["pass"], label="ok"), Patch(color=COL["warn"], label="poor"),
                    Patch(color=COL["fail"], label="fail"), Patch(color=COL["skip"], label="skip")],
           loc="upper left", bbox_to_anchor=(1, 1), fontsize=8)
-ax.set_title("R01  The 12 channel pairs of the observation and how far each got in the pipeline. "
-             "The 3 lowest crash in P-AIRCARS's imaging set-up (R09).")
-save(fig, "R01_state")
+ax.set_title("The 12 channel pairs of the observation and how far each got in the pipeline. "
+             "The 3 lowest crash in P-AIRCARS's imaging set-up (calc_uvtaper).")
+save(fig, "bands_imaged")
 
-# ------------------------------------------------------------------ R02 the 24 channels, mean of the scan
+# ------------------------------------------------------------------ the 24 channels, mean of the scan
 fig, axs = plt.subplots(4, 6, figsize=(16, 11.2), constrained_layout=True)
 k = 0
 for p in PAIRS:
@@ -111,17 +119,17 @@ for p in PAIRS:
         ax = axs.flat[k]; k += 1
         if p in FAILED:
             ax.set_facecolor("#eeeeee"); ax.set_xticks([]); ax.set_yticks([])
-            ax.text(0.5, 0.5, f"{FAILED[p][c]:.2f} MHz\nno image:\nP-AIRCARS crash (R09)", ha="center",
+            ax.text(0.5, 0.5, f"{FAILED[p][c]:.2f} MHz\nno image:\nP-AIRCARS crash (calc_uvtaper)", ha="center",
                     va="center", transform=ax.transAxes, fontsize=9)
             continue
         m = cubes[p]["d"][:, c].mean(0)
         im = mapax(ax, m, f"{cubes[p]['f'][c]:.2f} MHz, peak {np.nanmax(m):.1f} MK", cubes[p]["b"][c])
 fig.colorbar(im, ax=axs, shrink=0.5, label="Stokes I brightness temperature (MK), jet 0-1.6 MK, brighter saturates")
-fig.suptitle(f"R02  Final maps, mean of 28 x 10 s. {OBS}. White circles 1 and 2 R_sun, beam lower left. "
+fig.suptitle(f"Final maps, mean of 28 x 10 s. {OBS}. White circles 1 and 2 R_sun, beam lower left. "
              "Axes arcsec.", fontsize=10)
-save(fig, "R02_maps24")
+save(fig, "maps_all_channels")
 
-# ------------------------------------------------------------------ R03 cuts
+# ------------------------------------------------------------------ cuts
 fig, axs = plt.subplots(1, 2, figsize=(14, 4.8), constrained_layout=True)
 cm = plt.cm.viridis(np.linspace(0, 1, len(IMG)))
 for p, col in zip(IMG, cm):
@@ -134,11 +142,11 @@ for a, t in zip(axs, [f"through the west-limb source (y = {YS:+.0f}\")", "throug
     a.set_yscale("log"); a.set_ylim(0.05, 30); a.grid(alpha=0.3)
     a.set_xlabel("x (R_sun), solar west to the right"); a.set_ylabel("T_B (MK), mean of 28 x 10 s"); a.set_title(t)
 axs[1].legend(fontsize=7, ncol=2)
-fig.suptitle("R03  East-west cuts of the mean maps (first channel of each pair). Dotted: optical limb. "
+fig.suptitle("East-west cuts of the mean maps (first channel of each pair). Dotted: optical limb. "
              "Green band: quiet-Sun range of the QA (0.6-1.8 MK).")
-save(fig, "R03_cuts")
+save(fig, "equator_cuts")
 
-# ------------------------------------------------------------------ R04 disk vs source, every channel
+# ------------------------------------------------------------------ disk vs source, every channel
 rows = []
 for p in IMG:
     for c in (0, 1):
@@ -160,10 +168,10 @@ axs[2].plot(rows[:, 0], rows[:, 2] / rows[:, 1], "o-", color="C3"); axs[2].set_y
 axs[2].set_ylabel("source / disk"); axs[2].set_title("Contrast")
 for a in axs:
     a.set_xlabel("frequency (MHz)"); a.grid(alpha=0.3)
-fig.suptitle("R04  Disk and compact source in every channel (mean of the scan)")
-save(fig, "R04_disk_source")
+fig.suptitle("Disk and compact source in every channel (mean of the scan)")
+save(fig, "disk_and_source_brightness")
 
-# ------------------------------------------------------------------ R05 time series: source and disk
+# ------------------------------------------------------------------ time series: source and disk
 fig, axs = plt.subplots(1, 2, figsize=(15, 4.6), constrained_layout=True, sharex=True)
 for p, col in zip(IMG, cm):
     d = cubes[p]["d"][:, 0]
@@ -177,10 +185,10 @@ for a in axs:
     a.set_xlabel("seconds after 04:16:55 UT"); a.grid(alpha=0.3)
 axs[0].legend(fontsize=7, ncol=3); axs[0].set_title("Compact source, every 10 s map")
 axs[1].set_title("Disk, every 10 s map")
-fig.suptitle("R05  Time series over the scan (first channel of each pair)")
-save(fig, "R05_time_series")
+fig.suptitle("Time series over the scan (first channel of each pair)")
+save(fig, "brightness_over_time")
 
-# ------------------------------------------------------------------ R06 the 28 frames at 217.59 MHz
+# ------------------------------------------------------------------ the 28 frames at 217.59 MHz
 d = cubes["169-170"]["d"][:, 1]
 fig, axs = plt.subplots(4, 7, figsize=(16, 9.6), constrained_layout=True)
 for i, a in enumerate(axs.flat):
@@ -188,8 +196,8 @@ for i, a in enumerate(axs.flat):
                f"{cubes['169-170']['t'][i][12:14]}  peak {np.nanmax(d[i]):.0f} MK")
     a.set_xticks([]); a.set_yticks([])
 fig.colorbar(im, ax=axs, shrink=0.5, label="T_B (MK), jet 0-1.6")
-fig.suptitle("R06  All 28 maps of 10 s at 217.59 MHz. The disk stays; the compact source changes from map to map.")
-save(fig, "R06_frames_217")
+fig.suptitle("All 28 maps of 10 s at 217.59 MHz. The disk stays; the compact source changes from map to map.")
+save(fig, "frames_217MHz")
 d = cubes["169-170"]["d"][:, 0]
 fig, axs = plt.subplots(4, 7, figsize=(16, 9.6), constrained_layout=True)
 for i, a in enumerate(axs.flat):
@@ -197,8 +205,8 @@ for i, a in enumerate(axs.flat):
                f"{cubes['169-170']['t'][i][12:14]}  peak {np.nanmax(d[i]):.0f} MK")
     a.set_xticks([]); a.set_yticks([])
 fig.colorbar(im, ax=axs, shrink=0.5, label="T_B (MK), jet 0-1.6")
-fig.suptitle("R06b  The same 28 maps at 216.31 MHz, the other channel of the pair.")
-save(fig, "R06b_frames_216")
+fig.suptitle("The same 28 maps at 216.31 MHz, the other channel of the pair.")
+save(fig, "frames_216MHz")
 # sharpness of every map: rms of the disk after removing a 5-pixel smooth version (fine structure)
 from scipy.ndimage import uniform_filter
 fig, ax = plt.subplots(figsize=(11, 4), constrained_layout=True)
@@ -208,10 +216,10 @@ for c, col in ((0, "C0"), (1, "C3")):
     ax.plot(tsec, sharp, "o-", color=col, label=f"{cubes['169-170']['f'][c]:.2f} MHz")
 ax.set_xlabel("seconds after 04:16:55 UT"); ax.set_ylabel("fine structure on the disk (MK rms)")
 ax.grid(alpha=0.3); ax.legend()
-ax.set_title("R06c  How much fine structure each 10 s map has on the disk, both channels of the 216/217 MHz pair")
-save(fig, "R06c_sharpness")
+ax.set_title("How much fine structure each 10 s map has on the disk, both channels of the 216/217 MHz pair")
+save(fig, "fine_structure_over_time")
 
-# ------------------------------------------------------------------ R07 channel ratio
+# ------------------------------------------------------------------ channel ratio
 def ratio_series(p, sel):
     a, b = cubes[p]["d"][:, 0], cubes[p]["d"][:, 1]
     out = []
@@ -256,11 +264,11 @@ for p in IMG:
     axs[1, 1].plot(fl[i0, 0], fl[i0, 1] / fl[:, 1].max(), "-", color="C0")
 axs[1, 1].set_xlabel("frequency (MHz)"); axs[1, 1].set_ylabel("disk flux (sum of T_B x f^2), normalised")
 axs[1, 1].set_title("Disk flux of every channel; the line joins the two channels of a pair"); axs[1, 1].grid(alpha=0.3)
-fig.suptitle("R07  The two channels of a pair, 1.28 MHz apart, should see the same Sun "
+fig.suptitle("The two channels of a pair, 1.28 MHz apart, should see the same Sun "
              "(QA I05 pass range 0.95-1.065 shaded)")
-save(fig, "R07_channel_ratio")
+save(fig, "channel_ratio")
 
-# ------------------------------------------------------------------ R08 QA, final, per check
+# ------------------------------------------------------------------ QA, final, per check
 def load_qa(d):
     rows = {}
     for p in IMG:
@@ -272,28 +280,29 @@ def load_qa(d):
 
 qa_new, qa_old = load_qa(Q / "qa"), load_qa(Q / "qa_2026-12-21")
 ids = sorted({e["id"] for v in qa_new.values() for e in v}, key=lambda s: (s[0], int(s[1:])))
+TITLE = {e["id"]: e["title"] for v in list(qa_new.values()) + list(qa_old.values()) for e in v}
 fig, axs = plt.subplots(1, 2, figsize=(16, 7), constrained_layout=True, sharey=True)
 for a, (lab, qa) in zip(axs, [("21 Dec (old checks)", qa_old), ("29 Dec (fixed checks)", qa_new)]):
     for i, tid in enumerate(ids):
         for j, p in enumerate(IMG):
-            c = Counter(e["status"] for e in qa.get(p, []) if e["id"] == tid)
+            c = Counter(status(e) for e in qa.get(p, []) if e["id"] == tid)
             if not c:
                 continue
-            s = next(x for x in ("error", "fail", "warn", "pass", "skip") if c[x])
+            s = next(x for x in ("error", "fail", "warn", "burst", "pass", "skip") if c[x])
             a.add_patch(plt.Rectangle((j, i), 0.95, 0.9, color=COL[s]))
-            if s in ("fail", "warn", "error"):
+            if s in ("fail", "warn", "error", "burst"):
                 a.text(j + 0.47, i + 0.45, str(c[s]), ha="center", va="center", fontsize=6)
     a.set_xlim(0, len(IMG)); a.set_ylim(0, len(ids))
     a.set_xticks([j + 0.47 for j in range(len(IMG))])
     a.set_xticklabels([f"{cubes[p]['f'][0]:.0f}" for p in IMG], fontsize=7); a.set_xlabel("MHz")
-    a.set_yticks([i + 0.45 for i in range(len(ids))]); a.set_yticklabels(ids, fontsize=7)
+    a.set_yticks([i + 0.45 for i in range(len(ids))]); a.set_yticklabels([TITLE.get(t, t) for t in ids], fontsize=7)
     a.set_title(f"worst result of each check, per band: {lab} (number of failing/warning results)")
-axs[1].legend(handles=[Patch(color=v, label=k) for k, v in COL.items()], loc="upper left",
+axs[1].legend(handles=[Patch(color=v, label=LAB[k]) for k, v in COL.items()], loc="upper left",
               bbox_to_anchor=(1, 1), fontsize=8)
-fig.suptitle("R08  All QA checks, before and after the fixed checks")
-save(fig, "R08_qa_grid")
+fig.suptitle("All QA checks, before and after the fixed checks")
+save(fig, "qa_verdicts")
 
-# ------------------------------------------------------------------ R09 measured QA quantities vs limits
+# ------------------------------------------------------------------ measured QA quantities vs limits
 spec = [("I01", "peak brightness check (MK)", True), ("I07", "emission centre offset (R_sun)", False),
         ("I04", "polarisation leakage", False), ("I05", "pair flux ratio", False),
         ("I03", "dynamic range", True), ("I02", "disk flux (kJy)", True)]
@@ -306,19 +315,19 @@ for col_i, (tid, lab, logy) in enumerate(spec):
                 if e["id"] != tid or not isinstance(e["value"], (int, float)) or "Q/U" in e["where"]:
                     continue
                 f = cubes[p]["f"][0] + np.random.uniform(-0.6, 0.6)
-                a.scatter(f, e["value"], s=7, color=COL[e["status"]])
+                a.scatter(f, e["value"], s=7, color=COL[status(e)])
         if logy:
             a.set_yscale("log")
-        a.set_title(f"{tid} {rl}", fontsize=9); a.set_ylabel(lab, fontsize=8); a.grid(alpha=0.3)
+        a.set_title(f"{TITLE.get(tid, tid)}, {rl}", fontsize=9); a.set_ylabel(lab, fontsize=8); a.grid(alpha=0.3)
         a.set_xlabel("MHz", fontsize=8)
     lo = min(axs[0, col_i].get_ylim()[0], axs[1, col_i].get_ylim()[0])
     hi = max(axs[0, col_i].get_ylim()[1], axs[1, col_i].get_ylim()[1])
     axs[0, col_i].set_ylim(lo, hi); axs[1, col_i].set_ylim(lo, hi)
-fig.suptitle("R09  Measured QA quantities, one point per 10 s map, coloured by result "
-             "(green pass, orange warn, red fail). Top: 21 Dec checks; bottom: fixed checks.")
-save(fig, "R09_qa_values")
+fig.suptitle("Measured QA quantities, one point per 10 s map, coloured by result "
+             "(green pass, orange warning, blue burst frame: solar, kept, red fail). Top: 21 Dec checks; bottom: fixed checks.")
+save(fig, "qa_values")
 
-# ------------------------------------------------------------------ R10 receiver gains per coarse channel
+# ------------------------------------------------------------------ receiver gains per coarse channel
 from astropy.io import fits
 fig, ax = plt.subplots(figsize=(12, 4), constrained_layout=True)
 for f, lab, mk in ((Q / "raw/1093148224.metafits", "Sun 1093148224", "o"),
@@ -329,10 +338,10 @@ for f, lab, mk in ((Q / "raw/1093148224.metafits", "Sun 1093148224", "o"),
 for p in ("169", "170"):
     ax.axvline(int(p), color="red", lw=0.6)
 ax.set_xlabel("coarse channel"); ax.set_ylabel("digital gain (median over tiles)"); ax.grid(alpha=0.3)
-ax.legend(); ax.set_title("R10  Receiver digital gains per coarse channel, Sun and Cen A (red: 169, 170)")
-save(fig, "R10_digital_gains")
+ax.legend(); ax.set_title("Receiver digital gains per coarse channel, Sun and Cen A (red: 169, 170)")
+save(fig, "receiver_gains_sun_cenA")
 
-# ------------------------------------------------------------------ R11 why the three lowest pairs crash
+# ------------------------------------------------------------------ why the three lowest pairs crash
 # P-AIRCARS utils/imaging.py calc_uvtaper: histogram of |uv| with bins of 1.22 / (Sun diameter) wavelengths;
 # it takes the first bin with fewer than 1 % of the fullest bin, and crashes (IndexError) if there is none.
 from astropy.time import Time
@@ -363,8 +372,8 @@ for a, f in zip(axs.flat, fl):
                 else "no bin below 1 %: crash"), fontsize=8, color="k" if ok else "C3")
     a.set_xlabel("baseline |uv| (m)", fontsize=8)
 axs[0, 0].set_ylabel("baselines"); axs[1, 0].set_ylabel("baselines")
-fig.suptitle("R11  P-AIRCARS calc_uvtaper (utils/imaging.py:155) for every pair: it needs one histogram bin below "
+fig.suptitle("P-AIRCARS calc_uvtaper (utils/imaging.py:155) for every pair: it needs one histogram bin below "
              "1 % of the fullest (dashed). Baselines rebuilt from the metafits tile positions. "
              "Red: the pairs whose imaging crashed (IndexError in the logs).", fontsize=10)
-save(fig, "R11_uvtaper")
+save(fig, "uvtaper_low_bands")
 print("RESULTS_OK", flush=True)
