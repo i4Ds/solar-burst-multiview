@@ -167,22 +167,10 @@ def tests_table(base: Path, qa: dict) -> str:
             cells.append(f'<td class="qa-{r["status"]}" title="{_e(tip)}">{STATUS_MARK.get(r["status"], "?")}</td>')
         h.append(f'<tr><td>{_e(tid)} {_e(titles[tid])}</td>' + "".join(cells) + "</tr>")
     h.append("</table>\n")
-    lines = []
-    for p in pairs:
-        v = qa[p]
-        c = v.get("counts", {})
-        s = f"{p}: {v.get('verdict', '?')} ({', '.join(f'{n} {k}' for k, n in sorted(c.items()))})"
-        if v.get("poor_reasons"):
-            s += ". Poor because: " + "; ".join(v["poor_reasons"])
-        if v.get("known_issues"):
-            s += ". Known, not counted: " + "; ".join(v["known_issues"])
-        fx = [f"{x['id']} {x['title']}" for x in v.get("fixes", [])]
-        if fx:
-            s += ". Fix library: " + ", ".join(fx)
-        lines.append(f"<li>{_e(s)}.</li>")
     cap = ('<p class="caption">✓ pass, ! warning, ✗ fail, – not applicable. Hover a cell for the value and '
            'the limit. The tests are described in docs/qa-tests.md.</p>\n')
-    return "".join(h) + cap + "<ul>" + "".join(lines) + "</ul>\n"
+    # The per-channel reasons stay in data/qs/<obsid>/qa/*.json, not on the page (André, 29 Dec 2026).
+    return "".join(h) + cap
 
 
 def body(d: dict, head_block: str, media: dict[str, str], pointing_html: str, prefix: str = "../") -> str | None:
