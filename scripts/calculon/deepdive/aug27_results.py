@@ -108,7 +108,7 @@ ax.set_yticks([2.45, 1.45, 0.45]); ax.set_yticklabels([r[1] for r in rows])
 ax.legend(handles=[Patch(color=COL["pass"], label="ok"), Patch(color=COL["warn"], label="poor"),
                    Patch(color=COL["fail"], label="fail"), Patch(color=COL["skip"], label="skip")],
           loc="upper left", bbox_to_anchor=(1, 1), fontsize=8)
-ax.set_title("The 12 channel pairs and how far each got in the pipeline. The 3 lowest crashed on 21 Dec in "
+ax.set_title("The 12 channel pairs and how far each got in the pipeline.\nThe 3 lowest crashed on 21 Dec in "
              "P-AIRCARS calc_uvtaper; imaged on 29 Dec after the patch (calculon P-AIRCARS 48a858694).")
 save(fig, "bands_imaged")
 

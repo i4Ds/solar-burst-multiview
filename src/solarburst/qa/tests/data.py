@@ -133,12 +133,14 @@ def broken_tiles_flagged(run, lim):
 
     Walkthrough: B2.5 (all flags are removed at the start), B3.2, B8.3."""
     from casacore.tables import table
-    bad = metafits_flagged_tiles(run.sun_metafits)
-    if not bad:
-        raise Skip("the metafits flags no tile")
     mss = sorted((run.target_out / "calibrated_ms").glob("*.ms"))
     if not mss:
         raise Skip("no calibrated MS kept (run without --keep_calibrated_ms)")
+    if not run.sun_metafits.exists():
+        raise Skip(f"metafits {run.sun_metafits} deleted at the clean-up")
+    bad = metafits_flagged_tiles(run.sun_metafits)
+    if not bad:
+        raise Skip("the metafits flags no tile")
     thr = lim["calibrator"]["channel_flagged_fraction"]
     out = []
     for ms in mss:
