@@ -41,6 +41,19 @@ above 10 MK), `figures/active/october_bursts_contact.png` (the 21 October events
 All of these go into mwa-bursts. The October products are shown as they are, with
 their recipe (4 s, one channel, Stokes I), until the new pipeline has redone them.
 
+What of this is in the bursts pipeline now (29 Dec 2026), and what is not yet:
+
+| October work | Now | Not yet |
+|---|---|---|
+| e-Callisto burst ranking (549 bursts, STIX-MWA `ecallisto_mwa_bursts`) | in the list, group `ecallisto_burst` (504 observations, 2023–2026) | its ASSA spectrograms beside each burst |
+| STIX flares during MWA (123 M/X) | in the list, group `stix_flare` | STIX light curve and position beside each burst |
+| October board (22 events, 35 products, 28 movies, 1 judgement) | in the list, group `burst_event`; contact sheet | products on the mwa-bursts gallery |
+| STIX-MWA code (`helper_functions/stix.py`, `ecallisto.py`, `spectrogram.py`, `compare_mwa_stix_locations.py`) | named as the context step | called from the context step (step 6) |
+| 30 Sep 2022 flare (mwa-flares) | listed | moved into mwa-bursts |
+
+The "not yet" column is the context step and the gallery. Both are built with the
+first day.
+
 ## One place for the data
 
 - Every ASVO product goes to `/mnt/nas05/data02/MWA_data/data/mwa_data2` (already the
@@ -239,22 +252,27 @@ visibilities (ASVO 1114407) and a no-AOFlagger calibrator MS (1419161128, ASVO
 
 ## The list
 
-`configs/active/active_days.csv`, built by `scripts/active_list.py`. 354 days, in
-this order:
+`configs/active/active_days.csv`, built by `scripts/active_list.py`. 840 observations
+(29 Dec 2026), in this order:
 
 | Group | Days | What |
 |---|---|---|
-| storm_imaged | 6 | quiet pipeline, scan mean above 10 MK in ≥ 5 channels: 27 Aug 2014, 15 Oct 2014, 26 Nov 2024, 7 Oct 2025, 27 Dec 2025, 13 Jun 2026 |
-| storm_partial | 2 | quiet pipeline, above 10 MK in 1–2 channels: 21 Nov 2024, 5 Dec 2024 |
+| storm_imaged | 9 | quiet pipeline, scan mean above 10 MK in ≥ 5 channels: 27 Aug 2014, 15 Oct 2014, 26 Nov 2024, 14 Dec 2024, 18 Dec 2024, 2 Jan 2025, 7 Oct 2025, 27 Dec 2025, 13 Jun 2026 |
+| storm_partial | 4 | quiet pipeline, above 10 MK in 1–4 channels: 21 Nov 2024, 5 Dec 2024, 7 Jan 2025, 10 Jan 2025 |
 | frames_bright | 1 | 17 Sep 2014: single 10 s frames up to 8.9× the scan mean, frequency drift; solar or interference, not confirmed |
-| quiet_handoff | 4 | handed over by the quiet activity step, in no group above: 26 Mar 2015 (storm in 3 ch, bursts in 5), 14 Dec 2024 (storm 17, bursts 4), 18 Dec 2024 (storm 10, bursts 5), 2 Jan 2025 (storm 5) |
+| quiet_handoff | 1 | handed over by the quiet activity step, in no group above: 26 Mar 2015 (storm in 3 ch, bursts in 5) |
 | radio_burst | 13 | Phase III, GOES-quiet, Learmonth or ASSA burst in the scan |
 | burst_event | 27 | the October candidates; 21 have a board product |
-| stix_flare | 76 | STIX M/X flares seen from Earth during an archived MWA observation (G0060 snapshots left out) |
-| goes_active | 225 | Phase III noon scans with a flare of C1 or above within 1 h |
+| ecallisto_burst | 504 | e-Callisto bursts (ASSA 56/57) during an archived MWA Sun observation, strongest first |
+| stix_flare | 67 | STIX M/X flares seen from Earth during an archived MWA observation (G0060 snapshots left out) |
+| goes_active | 214 | Phase III noon scans with a flare of C1 or above within 1 h |
 
-21 Nov 2024 (storm_partial: one channel, 268.72 MHz, at 48 MK) is quiet by the quiet
-side's storm and burst rules; its brightness may come from the Phase III flux scale
+A day is listed once, in its first group; the column `quiet_handoff` gives the quiet
+side's reasons for every day it handed over. More quiet days were pulled since the
+first list, so three hand-off days are now in storm_imaged.
+
+21 Nov 2024 (storm_partial: one channel, 268.72 MHz, at 48 MK), and 7 and 10 Jan
+2025, are quiet by the quiet side's storm and burst rules; its brightness may come from the Phase III flux scale
 (not confirmed). It stays on the list until its maps are checked.
 
 15 Oct and 27 Aug 2014 had bad maps in the old gallery; whether their bright source

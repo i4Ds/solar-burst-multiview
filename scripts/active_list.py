@@ -16,6 +16,8 @@ load_catalogue reads it unchanged, then:
              radio_burst     Phase III, GOES-quiet, Learmonth/ASSA burst in the scan
              burst_event     burst candidates of docs/burst-imaging-plan.md (October 2026,
                              Perth); "October product" names the board products made then
+             ecallisto_burst e-Callisto bursts (ASSA 56/57) during an archived MWA Sun
+                             observation (STIX-MWA ecallisto_mwa_bursts, 4 Oct 2026), by strength
              stix_flare      STIX flares of estimated class M/X seen from Earth during an
                              archived MWA observation (STIX-MWA mwa_stix_overlap, 2 Oct 2026);
                              G0060 snapshots (IPS, 8-16 s, near the Sun) left out
@@ -49,9 +51,10 @@ OUT = ROOT / "configs" / "active" / "active_days.csv"
 BASE = ["obs_id", "starttime_utc", "duration", "obsname", "sun_alt", "ha_h", "channel_numbers_csv",
         "cal_obs_id", "cal_name", "cal_dt_h"]
 EXTRA = ["group", "evidence", "data", "goes_max_class_1h", "quiet_handoff"]
-ORDER = ["storm_imaged", "storm_partial", "frames_bright", "quiet_handoff", "radio_burst", "burst_event", "stix_flare",
+ORDER = ["storm_imaged", "storm_partial", "frames_bright", "quiet_handoff", "radio_burst", "burst_event", "ecallisto_burst", "stix_flare",
          "goes_active"]
 STIX = Path(os.environ.get("STIX_MWA", Path.home() / "Projects" / "STIX-MWA")) / "_results" / "mwa_stix_overlap" / "best_candidates_M_X_earth_archived.csv"
+ECAL = STIX.parents[1] / "ecallisto_mwa_bursts" / "burst_ranking.csv"
 BOARD = Path.home() / "mwa-board" / "board.json"
 
 
@@ -170,6 +173,14 @@ def main() -> int:
                               + (f"; October product {' '.join(made[o])}" if o in made else ""), base)
         if o in made:
             out[o]["data"] = "nas"     # imaged in October, so its data were downloaded
+    if ECAL.exists():
+        for r in sorted(csv.DictReader(open(ECAL)), key=lambda r: -float(r["strength"] or 0)):
+            o = oid(r["mwa_obs_at_peak"])
+            if not o:
+                continue
+            add(o, "ecallisto_burst", f"e-Callisto type {r['type']} at {r['t_peak'][:19]} UT, ASSA strength "
+                                      f"{float(r['strength']):.1f}, {r['n_stations']} stations, MWA {r['mwa_proj']} "
+                                      f"{r['mwa_dur_s']} s", {"obs_id": o, "starttime_utc": r["t_peak"][:19]})
     if STIX.exists():
         for r in csv.DictReader(open(STIX)):
             if set(r["mwa_projects"].split()) <= {"G0060"} or r.get("visible_from_earth") != "True":
