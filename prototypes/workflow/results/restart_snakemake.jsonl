@@ -1,0 +1,16 @@
+{"framework": "snakemake", "day": "K1", "stage": "locate", "key": "", "attempt": 1, "start": 1798524171.1787798, "end": 1798524171.383863, "outcome": "ok", "pid": 36669}
+{"framework": "snakemake", "day": "K1", "stage": "extract", "key": "", "attempt": 1, "start": 1798524172.728157, "end": 1798524173.1331809, "outcome": "ok", "pid": 36697}
+{"framework": "snakemake", "day": "K1", "stage": "derive", "key": "", "attempt": 1, "start": 1798524174.2806778, "end": 1798524174.5849159, "outcome": "ok", "pid": 36706}
+{"framework": "snakemake", "day": "K1", "stage": "pc_run", "key": "093-094", "attempt": 1, "start": 1798524176.1501381, "end": 1798524182.153924, "outcome": "fail", "pid": 36719}
+{"framework": "snakemake", "day": "K1", "stage": "pc_run", "key": "057-058", "attempt": 1, "start": 1798524176.150051, "end": 1798524182.1539059, "outcome": "ok", "pid": 36720}
+{"framework": "snakemake", "day": "K1", "stage": "pc_run", "key": "093-094", "attempt": 1, "start": 1798524183.346061, "end": 1798524189.3485372, "outcome": "fail", "pid": 36787}
+{"framework": "snakemake", "day": "K1", "stage": "pc_run", "key": "057-058", "attempt": 1, "start": 1798524183.3460329, "end": 1798524189.348465, "outcome": "ok", "pid": 36786}
+{"framework": "snakemake", "day": "K1", "stage": "qa", "key": "057-058", "attempt": 1, "start": 1798524190.062686, "end": 1798524190.265256, "outcome": "ok", "pid": 36825}
+{"framework": "snakemake", "day": "K1", "stage": "pc_run", "key": "069-070", "attempt": 1, "start": 1798524190.062321, "end": 1798524196.064302, "outcome": "fail", "pid": 36826}
+{"framework": "snakemake", "day": "K1", "stage": "pc_run", "key": "081-082", "attempt": 1, "start": 1798524190.0625632, "end": 1798524196.0642402, "outcome": "ok", "pid": 36821}
+{"framework": "snakemake", "day": "K1", "stage": "qa", "key": "081-082", "attempt": 1, "start": 1798524196.611263, "end": 1798524196.8155699, "outcome": "ok", "pid": 36856}
+{"framework": "snakemake", "day": "K1", "stage": "pc_run", "key": "069-070", "attempt": 2, "start": 1798524196.093323, "end": 1798524202.095725, "outcome": "ok", "pid": 36826}
+{"framework": "snakemake", "day": "K1", "stage": "qa", "key": "069-070", "attempt": 1, "start": 1798524202.663863, "end": 1798524202.8646731, "outcome": "ok", "pid": 36919}
+{"framework": "snakemake", "day": "K1", "stage": "figs", "key": "", "attempt": 1, "start": 1798524204.2354, "end": 1798524204.540521, "outcome": "ok", "pid": 36937}
+{"framework": "snakemake", "day": "K1", "stage": "activity", "key": "", "attempt": 1, "start": 1798524205.784384, "end": 1798524205.9871318, "outcome": "ok", "pid": 36981}
+{"framework": "snakemake", "day": "K1", "stage": "cleanup", "key": "", "attempt": 1, "start": 1798524207.384772, "end": 1798524207.486027, "outcome": "ok", "pid": 36989}

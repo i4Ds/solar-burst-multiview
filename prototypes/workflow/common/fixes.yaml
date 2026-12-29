@@ -1,0 +1,13 @@
+# Two entries of configs/quiet/fixes.yaml, enough for the prototypes.
+- id: F2
+  title: Out of memory
+  symptom:
+    log: ['KilledWorker', 'oom-kill', 'Out Of Memory']
+  action: more
+  more: {mem: 2}
+  limit: 1
+- id: F20
+  title: Wall time reached
+  symptom:
+    log: ['DUE TO TIME LIMIT']
+  action: none

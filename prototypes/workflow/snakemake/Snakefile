@@ -1,0 +1,95 @@
+# Snakemake 9 prototype: one day's stage graph with stub tasks.
+#
+#   snakemake --cores 8 --resources paircars=2 --config day=Q1 --keep-going
+#   (on calculon: --executor slurm, with snakemake-executor-plugin-slurm)
+#
+# - Fan-out: derive is a checkpoint; the pairs are read from derive.json after it ran.
+# - Retry with remedy: retries=1, memory grows with the attempt. Snakemake retries
+#   every failure, so the fix library is asked inside the rule: a matched failure
+#   raises (Snakemake retries with more memory); an unknown failure writes a
+#   "fail" marker as the output and ends normally, so the day goes on and no
+#   blind retry is made.
+# - Shared limit: resources paircars=1 per run, --resources paircars=2 per
+#   snakemake process. Two processes (quiet and active) do NOT share it.
+import json, os, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(workflow.basedir).parent))
+os.environ["WF_FRAMEWORK"] = "snakemake"
+from common import stubs
+
+DAY = config.get("day", "Q1")
+W = os.environ.get("WF_WORK", "work") + f"/{DAY}"
+
+rule all:
+    input: f"{W}/cleanup.done"
+
+rule locate:
+    output: f"{W}/source.json"
+    run:
+        Path(output[0]).write_text(json.dumps({"src": stubs.locate(DAY)}))
+
+rule extract:
+    input: f"{W}/source.json"
+    output: directory(f"{W}/raw")
+    run:
+        stubs.extract(DAY); Path(output[0]).mkdir(parents=True, exist_ok=True)
+
+checkpoint derive:
+    input: f"{W}/raw"
+    output: f"{W}/derive.json"
+    run:
+        stubs.derive(DAY)     # writes derive.json with the pairs
+
+rule pc_run:
+    input: f"{W}/derive.json"
+    output: f"{W}/pc_run/{{pair}}.json"
+    retries: 1
+    resources:
+        paircars=1,
+        mem_mb=lambda wc, attempt: 4000 * attempt,
+    run:
+        st = Path(W) / "state" / f"pc_run@{wildcards.pair}.fixes.json"
+        rec = json.loads(st.read_text()) if st.exists() else {}
+        attempt = 1 + sum((rec.get("applied") or {}).values())
+        try:
+            stubs.pc_run(DAY, wildcards.pair, attempt=attempt, mem_gb=resources.mem_mb // 1000)
+            Path(output[0]).write_text(json.dumps({"state": "ok"}))
+        except stubs.StageFailed as e:
+            d = stubs.fix_decision(e.log, rec.get("applied"))
+            st.parent.mkdir(parents=True, exist_ok=True)
+            st.write_text(json.dumps(d))
+            print(f"fix library for {DAY} {wildcards.pair}: {d}")
+            if d["retry"]:
+                raise
+            Path(output[0]).write_text(json.dumps({"state": "fail", "log": e.log}))
+
+rule qa:
+    input: f"{W}/pc_run/{{pair}}.json"
+    output: f"{W}/qa/{{pair}}.json"
+    run:
+        s = json.loads(Path(input[0]).read_text())["state"]
+        out = stubs.qa(DAY, wildcards.pair) if s == "ok" else "skip"
+        Path(output[0]).write_text(json.dumps({"state": out}))
+
+def all_qa(wc):
+    pairs = json.loads(Path(checkpoints.derive.get().output[0]).read_text())["pairs"]
+    return [f"{W}/qa/{p}.json" for p in pairs]
+
+rule figs:
+    input: all_qa
+    output: f"{W}/figs.done"
+    run:
+        stubs.figs(DAY, {Path(f).stem: json.loads(Path(f).read_text())["state"] for f in input})
+        Path(output[0]).touch()
+
+rule activity:
+    input: f"{W}/figs.done"
+    output: f"{W}/activity.json"
+    run:
+        Path(output[0]).write_text(json.dumps({"activity": stubs.activity(DAY)}))
+
+rule cleanup:
+    input: f"{W}/activity.json"
+    output: f"{W}/cleanup.done"
+    run:
+        stubs.cleanup(DAY); Path(output[0]).touch()

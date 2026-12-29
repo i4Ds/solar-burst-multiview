@@ -1,0 +1,12 @@
+{"framework": "airflow", "day": "K1", "stage": "locate", "key": "", "attempt": 1, "start": 1798524626.731074, "end": 1798524626.935711, "outcome": "ok", "pid": 38040}
+{"framework": "airflow", "day": "K1", "stage": "extract", "key": "", "attempt": 1, "start": 1798524628.4930098, "end": 1798524628.896204, "outcome": "ok", "pid": 38042}
+{"framework": "airflow", "day": "K1", "stage": "derive", "key": "", "attempt": 1, "start": 1798524630.432215, "end": 1798524630.7377322, "outcome": "ok", "pid": 38045}
+{"framework": "airflow", "day": "K1", "stage": "pc_run", "key": "069-070", "attempt": 2, "start": 1798524644.4751282, "end": 1798524650.479063, "outcome": "fail", "pid": 38183}
+{"framework": "airflow", "day": "K1", "stage": "pc_run", "key": "057-058", "attempt": 2, "start": 1798524644.477941, "end": 1798524650.481008, "outcome": "ok", "pid": 38184}
+{"framework": "airflow", "day": "K1", "stage": "qa", "key": "057-058", "attempt": 1, "start": 1798524651.310396, "end": 1798524651.5154471, "outcome": "ok", "pid": 38217}
+{"framework": "airflow", "day": "K1", "stage": "pc_run", "key": "093-094", "attempt": 1, "start": 1798524651.2883909, "end": 1798524657.289968, "outcome": "fail", "pid": 38216}
+{"framework": "airflow", "day": "K1", "stage": "pc_run", "key": "081-082", "attempt": 1, "start": 1798524651.345255, "end": 1798524657.346793, "outcome": "ok", "pid": 38218}
+{"framework": "airflow", "day": "K1", "stage": "qa", "key": "081-082", "attempt": 1, "start": 1798524658.139083, "end": 1798524658.343404, "outcome": "ok", "pid": 38223}
+{"framework": "airflow", "day": "K1", "stage": "figs", "key": "", "attempt": 1, "start": 1798524659.185398, "end": 1798524659.485864, "outcome": "ok", "pid": 38225}
+{"framework": "airflow", "day": "K1", "stage": "activity", "key": "", "attempt": 1, "start": 1798524660.260393, "end": 1798524660.464983, "outcome": "ok", "pid": 38230}
+{"framework": "airflow", "day": "K1", "stage": "cleanup", "key": "", "attempt": 1, "start": 1798524661.2771251, "end": 1798524661.3791082, "outcome": "ok", "pid": 38232}
