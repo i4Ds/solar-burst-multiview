@@ -556,6 +556,9 @@ class Controller:
         on_disk = {p.parent.parent.name for p in self.root.glob("*/state/extract.ok")}
         # Phase III days that are not quiet (flare, burst, far from noon, no calibrator) never run.
         rest = [d for d in rest if d.quiet is not False]
+        # Years André stopped (controller.yaml skip_years; 29 Dec 2026: 2025 and 2026)
+        skip = {int(y) for y in self.cfg.get("skip_years") or []}
+        rest = [d for d in rest if d.year not in skip]
         p1 = lambda d: d.quiet is None      # Phase I: no quiet cut in that list
         groups = {
             "on_disk": lambda d: d.obsid in on_disk,
