@@ -211,6 +211,15 @@ def map_leakage(run, lim):
     return out
 
 
+def _pair_bursts(run, a, b, lim) -> dict:
+    """Burst frames of either channel of a pair, by time key: {time: peak / median}."""
+    out = {}
+    for ch in (a, b):
+        for p, v in _burst_frames(run.pbcor_images(ch), lim).items():
+            out[_time_key(p)] = max(v, out.get(_time_key(p), 0))
+    return out
+
+
 def _pair_maps(run, a, b):
     fa = {_time_key(p): p for p in run.pbcor_images(a)}
     fb = {_time_key(p): p for p in run.pbcor_images(b)}
@@ -230,7 +239,10 @@ def pair_ratio(run, lim):
     (ratio 1.27 on 4 December 2015, 0.99 after the fix).
 
     Passes when: the ratio lies in the expected range widened by
-    pair.ratio_tolerance.
+    pair.ratio_tolerance. In a burst frame of either channel (peak at least
+    quiet_sun.burst_peak_factor times the channel's median frame) a ratio
+    outside the range is a warning: a burst's spectrum can change over
+    1.28 MHz, the quiet Sun's cannot (27 Aug 2014, 196 MHz, 04:19:55).
 
     Walkthrough: B9."""
     p = lim["pair"]
@@ -242,12 +254,15 @@ def pair_ratio(run, lim):
         lo, hi = sorted(x ** s for s in p["spectral_index"])
         tw, tf = p["ratio_tolerance"]["warn"], p["ratio_tolerance"]["fail"]
         maps = _pair_maps(run, a, b)
+        burst = _pair_bursts(run, a, b, lim)
         for k, pa, pb in maps:
             r = flux_within(read_map(pb), lim, lim["quiet_sun"]["flux_radius_rsun"]) / \
                 flux_within(read_map(pa), lim, lim["quiet_sun"]["flux_radius_rsun"])
-            out.append(Result.compare_range(r, (lo - tw, hi + tw), (lo - tf, hi + tf),
-                                            f"pair {a}-{b}" + (f" {k}" if len(maps) > 1 else ""), "", "{:.3f}",
-                                            f"expected {lo:.3f}-{hi:.3f} from the frequencies"))
+            res = Result.compare_range(r, (lo - tw, hi + tw), (lo - tf, hi + tf),
+                                       f"pair {a}-{b}" + (f" {k}" if len(maps) > 1 else ""), "", "{:.3f}",
+                                       f"expected {lo:.3f}-{hi:.3f} from the frequencies")
+            out.append(_burst_result(res, burst[k], "a burst's spectrum changes over 1.28 MHz")
+                       if k in burst else res)
     return out
 
 
@@ -260,7 +275,9 @@ def pair_correlation(run, lim):
     channel shows a different picture (a calibration error that moves or
     distorts emission), even if the fluxes agree.
 
-    Passes when: the correlation is at least pair.correlation.
+    Passes when: the correlation is at least pair.correlation. In a burst
+    frame a lower value is a warning (a burst can look different 1.28 MHz
+    apart).
 
     Walkthrough: B9."""
     c = lim["pair"]["correlation"]
@@ -269,10 +286,13 @@ def pair_correlation(run, lim):
     out = []
     for a, b in run.pairs:
         maps = _pair_maps(run, a, b)
+        burst = _pair_bursts(run, a, b, lim)
         for k, pa, pb in maps:
             v = correlation_on_disk(read_map(pa), read_map(pb), lim)
-            out.append(Result.compare_min(v, c["warn"], c["fail"],
-                                          f"pair {a}-{b}" + (f" {k}" if len(maps) > 1 else ""), "", "{:.3f}"))
+            res = Result.compare_min(v, c["warn"], c["fail"],
+                                     f"pair {a}-{b}" + (f" {k}" if len(maps) > 1 else ""), "", "{:.3f}")
+            out.append(_burst_result(res, burst[k], "a burst can look different 1.28 MHz apart")
+                       if k in burst else res)
     return out
 
 

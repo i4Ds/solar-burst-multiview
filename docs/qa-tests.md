@@ -4,7 +4,7 @@ Written by `python -m solarburst.qa catalogue` from the test code; do not edit b
 
 Each test measures one thing in a finished P-AIRCARS run and compares it with a limit in [configs/qa/limits.yaml](../configs/qa/limits.yaml). A **calibration** test finds a problem in the data or in its calibration; a **software** test finds a bug in the pipeline. The step is the section of the [P-AIRCARS walkthrough](paircars-walkthrough-dec4.md) that explains what is tested; the fix is the entry of the fix library that applies when the test fails.
 
-The tests look for instrumental and software effects, never for solar ones. Bursts, noise storms and other real solar sources are kept in every product. A test either measures something they do not change (I01 takes the quiet-Sun level, not the brightest pixel) or gives a warning, never a failure, in a frame with a burst (I04, I07). No test or fix removes or flags data of the Sun.
+The tests look for instrumental and software effects, never for solar ones. Bursts, noise storms and other real solar sources are kept in every product. A test either measures something they do not change (I01 takes the quiet-Sun level, not the brightest pixel) or gives a warning, never a failure, in a frame with a burst (I05, I06, I07). No test or fix removes or flags data of the Sun.
 
 No test names a source, a day or a frequency. The calibrator, its position and size come from the calibrator metafits and [configs/qa/calibrators.yaml](../configs/qa/calibrators.yaml); the Sun's position and radius from the ephemeris at the image time; the channels, frequencies and time range from the run.
 
@@ -76,7 +76,8 @@ calibrators). A different conversion would change the time range, the
 smearing and the flags, so results would not be comparable between days.
 
 **Passes when.** the Sun data have data.integration_s and data.channel_kHz, and the
-calibrator data one of data.calibrator_resolutions (1 % tolerance). An
+calibrator data one of data.calibrator_resolutions (1 % tolerance); for Phase III
+(MWAX) observations the values under data.mwax. An
 observation listed in configs/quiet/controller.yaml resolution_exceptions
 with that resolution (André's decision, per observation) gives a warning,
 not a pass.
@@ -100,7 +101,7 @@ provide valid time range", after the whole calibration has run.
 
 **Walkthrough.** B2.4 (the ends of the observation).
 
-Code: [src/solarburst/qa/tests/data.py:90](../src/solarburst/qa/tests/data.py#L90)
+Code: [src/solarburst/qa/tests/data.py:93](../src/solarburst/qa/tests/data.py#L93)
 
 ### D04
 
@@ -122,7 +123,7 @@ calibrator.channel_flagged_fraction of its data flagged.
 
 **Walkthrough.** B2.5 (all flags are removed at the start), B3.2, B8.3.
 
-Code: [src/solarburst/qa/tests/data.py:116](../src/solarburst/qa/tests/data.py#L116)
+Code: [src/solarburst/qa/tests/data.py:119](../src/solarburst/qa/tests/data.py#L119)
 
 ## B3. The calibrator
 
@@ -466,11 +467,14 @@ one of the two channels. This is how the lost calibrator flags were found
 (ratio 1.27 on 4 December 2015, 0.99 after the fix).
 
 **Passes when.** the ratio lies in the expected range widened by
-pair.ratio_tolerance.
+pair.ratio_tolerance. In a burst frame of either channel (peak at least
+quiet_sun.burst_peak_factor times the channel's median frame) a ratio
+outside the range is a warning: a burst's spectrum can change over
+1.28 MHz, the quiet Sun's cannot (27 Aug 2014, 196 MHz, 04:19:55).
 
 **Walkthrough.** B9.
 
-Code: [src/solarburst/qa/tests/image.py:220](../src/solarburst/qa/tests/image.py#L220)
+Code: [src/solarburst/qa/tests/image.py:229](../src/solarburst/qa/tests/image.py#L229)
 
 ### I06
 
@@ -484,11 +488,13 @@ flux radius.
 channel shows a different picture (a calibration error that moves or
 distorts emission), even if the fluxes agree.
 
-**Passes when.** the correlation is at least pair.correlation.
+**Passes when.** the correlation is at least pair.correlation. In a burst
+frame a lower value is a warning (a burst can look different 1.28 MHz
+apart).
 
 **Walkthrough.** B9.
 
-Code: [src/solarburst/qa/tests/image.py:254](../src/solarburst/qa/tests/image.py#L254)
+Code: [src/solarburst/qa/tests/image.py:269](../src/solarburst/qa/tests/image.py#L269)
 
 ### I07
 
@@ -513,7 +519,7 @@ for that frame only, while a calibration error moves every frame.
 
 **Walkthrough.** B5.2 (position of the Sun), B8.6 (solar coordinates).
 
-Code: [src/solarburst/qa/tests/image.py:279](../src/solarburst/qa/tests/image.py#L279)
+Code: [src/solarburst/qa/tests/image.py:299](../src/solarburst/qa/tests/image.py#L299)
 
 ### I08
 
@@ -532,7 +538,7 @@ most images.time_before_start_s before its start (one integration).
 
 **Walkthrough.** B8.4, open questions.
 
-Code: [src/solarburst/qa/tests/image.py:310](../src/solarburst/qa/tests/image.py#L310)
+Code: [src/solarburst/qa/tests/image.py:330](../src/solarburst/qa/tests/image.py#L330)
 
 ### I09
 
@@ -556,7 +562,7 @@ P-AIRCARS cutout of it (software.cutout_rsun).
 
 **Walkthrough.** B8.4, open questions.
 
-Code: [src/solarburst/qa/tests/image.py:351](../src/solarburst/qa/tests/image.py#L351)
+Code: [src/solarburst/qa/tests/image.py:371](../src/solarburst/qa/tests/image.py#L371)
 
 ### I10
 
@@ -577,7 +583,7 @@ the centroids differ by at most software.pixel_shift pixels.
 
 **Walkthrough.** B8.5 (correct for the primary beam), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:388](../src/solarburst/qa/tests/image.py#L388)
+Code: [src/solarburst/qa/tests/image.py:408](../src/solarburst/qa/tests/image.py#L408)
 
 ### I11
 
@@ -595,4 +601,4 @@ and every radius-based measurement.
 
 **Walkthrough.** B8.6 (convert to solar coordinates), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:428](../src/solarburst/qa/tests/image.py#L428)
+Code: [src/solarburst/qa/tests/image.py:448](../src/solarburst/qa/tests/image.py#L448)
