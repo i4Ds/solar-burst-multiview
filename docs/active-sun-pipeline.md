@@ -222,16 +222,20 @@ from per-day files `<root>/<obsid>/bursts/bursts.csv`; a copy goes into the repo
 | `products` | path of the burst's maps and figures |
 | `run`, `status` | pipeline version that found it; `ok` or `gone` |
 
-## First day: proposal
+## First day
 
-**25 Dec 2024, 1419137296** (type II, GOES M4.9, STIX flare at the same time,
-e-Callisto). Its raw visibilities (ASVO 1114407) and a no-AOFlagger calibrator MS
-(1419161128, ASVO 1114408) are already on the NAS, so no ASVO request is needed. The
-October product is one 4 s Stokes I image at 162.5 MHz; the new one is at the native time step, all
-channels, full Stokes, with STIX beside it.
+**26 Nov 2024, 1416628816**, the brightest noise storm (André, 29 Dec 2026: "26 Nov
+2024 first"). Scan-mean peak 5734 MK, noise storm in 21 channels and bursts in 6 by
+the quiet activity step. No STIX flare.
 
-Alternative: 26 Nov 2024 (1416628816), the brightest noise storm. No STIX flare.
-Its MS is 0.5 s; 0.25 s needs a new ASVO request.
+The quiet run used a 0.5 s MS. The best resolution, 0.25 s, needs a new ASVO request
+for the raw visibilities (one job, counted against the limit of 3); the 0.5 s MS is
+replaced by the finer one, deleted only after André confirms. The request, the
+install and the run all wait for André's go.
+
+Next: 25 Dec 2024, 1419137296 (type II, GOES M4.9, STIX flare, e-Callisto). Its raw
+visibilities (ASVO 1114407) and a no-AOFlagger calibrator MS (1419161128, ASVO
+1114408) are already on the NAS.
 
 ## The list
 
