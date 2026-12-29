@@ -48,7 +48,7 @@ from pathlib import Path
 
 import numpy as np
 
-from qs.common import State, git_commit, read_json, recipe, write_json
+from qs.common import State, git_commit, read_json, recipe, rfi_summary, write_json
 
 DEFAULTS = {"flux_radius_rsun": 2.0, "disk_percentile": 95, "storm_contrast": 3.0,
             "storm_v_over_i": 0.3, "compact_beams": 30, "storm_min_channels": 2, "bright_mk": 10.0,
@@ -172,6 +172,8 @@ def day(root: Path, obsid: str) -> dict:
     res = {"obsid": obsid, "date": d.get("datedir", ""), "made": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
            "code_commit": git_commit(), "verdict": verdict, "reasons": reasons,
            "bright_channels": sorted(bright), "not_judged": not_judged, "thresholds": c,
+           # which pairs ran with interference flagging; "mixed" days were not made with one method
+           "interference_flagging": rfi_summary(root, obsid),
            "channels": [{k: v for k, v in ch.items()} for _, ch in sorted(chans.items())]}
     write_json(root / obsid / "activity.json", res)
     print(f"ACTIVITY {obsid} {verdict} {'; '.join(reasons)}")

@@ -346,6 +346,21 @@ def write_json(p: Path, data: dict) -> None:
     tmp.rename(p)
 
 
+def rfi_summary(root: Path, obsid: str) -> dict:
+    """Which pairs of a day ran with interference flagging (29 Dec 2026). pc_run records each run
+    in metrics.json interference_flagging.<pair>; a pair without a record ran before the flagging
+    existed (recipe paircars.rfi_flag, 29 Dec 2026), so without it. A day with both kinds is
+    "mixed": its channels were not made with one method."""
+    m = read_json(obs_dir(root, obsid) / "metrics.json") or {}
+    rec = m.get("interference_flagging") or {}
+    pairs = sorted((read_json(obs_dir(root, obsid) / "derive.json") or {}).get("pairs", {}), key=lambda x: int(x.split("-")[0]))
+    done = [p for p in pairs if p in (m.get("paircars") or {}) or p in rec]
+    on = [p for p in done if (rec.get(p) or {}).get("run_with_flagging")]
+    off = [p for p in done if p not in on]
+    return {"flagged": on, "not_flagged": off, "mixed": bool(on and off),
+            "note": "pairs without a record ran before 29 Dec 2026, without interference flagging"}
+
+
 def merge_metrics(root: Path, obsid: str, path: list[str], values: dict) -> None:
     """metrics.json[path[0]][path[1]]... .update(values); read and write under a lock,
     so jobs of different pairs finishing together do not lose each other's values."""

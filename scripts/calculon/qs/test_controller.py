@@ -311,7 +311,7 @@ def main() -> int:
     st13.bump("pc_self@62-63")
     c, rep = run(tmp, only=[o13])
     sub = [s for s in c.submitted if "pc_self@62-63" in s]
-    assert sub and "--mem=8G" in sub[0], sub
+    assert sub and "--mem=16G" in sub[0], sub   # pc_run 8G (29 Dec 2026), doubled
     from qs.steps import _pc_options
     assert "--mem_frac 0.2" in _pc_options(root, o13, "pc_self@62-63"), _pc_options(root, o13, "pc_self@62-63")
 

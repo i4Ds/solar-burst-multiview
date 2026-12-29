@@ -305,6 +305,13 @@ def pc_run(root: Path, obsid: str, pair: str, label: str) -> int:
         if rc:
             print(f"RFI_FLAG_FAILED rc={rc}")
             return rc
+        fl = (read_json(out / f"{pair}.json") or {}).get("flagged", [])
+        merge_metrics(root, obsid, ["interference_flagging", pair],
+                      {"run_with_flagging": True, "channels_flagged": len(fl),
+                       "mhz": [x.get("mhz") for x in fl], "date": time.strftime("%Y-%m-%d %H:%M")})
+    else:
+        merge_metrics(root, obsid, ["interference_flagging", pair],
+                      {"run_with_flagging": False, "date": time.strftime("%Y-%m-%d %H:%M")})
     # Run a private copy (20 Dec 2026): install.sh replaces ~/mwa/qs/bin/burst_series.sh on the
     # NFS home, and a bash already reading the old file on a compute node then stopped silently
     # when P-AIRCARS finished (8 of the 26 Mar 2015 pairs, F22).

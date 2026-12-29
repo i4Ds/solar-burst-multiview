@@ -108,6 +108,11 @@ def _made(path: Path, entry: dict | None = None) -> str | None:
     return None
 
 
+def _pair_mhz(p: str) -> str:
+    """'103-104' -> '131.84/133.12', '101' -> '129.28' (coarse channel × 1.28 MHz)."""
+    return "/".join(f"{int(c) * 1.28:.2f}" for c in p.split("-"))
+
+
 def facts_extra(obsid: str) -> list[tuple[str, str]]:
     """Fact rows for a day with pipeline products (replaces the hand-written rows)."""
     base = DATA / obsid
@@ -117,7 +122,21 @@ def facts_extra(obsid: str) -> list[tuple[str, str]]:
            if pt.get("inttime_s") and pt.get("finechan_khz") else "")
     m = json.loads((base / "metrics.json").read_text())
     has_cal = bool(m.get("selfcheck"))
-    return [("Images", f"P-AIRCARS from the quiet-Sun pipeline, full Stokes, 10 s frames{res}, AOFlagger off"),
+    rows = []
+    # Interference flagging (29 Dec 2026): which pairs ran with it (pc_run records each run;
+    # a pair with maps but no record ran before, without it). A mixed day is said so plainly.
+    rec = m.get("interference_flagging") or {}
+    ran = sorted(m.get("paircars") or {}, key=lambda x: int(x.split("-")[0]))
+    on = [p for p in ran if (rec.get(p) or {}).get("run_with_flagging")]
+    off = [p for p in ran if p not in on]
+    mhz = lambda ps: ", ".join(_pair_mhz(p) for p in ps)     # the caller escapes fact values
+    if on and off:
+        rows.append(("Interference flagging", f"Mixed day. With flagging: {mhz(on)} MHz. "
+                     f"Without (run before 29 Dec 2026): {mhz(off)} MHz. The two groups were not made "
+                     "with the same method; do not compare them as one."))
+    elif on:
+        rows.append(("Interference flagging", "Narrowband interference flagged before P-AIRCARS (all channels)"))
+    return rows + [("Images", f"P-AIRCARS from the quiet-Sun pipeline, full Stokes, 10 s frames{res}, AOFlagger off"),
             ("Flux", "From the calibrator (P-AIRCARS with its GGSM sky model)" if has_cal
              else "Self-calibration only, no calibrator")]
 

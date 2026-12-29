@@ -1946,6 +1946,11 @@ def main() -> None:
         prev, nxt = neighbours(days, i)
         write(SITE / "o" / f'{d["obsid"]}.html', day_page(d, prev, nxt, media))
     print(f"wrote {len(days) + 1} observation pages under {SITE}")
+    # Deep dives and their links on the observation pages, as the last build step (29 Dec 2026:
+    # the day-page rebuild a40621c had dropped every deep-dive link). Before prune_media, so the
+    # deep-dive figures count as used.
+    import deepdive_site
+    deepdive_site.main(SITE)
     prune_media()
 
 
