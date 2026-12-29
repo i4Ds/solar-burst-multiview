@@ -303,6 +303,15 @@ The same 8 broken tiles in both observations; the Sun at 14 dB attenuation, Cen 
 1 dB. The raw spectra are smooth: 217.60 MHz is 2 % below 216.31 MHz on the Sun and 3 %
 on Cen A, the receiver's band shape, which the bandpass removes.
 
+## Interference flagging (29 December)
+
+Three of the twelve pairs (69-70, 76-77, 103-104) have narrowband interference (instrumental).
+Rerun with it flagged, the storm keeps its light curve and V/I; levels move by −2 to +12 %
+(97.28 MHz 3.12 → 3.49 MK). Since 29 December 2026 production flags it. Figure made
+29 December 2026, grey production, red flagged; details in the 12 July deep dive.
+
+![](../figures/quiet2014/jul12_deepdive/rfiflag_prod_1093148224.svg)
+
 ## Open
 
 - Why the leakage fit goes wrong at 217.60 MHz (section 10). Test: one leakage table for

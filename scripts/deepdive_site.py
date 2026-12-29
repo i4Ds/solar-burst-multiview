@@ -40,9 +40,9 @@ DIVES = [
      "out partly as U and with the wrong sign. Set to -11.3 degrees, U goes to 0 and V is positive "
      "at all frequencies. The pipeline now checks the phase on the Sun (fix F25)."),
     ("jul12-sep17-2014", "deepdive-jul12-sep17-2014.md", "12 July and 17 September 2014",
-     ["1089174016", "1094959208"],
+     ["1089174016", "1094959208", "1133581016"],
      "17 September is a noise storm that NOAA does not list. 12 July is mostly quiet, with a "
-     "compact source off the west limb above 177 MHz. The calibrator interference test fails on "
+     "compact source off the west limb above 177 MHz; its 131.84 MHz swings come from narrowband interference, flagged in production since 29 December 2026. The calibrator interference test fails on "
      "unflagged edge channels, and on 12 July on a centre channel flagged one too low."),
     ("sep17-2014", "deepdive-sep17-2014.md", "17 September 2014, step by step", ["1094959208"],
      "Every P-AIRCARS step on 177.91 and 179.20 MHz. The two channels agree (ratio 0.94-0.97) until the "

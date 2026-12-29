@@ -158,6 +158,43 @@ spectrum above) and 131.535 MHz (4.7 ×). The dynamic spectrum calls the first o
 minutes after it. Storm bursts at 118–146 MHz near the end of the scan and single bursts at
 160–197 MHz; the band medians rise by up to 15 %. This fits the noise storm above.
 
+### Production with interference flagging on three days (29 December)
+
+Test: every channel pair of 12 July 2014, 27 August 2014 and 8 December 2015 checked with
+`sun_rfi_flag.py`. Pairs with interference were run again with the production recipe, the
+interference channels flagged and `--do_forcereset_weightflag` dropped, so the flags stay.
+Pairs without interference were not rerun. Script: `scripts/calculon/deepdive/rfiflag_test.sbatch`.
+Figures made 29 December 2026; grey is production, red the flagged run.
+
+| Day | pairs with interference (of 12) | channel | brightest point, median | max / min | largest \|V/I\| |
+|---|---|---|---|---|---|
+| 12 Jul 2014 | 76-77, 103-104 | 131.84 MHz | 0.94 → 0.81 MK | 23.8 → 1.33 | 0.31 → 0.015 |
+| | | 98.56 MHz | 0.83 → 0.83 MK | 1.11 → 1.09 | 0.027 → 0.018 |
+| 27 Aug 2014 | 69-70, 76-77, 103-104 | 97.28 MHz | 3.12 → 3.49 MK | 3.19 → 2.93 | 0.16 → 0.16 |
+| | | 88.31, 89.59, 98.56, 131.84, 133.12 MHz | 0.98–1.09 × | about the same | about the same |
+| 8 Dec 2015 | 103-104 | 131.84 MHz | 0.79 → 0.84 MK | 1.07 → 1.01 | 0.020 → 0.004 |
+
+![](../figures/quiet2014/jul12_deepdive/rfiflag_prod_1089174016.svg)
+
+12 July: the only large change is 131.84 MHz, as in the pair test above.
+
+![](../figures/quiet2014/jul12_deepdive/rfiflag_prod_1093148224.svg)
+
+27 August (noise storm, solar): the storm's light curve and V/I keep their shape; levels
+move by −2 to +12 %.
+
+![](../figures/quiet2014/jul12_deepdive/rfiflag_prod_1133581016.svg)
+
+8 December: a jump at frame 11 of 131.84 MHz is removed; the level rises 6 %.
+
+- Interference (instrumental) sits mostly near 98 and 132 MHz on all three days.
+- Dropping the forced flag reset did not spoil the polarisation calibration on these days
+  (V/I unchanged or lower). On 3 December 2015 it had changed it.
+- The flagged runs used P-AIRCARS with the uv-taper patch of 29 December (48a858694);
+  production did not. Part of the level changes may come from that (not confirmed).
+- **Decision (André, 29 December 2026): production flags interference** (`recipe.yaml`
+  `paircars.rfi_flag`, forced flag reset dropped). Days run before then keep their maps.
+
 ### 17 September: the calibration step by step (26 December)
 
 The step-by-step notebook (`walkthrough/paircars_walkthrough_sep17.py`, coarse channels
@@ -202,17 +239,15 @@ Hyd A flags of this run are kept is not checked here.
   it a compact source off the west limb dominates.
 - **The 21-fold variation at 131.84 MHz on 12 July is narrowband interference** at
   132.015 MHz (and 131.535 MHz). Flagging these two fine channels makes the channel
-  steady (max/min 23.8 → 1.33). The pipeline does not flag it, and its recipe would
-  discard such flags anyway (`--do_forcereset_weightflag`).
+  steady (max/min 23.8 → 1.33). Since 29 December 2026 production flags such channels
+  (tested on 12 July, 27 August and 8 December, above).
 - **C03 fails on both days for reasons that are not interference**: unflagged edge
   channels (test artefact) and, on 12 July, a centre channel flagged one channel too low
   (P-AIRCARS).
 
 ## Open
 
-- Interference flagging in production: it needs the forced flag reset dropped from the
-  recipe, which on 3 December 2015 changed the polarisation calibration (André to decide).
-- Why the flagged 131.84 MHz run is 16 % fainter in the quiet frames.
+- Why the flagged 131.84 MHz run is 15 % below 133.12 MHz (0.81 against 0.95 MK); the uv-taper patch is one candidate (not confirmed).
 - Measure what the unflagged centre channel does to the 12 July calibration (one
   channel in 32).
 - Why channel 15 is flagged on 12 July only.
