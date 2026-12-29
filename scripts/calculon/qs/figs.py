@@ -302,6 +302,22 @@ def fig_goes_dynspec(root, day, d, out):
             "from the shortest baselines (P-AIRCARS, flux density, 2 s), and light curves per band.")
 
 
+def fig_movie(root, day, d, out):
+    """The 10 s movie of all channels (quiet_aia24.py --movie): 27_pc_movie.gif, first frame as .png."""
+    import os
+    import subprocess
+    cubes = Path(f"/scratch/{user()}/overnight/analysis")
+    if not list(cubes.glob(f"qs2_{day.obsid}_ch*_qs.npz")):
+        return None
+    aia = Path(os.environ.get("QS_AIA_DIR") or f"/scratch/{user()}/qs/aia")
+    bin_ = Path(__file__).resolve().parents[1]
+    subprocess.run(["python", str(bin_ / "quiet_aia24.py"), day.obsid, "--cubes", str(cubes), "--out", str(out.parent),
+                    "--movie", out.stem], env=dict(os.environ, QS_AIA_DIR=str(aia), MPLBACKEND="Agg"), check=True)
+    return ("P-AIRCARS", "All channels, 10 s movie",
+            "Stokes I of every coarse channel, one frame per 10 s image over the scan (jet 0–1.6 MK); "
+            "first panel AIA 193 Å with each channel's 50 % contour of that frame.")
+
+
 FIGS = [
     ("00_data_dynspec", fig_dynspec),
     ("01_goes_dynspec", fig_goes_dynspec),
@@ -311,6 +327,7 @@ FIGS = [
     ("23_pc_xfit", fig_pc_xfit),
     ("24_pc_self", lambda r, day, d, o: fig_pc_maps(r, day, d, o, "self")),
     ("25_pc_aia24_maps", fig_aia24),
+    ("27_pc_movie", fig_movie),
 ]
 
 
@@ -337,6 +354,8 @@ def main(argv: list[str] | None = None) -> int:
                 if not out.exists() and out.with_suffix(".svg").exists():
                     index[-1]["file"] = out.with_suffix(".svg").name
                     index[-1]["files"] = [out.with_suffix(".svg").name]
+                if name == "27_pc_movie" and out.with_suffix(".gif").exists():
+                    index[-1]["files"] = ["27_pc_movie.gif"]
                 if name == "25_pc_aia24_maps":
                     index[-1]["files"] = ["25_pc_aia24_maps.svg"]   # the AIA overlay page is not shown (André, 23 Dec)
                 # when the figure was made (André, 28 Dec 2026: every image says when it was generated)

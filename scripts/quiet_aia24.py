@@ -60,9 +60,11 @@ def load(cubes: Path, obsid: str) -> list[dict]:
             bmaj, bmin, bpa = (float(x) for x in z["beams"][j][:3])
             nu = float(fmhz) * 1e6
             omega = beam_solid_angle_sr(bmaj / 3600.0, bmin / 3600.0)
-            tb = img * 1e-26 * C**2 / (2.0 * K_B * nu**2 * omega) / 1e6
+            k = 1e-26 * C**2 / (2.0 * K_B * nu**2 * omega) / 1e6
+            tb = img * k
             recs.append({"f": float(fmhz), "tb": tb, "ext": np.asarray(z["extent"], dtype=float),
-                         "beam": (bmaj, bmin, bpa), "times": times})
+                         "beam": (bmaj, bmin, bpa), "times": times,
+                         "frames": (z["data"][:, j], k)})   # 10 s frames, converted when drawn
     if not recs:
         raise SystemExit(f"no cubes for {obsid} in {cubes}")
     return sorted(recs, key=lambda r: r["f"])
@@ -97,12 +99,72 @@ def aia_image(ax, aia, ext, lo, hi) -> None:
     ax.tick_params(labelsize=7)
 
 
+MOVIE_VMAX = 1.6   # MK, fixed for every day and frame (gallery maps: jet 0-1.6 MK)
+
+
+def movie(recs, aia, aext, lo, hi, aia_lbl, date, cal, stem: Path) -> int:
+    """The 10 s movie (29 Dec 2026, André: "should we not have 10s movies?"): one GIF frame per
+    10 s image, same layout as the scan-mean figure (one AIA 193 Å panel top left with every
+    channel's 50 % contour of that frame, then the channels in jet 0-1.6 MK), 2 frames a second.
+    Channels with fewer frames show their last one; the time printed is the frame's own."""
+    import io
+    from PIL import Image
+    nfr = max(len(r["times"]) for r in recs)
+    cmap = plt.get_cmap("viridis")
+    fs = np.array([r["f"] for r in recs])
+    norm = matplotlib.colors.Normalize(fs.min(), fs.max())
+    ncol = 5
+    nrow = int(np.ceil((len(recs) + 1) / ncol))
+    pics = []
+    for i in range(nfr):
+        fig, axes = plt.subplots(nrow, ncol, figsize=(2.4 * ncol, 2.5 * nrow + 0.6), constrained_layout=True)
+        ax0 = axes.flat[0]
+        aia_image(ax0, aia, aext, lo, hi)
+        ax0.set_title(aia_lbl, fontsize=8)
+        im = None
+        for ax, r in zip(axes.flat[1:], recs):
+            data, k = r["frames"]
+            j = min(i, data.shape[0] - 1)
+            tb = np.asarray(data[j], dtype=np.float64) * k
+            peak = float(np.nanmax(tb)) if np.isfinite(tb).any() else 0.0
+            im = ax.imshow(np.where(tb > CUT_FRAC * peak, tb, np.nan), origin="lower", extent=r["ext"],
+                           cmap="jet", vmin=0.0, vmax=MOVIE_VMAX, interpolation="nearest")
+            if peak > 0:
+                ax0.contour(tb, levels=[0.5 * peak], extent=r["ext"], origin="lower",
+                            colors=[cmap(norm(r["f"]))], linewidths=0.6)
+            radio_axes(ax, r)
+            ax.set_xlabel(""); ax.set_ylabel("")
+            ax.tick_params(labelsize=5)
+            ax.set_title(f"{r['f']:.2f} MHz  {r['times'][j][11:19]}  peak {peak:.2f} MK", fontsize=6.5)
+        for ax in axes.flat[1 + len(recs):]:
+            ax.axis("off")
+        cb = fig.colorbar(im, ax=axes[1:, :], fraction=0.015, pad=0.01)
+        cb.set_label("Stokes I T_B (MK)", fontsize=7)
+        cb.ax.tick_params(labelsize=6)
+        t = recs[0]["times"][min(i, len(recs[0]["times"]) - 1)]
+        fig.suptitle(f"{date}, {t[11:19]} UT (10 s frame {i + 1} of {nfr}). P-AIRCARS quiet-Sun pipeline, {cal}; "
+                     f"Stokes I, jet 0–{MOVIE_VMAX:g} MK (brighter saturates); AIA with each channel's 50 % contour",
+                     fontsize=8)
+        buf = io.BytesIO()
+        fig.savefig(buf, format="png", dpi=72)
+        plt.close(fig)
+        buf.seek(0)
+        pics.append(Image.open(buf).convert("RGB"))
+    pics[0].save(stem.with_suffix(".png"))
+    pal = [p.quantize(colors=255, method=Image.Quantize.MEDIANCUT) for p in pics]
+    pal[0].save(stem.with_suffix(".gif"), save_all=True, append_images=pal[1:], duration=500, loop=0)
+    print(f"wrote {stem.with_suffix('.gif')} ({nfr} frames)")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("obsid")
     p.add_argument("--cubes", type=Path)
     p.add_argument("--out", type=Path, default=REPO_ROOT / "figures" / "quiet2015")
     p.add_argument("--aia", type=Path, help="AIA 193 Å level-1 FITS (default: fetch near the scan midpoint)")
+    p.add_argument("--movie", metavar="STEM",
+                   help="write only the 10 s movie: <out>/STEM.gif (+ STEM.png, the first frame)")
     p.add_argument("--names", nargs=2, metavar=("MAPS", "OVERLAY"),
                    help="file stems of the two figures in --out (default <tag>_aia24_I, <tag>_aia24_overlay)")
     a = p.parse_args(argv)
@@ -126,6 +188,8 @@ def main(argv: list[str] | None = None) -> int:
     head = (f"{date}, {t0.isot[11:19]}–{(t1 + 10 * u.s).isot[11:19]} UT. P-AIRCARS (quiet-Sun pipeline): {cal}, "
             f"then intensity self-calibration; Stokes I, mean of {nfr} × 10 s, Briggs 0, beam corrected")
     a.out.mkdir(parents=True, exist_ok=True)
+    if a.movie:
+        return movie(recs, aia, aext, lo, hi, aia_lbl, date, cal, a.out / a.movie)
 
     # Figure 1: the 24 maps
     vmax = float(np.ceil(np.nanpercentile([np.nanmax(r["tb"]) for r in recs], 90) * 10) / 10)

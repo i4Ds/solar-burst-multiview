@@ -80,6 +80,10 @@ def copy_media(media_dir: Path, keep=lambda obsid: True) -> dict[str, str]:
                 out[f"qs/{d.name}/{png.name}"] = f"media/qs/{d.name}/{svg.name}"
             else:
                 out[f"qs/{d.name}/{png.name}"] = f"media/qs/{d.name}/{png.name}"
+        gif = d / "figs" / "27_pc_movie.gif"
+        if gif.exists():          # the 10 s movie (29 Dec 2026)
+            shutil.copy2(gif, dest / gif.name)
+            out[f"qs/{d.name}/27_pc_movie.png"] = f"media/qs/{d.name}/{gif.name}"
         _stage_graph(d.name, dest)
         if d.name in GRAPH:
             out[f"qs/{d.name}/stage_graph"] = f"media/qs/{d.name}/stage_graph.svg"
@@ -224,6 +228,10 @@ def body(d: dict, head_block: str, media: dict[str, str], pointing_html: str, pr
             cap += f" No map for pairs {', '.join(failed)}."
         out.insert(len(out), '<h2 class="section">P-AIRCARS, all channels</h2>\n')
         out.append(_fig(media, f"qs/{o}/{top}", figs[top]["step"], cap, prefix, made(top)))
+    mv = "27_pc_movie.png"
+    if mv in figs and not figs[mv].get("error"):
+        out.append('<h2 class="section">P-AIRCARS, all channels, 10 s movie</h2>\n')
+        out.append(_fig(media, f"qs/{o}/{mv}", figs[mv]["step"], _e(figs[mv]["lede"]), prefix, made(mv)))
 
     # context: GOES and the MWA dynamic spectrum (pipeline figure 01_goes_dynspec)
     ctx = next((e for e in idx if e["file"].startswith("01_goes_dynspec") and not e.get("error")), None)
@@ -254,7 +262,7 @@ def body(d: dict, head_block: str, media: dict[str, str], pointing_html: str, pr
     out.append(pointing_html)
 
     # steps
-    steps = [e for e in idx if not e.get("error") and not e["file"].startswith(("01_goes_dynspec", top))]
+    steps = [e for e in idx if not e.get("error") and not e["file"].startswith(("01_goes_dynspec", top, "27_pc_movie"))]
     g = GRAPH.get(o)
     if steps or g:
         out.append('<h2 class="section">Steps</h2>\n')
