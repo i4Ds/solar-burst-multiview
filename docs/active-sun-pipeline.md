@@ -1,6 +1,10 @@
 # MWA bursts pipeline (proposal, 29 Dec 2026)
 
-Status: **proposal, not agreed by André yet.** Nothing runs on calculon. It builds on the quiet-Sun pipeline (André, 29 Dec 2026: "it is building up on this one") and runs as its own session.
+Status: **proposal, not agreed by André yet.** Nothing runs on calculon. It builds on the quiet-Sun pipeline (André, 29 Dec 2026: "it is building up on this one"). Its development session is a sub-session of the quiet-Sun session and reports to it; André decides.
+
+André, 29 Dec 2026: quiet and active Sun are related, and all solar activity is kept.
+A noise storm found by the quiet pipeline moves to the bursts pipeline. There, every
+burst is imaged at the highest time resolution and marked so it can be found again.
 
 ## Why
 
@@ -82,6 +86,22 @@ are reading (fix F22).
   requesting. Each controller re-requests expired jobs only from its own root.
 - **CPUs and scratch.** The quiet limits stay. The bursts pipeline has smaller ones.
 
+## Intake: where the days come from
+
+Two lists, both read only by the bursts pipeline:
+
+1. `configs/active/active_days.csv` (from `scripts/active_list.py`): the days known
+   today, in groups (noise storms, bright frames, radio bursts, October events,
+   STIX M/X flares, GOES-active Phase III days).
+2. The quiet pipeline's hand-off list. The quiet controller gets an activity step
+   that writes `/scratch/andre_csillaghy/qs/<obsid>/activity.json` (compact source,
+   V/I, frame variability, burst frames in the 10 s maps) and appends each active day
+   to one hand-off file. The quiet-Sun session sends the file format before it
+   installs this.
+
+A day in both lists is taken once. The bursts controller reads the hand-off file on
+every tick, so a storm the quiet pipeline finds starts here without anyone's action.
+
 ## Days in both lists
 
 The noise-storm days are also in the quiet catalogue. Rule: the bursts pipeline
@@ -124,13 +144,47 @@ are not changed.
    native time step over the whole scan.
 5. **bursts**, per day: light curve of the brightest source per channel (I and
    V/I); background = 15 s running median; a burst = frames above it by more than
-   5 σ of the off-Sun noise. Burst list with time, frequency, position, T_B, V/I.
+   5 σ of the off-Sun noise. Each burst is imaged at the native time step (0.25 s
+   Phase III, 0.5 s Phase I), gets an ID and a row in the burst catalogue (below).
 6. **context**, per burst: STIX (flare list, light curve, position), e-Callisto
    spectrum, GOES, AIA 193 Å, NOAA regions, from the STIX-MWA code.
 7. **figs**: the standard map figure (one AIA 193 Å panel top left, then every
    channel) at the scan mean and at each burst; MWA dynamic spectrum from the maps
    beside e-Callisto and STIX; light curves; a movie.
 8. **cleanup**: visibilities removed, maps and tables kept.
+
+## Burst IDs and the burst catalogue
+
+**ID:** `<obsid>_<YYYYMMDDThhmmss.s>_<MHz>`, e.g. `1419137296_20241225T043512.3_162.56`.
+
+- Time: UTC centre of the peak frame, to 0.1 s.
+- MHz: centre of the coarse channel, 2 decimals.
+- One ID per burst per channel. Bursts in several channels that overlap in time get
+  one `event_id` (`<obsid>_<YYYYMMDDThhmmss.s>`, start of the earliest channel).
+- The ID never changes. On a rerun a burst that matches an old one (same channel,
+  peak within one frame) keeps the old ID; new bursts get new IDs; bursts no
+  longer found keep their row, marked `gone` with the run that lost them.
+
+The same ID names the burst's maps, figures, movie, gallery anchor and its STIX /
+e-Callisto context, so a burst can be found from any of them.
+
+**Catalogue:** `/scratch/andre_csillaghy/active/bursts.csv`, one row per burst, rebuilt
+from per-day files `<root>/<obsid>/bursts/bursts.csv`; a copy goes into the repo
+(`configs/active/bursts.csv`) and to the gallery.
+
+| Column | Content |
+|---|---|
+| `burst_id`, `event_id`, `obsid` | as above |
+| `t_start`, `t_peak`, `t_end`, `duration_s`, `n_frames` | UTC, from the native-step light curve |
+| `freq_mhz`, `coarse_chan` | channel |
+| `tb_peak_mk`, `flux_sfu`, `snr` | Stokes I at the peak frame |
+| `vi`, `qi`, `ui` | polarisation fractions at the peak |
+| `x_arcsec`, `y_arcsec` | helioprojective position of the peak |
+| `dt_s` | time step used (0.25 or 0.5) |
+| `origin` | `solar` or `instrumental`, with the evidence in `note` |
+| `stix_flare`, `ecallisto`, `goes_class` | context matches |
+| `products` | path of the burst's maps and figures |
+| `run`, `status` | pipeline version that found it; `ok` or `gone` |
 
 ## First day: proposal
 
