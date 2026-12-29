@@ -179,7 +179,11 @@ None of this changes the answer.
 
 1. **A drawn stage graph.** Airflow's graph is the clearest thing it offers. Our
    stages are already a list with `needs` (`qs/columns`). A small script can draw
-   that list for the page and for the product docs.
+   that list for the page and for the product docs. Example, made from the state
+   files of 18 Dec 2024 (read only, copied from calculon):
+   `prototypes/workflow/stage_graph.py`.
+
+   ![Stage graph of 18 Dec 2024](../prototypes/workflow/results/stage_graph_1418529616.svg)
 2. **A failed part shown as failed.** Keep what we have: a day with a failed pair is
    shown as such on the page. None of the frameworks does this by default.
 3. **A run report.** Snakemake's `--report` and Nextflow's trace file list, per
