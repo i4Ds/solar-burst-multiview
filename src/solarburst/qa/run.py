@@ -73,12 +73,16 @@ class Run:
     @cached_property
     def command(self) -> list[str]:
         """The run-mwa-paircars command line, split into words. It is in the
-        Slurm script of the run, or (older runs) in inputs.txt."""
-        for f in [*sorted(self.work_dir.glob("paircars_slurm_*.sh")), self.work_dir / "inputs.txt"]:
+        Slurm script of the run, or (older runs) in inputs.txt, in the work folder.
+        After the clean-up a copy is in out/<TAG>/ (kept since 24 Dec 2026), or
+        written by hand in out/<TAG>/paircars_command.txt for runs cleaned before."""
+        o = self.base / "out" / self.tag
+        for f in [*sorted(self.work_dir.glob("paircars_slurm_*.sh")), self.work_dir / "inputs.txt",
+                  *sorted(o.glob("paircars_slurm_*.sh")), o / "inputs.txt", o / "paircars_command.txt"]:
             m = re.search(r"run-mwa-paircars.*", f.read_text()) if f.exists() else None
             if m:
                 return shlex.split(m.group(0))
-        raise FileNotFoundError(f"no run-mwa-paircars command in {self.work_dir}")
+        raise FileNotFoundError(f"no run-mwa-paircars command in {self.work_dir} or {o}")
 
     def option(self, name: str, default=None):
         c = self.command
@@ -103,6 +107,9 @@ class Run:
         """The work folders of every P-AIRCARS attempt of this run, newest first. A
         rerun reuses what an earlier attempt solved (self-calibration tables, for
         example) and then keeps no trace of it in its own folder."""
+        if not self.work_dir.exists():
+            from solarburst.qa.core import Skip
+            raise Skip("work folder deleted at the clean-up (intermediate files gone)")
         d = sorted((self.work_dir / self.out_date_dir.name).glob(f"{self.sun_obsid}_*_target"), reverse=True)
         if not d:
             raise FileNotFoundError(f"no work target folder in {self.work_dir / self.out_date_dir.name}")

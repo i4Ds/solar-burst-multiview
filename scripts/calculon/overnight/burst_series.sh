@@ -78,10 +78,13 @@ for try in 1 2; do
   # (20261219180447482); runs started together also clashed on the Prefect settings file (F21).
   (
     flock 8
-    $SUBMIT $D --target_metafits $D/$(basename "$METAFITS") "${CALARGS[@]}" \
-      --workdir $P/work/$TAG --outdir $P/out/$TAG \
-      --timerange "$TRANGE" --image_timeres "$TRES" $OPTS ${EXTRA:-} \
-      > "$SUB" 2>&1
+    ARGS=($D --target_metafits $D/$(basename "$METAFITS") "${CALARGS[@]}"
+      --workdir $P/work/$TAG --outdir $P/out/$TAG
+      --timerange "$TRANGE" --image_timeres "$TRES" $OPTS ${EXTRA:-})
+    # the command line stays next to the products: the tests read the run's settings from it,
+    # and the work folder (with P-AIRCARS's own copy) goes at the clean-up (24 Dec 2026)
+    mkdir -p $P/out/$TAG && printf 'run-mwa-paircars %s\n' "${ARGS[*]@Q}" > $P/out/$TAG/paircars_command.txt
+    $SUBMIT "${ARGS[@]}" > "$SUB" 2>&1
     sleep 5
   ) 8>"$HOME/paircars/.submit.lock"
   pid=$(grep -oE "Job ID: [0-9]+" "$SUB" | head -1 | awk '{print $3}')

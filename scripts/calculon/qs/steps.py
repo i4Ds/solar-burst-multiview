@@ -670,7 +670,14 @@ def pc_qa(root: Path, obsid: str, pair: str) -> int:
     tag = pc_tag(obsid, pair, "self")
     out = root / obsid / "qa"
     env = dict(os.environ, QA_CONFIGS=str(BIN / "configs" / "qa"), PYTHONPATH=str(BIN))
-    rc = subprocess.run(["python", "-m", "solarburst.qa", "run", tag, "--base", str(P), "--out", str(out)],
+    # An earlier result must not stand in for this run: on 24 Dec 2026 a QA that crashed
+    # (bare "python" on the PATH had no astropy) left the 21 Dec qa.json, and the band was
+    # reported "poor" from it. The old files go aside first; this interpreter runs the tests.
+    for d in (out / tag, out / pair):
+        for f in ("qa.json", "qa.md"):
+            if (d / f).exists():
+                (d / f).replace(d / f"{f}.prev")
+    rc = subprocess.run([sys.executable, "-m", "solarburst.qa", "run", tag, "--base", str(P), "--out", str(out)],
                         env=env, check=False).returncode
     js = out / tag / "qa.json"
     if not js.exists():
@@ -719,6 +726,11 @@ def cleanup(root: Path, obsid: str) -> int:
         keep.mkdir(parents=True, exist_ok=True)
         for f in w.rglob("*.log"):
             shutil.copy2(f, keep / f.relative_to(w).as_posix().replace("/", "__"))
+        # the run-mwa-paircars command line too: the tests read the run's settings from it,
+        # so they can run again after the clean-up (24 Dec 2026, 1093148224)
+        for f in [*w.glob("paircars_slurm_*.sh"), w / "inputs.txt"]:
+            if f.exists():
+                shutil.copy2(f, keep.parent / f.name)
     # the calibrated Sun MSs of a pair whose tests have not run stay (test D04 reads them;
     # 22 Dec 2026: a failed calibrator check left the tests of 24 pairs without them)
     st = State(root, obsid)
