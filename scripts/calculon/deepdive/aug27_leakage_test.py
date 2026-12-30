@@ -50,7 +50,7 @@ def frame_fluxes(prefix):
         m = np.hypot(xx - (h["CRPIX1"] - 1), yy - (h["CRPIX2"] - 1)) * pix < 2 * RSUN
         lev = np.percentile(d[m & (d > 0)], 95)
         tot.append(d[m].sum() / bpix); quiet.append(np.clip(d, None, lev)[m].sum() / bpix); peak.append(d.max())
-    return dict(total=tot, quiet=quiet, peak=peak)
+    return dict(total=[float(x) for x in tot], quiet=[float(x) for x in quiet], peak=[float(x) for x in peak])
 
 
 res = {}
@@ -61,6 +61,10 @@ for c in CHANS:
     for d in CHANS:
         tag = f"{c}_D{d}"
         ms = f"{OUT}/ch{c}_D{d}.ms"
+        name = f"{OUT}/imaging_ch{c}_D{d}"
+        if len(glob.glob(f"{name}-t*-I-image.fits")) == 28:   # made by an earlier run
+            res[tag] = frame_fluxes(name)
+            continue
         shutil.rmtree(ms, ignore_errors=True); shutil.copytree(nopol(c), ms)
         qc = ("goquartical input_ms.path={ms} input_ms.data_column=CORRECTED_DATA output.log_to_terminal=True "
               "output.log_directory={o}/qc_{t}.log output.gain_directory={o}/qc_{t}_temp.dcal "

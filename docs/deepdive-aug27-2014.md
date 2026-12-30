@@ -32,8 +32,11 @@ In all bands at once, and short.
 ![uv histograms per pair](../figures/quiet2014/aug27_dd/results/uvtaper_low_bands.svg)
 
 **4. 217.60 MHz is 13–18 % fainter than 216.31 MHz on the quiet disk, all scan.
-Instrumental: the leakage (polarisation) correction makes it.** Ratio 0.99 without the
-leakage correction, 0.90 with it; every earlier step agrees within 5 %.
+Instrumental: the leakage (polarisation) table of 217.60 MHz makes it.** Every step before
+it agrees within 5 %. With one leakage table for both channels the ratio is 0.96, as
+without any correction; with each channel's own table it is 0.86.
+
+![Leakage test: ratio per map with each table](../figures/quiet2014/aug27_dd/leaktest/leakage_test.svg)
 
 ![Ratio of the two channels after each step](../figures/quiet2014/aug27_dd/nb/pair_ratio_by_step.svg)
 
@@ -287,6 +290,36 @@ Over the polarisation rounds both channels lose flux (51 → 44 kJy and 50 → 4
 217.60 MHz falls further in the last two rounds. The leakage into Q found in rounds 1–3
 is 10 % at 216.31 MHz and 5 % at 217.60 MHz.
 
+### Test: the same leakage table for both channels
+
+Run on 30 Dec 2026 (`scripts/calculon/deepdive/aug27_leakage_test.py`). The data after
+self-calibration, without leakage correction, imaged as the pipeline does (28 maps of
+10 s), with each channel's own table, and with one table for both.
+
+![Leakage test: ratio per map, flux per channel, maps of one frame](../figures/quiet2014/aug27_dd/leaktest/leakage_test.svg)
+
+| Leakage correction | 216.31 MHz | 217.60 MHz | Ratio, quiet disk | Ratio, whole Sun |
+|---|---|---|---|---|
+| none | 42.4 kJy | 40.2 kJy | 0.95 | 0.98 |
+| each channel its own table (as the pipeline) | 38.1 kJy | 32.7 kJy | **0.86** | 0.89 |
+| both with the table of 216.31 MHz | 38.1 kJy | 36.1 kJy | 0.96 | 0.99 |
+| both with the table of 217.60 MHz | 34.6 kJy | 32.7 kJy | 0.96 | 0.98 |
+
+(Quiet-disk flux, median of the 28 maps.)
+
+- **The deficit comes from the 217.60 MHz table itself. Instrumental.** With one table
+  for both channels, either one, the ratio is the same as without any correction. The
+  217.60 MHz table takes 9–10 % more flux than the 216.31 MHz table from whichever channel
+  it is applied to.
+- **Both tables lower Stokes I:** by 10 % (216.31 MHz table) and 19 % (217.60 MHz table)
+  against no correction. A leakage correction should move flux between Stokes parameters,
+  not remove 10–19 % of the quiet Sun. Why it does is not confirmed.
+- **The maps keep their shape** in all four cases: the same disk, the same noise storm.
+- **The dip of the ratio to 0.87–0.88 at 04:19:55** is in every case, with or without the
+  correction, and falls on the burst at 150–240 MHz. It follows the Sun. **Solar**, kept.
+- Without the correction the quiet-disk ratio is 0.92–0.98, at or just below the lower
+  edge of the quiet-Sun range. The small remainder is not explained yet.
+
 The same happened on 17 September 2014 at 177.91/179.20 MHz, in the other direction
 (there the leakage table made one channel 1.5 times brighter). So this is a pattern of
 the leakage step, not of this day. The 17 September result, ratio after each step:
@@ -299,8 +332,7 @@ and its final images with and without the leakage correction:
 
 Why the fit goes wrong at 217.60 MHz is **not confirmed**. Possible: the leakage is fitted
 on a source that is itself varying and partly polarised (the noise storm), and the fit has
-too little signal (uncertainties above the values). A test: image this pair with the
-leakage table of 216.31 MHz applied to both, or with no leakage correction.
+too little signal (uncertainties above the values). 
 
 ### The steps before, all fine
 
@@ -375,8 +407,8 @@ Rerun with it flagged, the storm keeps its light curve and V/I; levels move by �
 
 ## Open
 
-- Why the leakage fit goes wrong at 217.60 MHz (section 10). Test running: one leakage
-  table for both channels.
+- Why the 217.60 MHz leakage table takes 9–10 % more flux, and why both tables lower
+  Stokes I by 10–19 % (section 10).
 - Why the maps of 178–216 MHz become smoother after the 04:19:55 burst.
 - Why the 79.36 MHz disk dims during the low-frequency burst.
 - 132 MHz: the bandpass's last fine channel, the cross-hand phase and the polarisation
