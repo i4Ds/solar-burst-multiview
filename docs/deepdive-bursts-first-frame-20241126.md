@@ -10,8 +10,10 @@ first-frame problem (fix F12, 4 Dec 2015)? And are the entries at 04:01:17.5 and
 it is twice as bright as the next frame in every channel at once, and its
 polarisation is lost where the storm is about 100 % circular. 04:01:17.5 is the
 frame before the second 14 s gap between frames, and 04:02:33.4 is the last
-frame. With the corrected burst step, no burst is left at either time. The first-frame
-bursts stay in the list as "instrumental (first frame, F12)".
+frame. With the corrected burst step, no burst is left at either time. A measured
+first-frame test labels 13 of the 14 first-frame bursts "instrumental (first frame,
+F12)"; they stay in the list. The 14th (268.72 MHz) passes and stays "unclassified",
+noted "scan start".
 
 Data: the quiet run's 10 s full-Stokes maps of 26 Nov 2024 (`qs2_1416628816_ch*`,
 final helioprojective maps, P-AIRCARS). The burst step (`scripts/calculon/qs/bursts.py`)
@@ -73,17 +75,38 @@ lines are the two 14 s gaps between frames.
 1. Threshold: 5 × the larger of the off-Sun noise and the channel's own scatter
    about its 15 s background (1.4826 × MAD), and at least 20 % above the
    background.
-2. Frame mark (stands in for the frame test K7 of F12, not written yet): frames
-   within 12 s of the scan's first frame are marked. A burst with its peak there
-   gets origin "instrumental" and origin_test "first frame (F12)", and stays in
-   the list.
+2. First-frame test (stands in for the frame test K7 of F12, not written yet; the
+   quiet-Sun session asked for a measured test rather than a time window). Each
+   frame in the first 12 s is measured. It fails when:
+   - the median over all channels of its T_B divided by the median of the next
+     frames is at least 1.5 (the channels jump together); and
+   - in the burst's own channel, either |V/I| drops below 0.3 × the channel's median
+     (only where that median is at least 0.3), or the off-disk rms is at least 3 × the
+     channel's median.
+
+   A burst in a failing frame gets origin "instrumental" and origin_test "first frame
+   (F12)", and stays in the list. An early burst whose frame passes keeps its origin
+   and is noted "scan start".
 3. Frames with peak/off-disk rms below 0.2 × the channel median are noted "low
    dynamic range". Their origin is unchanged.
 4. |V/I| > 1 is noted "polarisation not trusted" (one burst, 289.2 MHz at
    04:01:05.5, has V/I = 12.4).
 
-Test: `qs/test_bursts.py` scenario 5, a burst in the first frame of every channel,
-is instrumental and kept.
+Tests (`qs/test_bursts.py`):
+- **5a:** a polarised burst at the scan start with normal noise stays solar, noted
+  "scan start".
+- **5b:** every channel jumps together and V/I collapses: instrumental, kept.
+
+![](../figures/active/deepdive_first_frame/04_first_frame_test.png)
+
+`04_first_frame_test.png`: the test on 26 Nov 2024, per channel.
+- **Jump:** the median ratio is 2.01; 17 of 24 channels are above 1.5.
+- **V/I:** it collapses at 74–145 MHz, where the storm is 65–99 % circular.
+- **Noise:** the rms is 3–10× the channel median at 88–123 and 171–192 MHz.
+- **Result:** 13 of the 14 channels with a first-frame burst fail. 268.72 MHz
+  passes: its median |V/I| is 0.19, so V/I cannot tell, and its rms is 1.8×.
+- **Caveat:** at 202–239 MHz the median |V/I| is above 1, so polarisation is not
+  trusted there (not confirmed why).
 
 ## Step 5: the list after the changes
 
@@ -91,7 +114,8 @@ is instrumental and kept.
 
 `03_bursts_after.png`: 18 bursts.
 
-- **First frame:** 14 bursts, origin instrumental (magenta).
+- **First frame:** 13 bursts, origin instrumental (magenta). The burst at
+  268.72 MHz passes the test and is unclassified, noted "scan start".
 - **Remaining:** 4 bursts in one channel each, origin unclassified:
   - 171.44 MHz at 04:00:27.4 and 04:01:55.5;
   - 144.56 MHz at 04:00:53.5;
@@ -100,10 +124,20 @@ is instrumental and kept.
 - At 10 s the storm has few frames, so this is a test of the method. The burst list
   that counts is the native 0.25 s one.
 
+![](../figures/active/deepdive_first_frame/05_counts_per_frame.png)
+
+`05_counts_per_frame.png`: channels with a burst frame at each time step, before
+(80 frames) and after (18) the threshold change.
+- **Before:** the old threshold marked 1 to 11 channels in nearly every frame of the
+  storm.
+- **After:** at most one channel per frame after the first frame.
+- **Why so few is expected:** at 10 s, type I bursts (about a second long) are
+  averaged away, so few should remain. Whether the threshold hides the storm's bursts
+  can only be judged at 0.25 s. The same counts will be shown for the native run.
+
 ## Open
 
 - **Cause:** why the first frame is twice as bright and unpolarised is not
   confirmed. The P-AIRCARS logs of the first time chunk would show it.
-- **The rule at 0.25 s:** the mark covers the first 12 s, which is 48 native frames.
-  The 0.25 s maps will show how many frames are actually affected; the rule will be
-  narrowed then.
+- **At 0.25 s:** every frame in the first 12 s (48 native frames) gets the measured
+  test. Only frames that fail are labelled, so a real burst at the scan start stays.

@@ -148,7 +148,11 @@ bursts:
   sigma: 5.0              # a burst frame is above the background by > sigma x max(off-Sun noise, scatter)
   min_rise: 0.2           # ... and by > 20 % of the background (a storm varies far more than the noise)
   gap_frames: 1           # gaps of up to this many frames are closed
-  first_frame_s: 12.0     # frames within this of the scan's first frame: "first frame (F12)", origin instrumental
+  first_frame_s: 12.0     # frames within this of the scan start get the first-frame test (qs/bursts.py):
+  ff_jump: 1.5            #   fails if the median over channels of T_B / later frames >= this
+  ff_vi_min: 0.3          #   and, in the burst's channel, |V/I| < ff_vi_drop x its median (median >= ff_vi_min)
+  ff_vi_drop: 0.3
+  ff_rms: 3.0             #   or the off-disk rms >= ff_rms x its median
   low_dr_frac: 0.2        # frames below this x the channel's median peak/off-disk rms: noted "low dynamic range"
   min_frames: 1
   confirm_df_mhz: 5.0     # solar when also seen in a channel this far away ...

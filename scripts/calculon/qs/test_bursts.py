@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 
-def write_map(path: Path, mhz: float, t: dt.datetime, peak_jy: float, rng) -> None:
+def write_map(path: Path, mhz: float, t: dt.datetime, peak_jy: float, rng, burst_jy: float = 0.0, burst_v: float = 0.9) -> None:
     from astropy.io import fits
     n, cell = 100, 60.0
     d = rng.normal(0, 0.05, (4, n, n))
@@ -25,8 +25,8 @@ def write_map(path: Path, mhz: float, t: dt.datetime, peak_jy: float, rng) -> No
     disk = np.hypot(xx - 50, yy - 50) * cell <= 960
     d[0][disk] += 1.0
     src = np.exp(-(((xx - 60) ** 2 + (yy - 45) ** 2) / 4.0))
-    d[0] += peak_jy * src
-    d[3] += 0.9 * peak_jy * src
+    d[0] += (peak_jy + burst_jy) * src
+    d[3] += (0.9 * peak_jy + burst_v * burst_jy) * src
     h = fits.Header()
     h.update(CRPIX1=51, CRPIX2=51, CDELT1=cell, CDELT2=cell, CRVAL1=0.0, CRVAL2=0.0, RSUN_OBS=960.0,
              BMAJ=180 / 3600, BMIN=150 / 3600, BPA=0.0, **{"DATE-OBS": t.isoformat()})
@@ -45,9 +45,13 @@ def make_day(base: Path, step: float, bursts: dict[float, list[tuple[float, floa
         for i in range(int(30 / step)):
             s = i * step
             t = t0 + dt.timedelta(seconds=s)
-            jy = 5.0 + sum(a for b0, b1, a in bursts.get(mhz, []) if b0 <= s <= b1)
+            hit = [b for b in bursts.get(mhz, []) if b[0] <= s <= b[1]]
+            jy = sum(b[2] for b in hit)
+            v = hit[0][3] if hit and len(hit[0]) > 3 else 0.9
+            if hit and v != 0.9:        # unpolarised jump: V of the storm is lost too
+                v = -0.9 * 5.0 / jy
             f = out / f"img_time_{t:%Y%m%d%H%M%S}.{int(t.microsecond / 1e5)}_freq_{mhz}_HPC.fits"
-            write_map(f, mhz, t, jy, rng)
+            write_map(f, mhz, t, 5.0, rng, jy, v)
             files[pair].append(f)
     return files
 
@@ -91,11 +95,16 @@ def main() -> int:
     assert any(r["burst_id"] == old_a and r["status"] == "split" for r in allrows), allrows
     assert (root / "bursts.csv").exists()
 
-    # 5. a burst in the first frame of the scan in every channel: instrumental (first frame, F12), kept
+    # 5a. a real (polarised) burst at the scan start, normal noise: passes the first-frame test,
+    #     stays solar, noted "scan start"
     rows5, _ = run(0.5, {129.28: [(0, 0.5, 60)], 162.56: [(0, 0.5, 60)], 192.0: [(0, 0.5, 60)]}, "d")
     first = [r for r in rows5 if r["t_start"].endswith("04:00:04.00")]
+    assert len(first) == 3 and all(r["origin"] == "solar" and "scan start" in r["note"] for r in first), rows5
+    # 5b. every channel jumps together at the scan start and V/I collapses (26 Nov 2024): instrumental, kept
+    rows6, _ = run(0.5, {129.28: [(0, 0.5, 10, 0)], 162.56: [(0, 0.5, 10, 0)], 192.0: [(0, 0.5, 10, 0)]}, "e")
+    first = [r for r in rows6 if r["t_start"].endswith("04:00:04.00")]
     assert len(first) == 3 and all(r["origin"] == "instrumental" and r["origin_test"] == "first frame (F12)"
-                                   for r in first), rows5
+                                   for r in first), rows6
     print(f"ALL BURSTS TESTS PASSED ({tmp})")
     return 0
 

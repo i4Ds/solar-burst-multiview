@@ -24,12 +24,16 @@ one in the same channel keeps the old ID; several new bursts inside one old one
 each get an ID with split_from = the old ID; old bursts not found again stay,
 status gone.
 
-Frame marks (the frame test K7 of fix F12 is not written yet; 26 Nov 2024 deep dive,
-30 Dec 2026): frames that start within first_frame_s of the scan's first frame are
-marked "first frame (F12)". On 26 Nov 2024 that frame was twice as bright as the next
-in every channel at once, with V/I near 0 where the storm is about 100 % circular: a
-burst whose peak is in such a frame gets origin "instrumental", origin_test
-"first frame (F12)", and stays in the list. Frames whose peak/off-disk rms is below
+First-frame test (stands in for the frame test K7 of fix F12, not written yet; 26 Nov
+2024 deep dive, 30 Dec 2026). Each frame within first_frame_s of the scan start is
+measured. It fails when (a) the median over all channels of its T_B / the median T_B
+of the frames after the window is >= ff_jump (the channels jump together; on 26 Nov
+2024 the median was 2.0, with 17 of 24 channels above 1.5),
+and (b) in the burst's own channel either V/I collapses (|V/I| < ff_vi_drop x the
+channel's median |V/I|, where that median is >= ff_vi_min) or the off-disk rms is
+>= ff_rms x the channel's median. A burst whose peak frame fails gets origin
+"instrumental", origin_test "first frame (F12)", and stays in the list. An early burst
+whose frame passes keeps its origin, noted "scan start". Frames whose peak/off-disk rms is below
 low_dr_frac x the channel's median are noted "low dynamic range" (origin unchanged).
 
 origin: "solar" when the burst is seen within confirm_dt_s in a channel at least
@@ -55,7 +59,8 @@ import numpy as np
 from qs.common import git_commit, read_json, recipe, write_json
 
 DEFAULTS = {"flux_radius_rsun": 2.0, "off_sun_rsun": 2.5, "background_s": 15.0, "sigma": 5.0, "min_rise": 0.2,
-            "first_frame_s": 12.0, "low_dr_frac": 0.2,
+            "first_frame_s": 12.0, "low_dr_frac": 0.2, "ff_jump": 1.5,
+            "ff_vi_min": 0.3, "ff_vi_drop": 0.3, "ff_rms": 3.0,
             "gap_frames": 1, "min_frames": 1, "confirm_df_mhz": 5.0, "confirm_dt_s": 1.0}
 FIELDS = ["burst_id", "event_id", "obsid", "t_start", "t_peak", "t_end", "duration_s", "n_frames",
           "freq_mhz", "pair", "tb_peak_mk", "flux_sfu", "snr", "vi", "qi", "ui", "x_arcsec", "y_arcsec",
@@ -165,7 +170,8 @@ def detect(fr: list[dict], c: dict) -> tuple[list[dict], dict]:
                     "snr": round(float((f["tb_mk"] - bg[k]) / scale), 1) if scale > 0 else None,
                     "vi": round(f["vi"], 3), "qi": round(f["qi"], 3), "ui": round(f["ui"], 3),
                     "x_arcsec": round(f["x"]), "y_arcsec": round(f["y"]), "dt_s": step,
-                    "products": f["file"], "_first": bool(t[k] < c["first_frame_s"]), "_low_dr": bool(low[k])})
+                    "products": f["file"], "_early": bool(t[k] < c["first_frame_s"]), "_low_dr": bool(low[k]),
+                    "_tkey": round(t[k], 1)})
     return out, {"t": t, "tb": tb, "bg": bg, "noise_mk": noise, "scale_mk": scale, "step": step,
                  "t0": fr[0]["t"].isoformat()}
 
@@ -208,10 +214,42 @@ def assign_ids(obsid: str, new: list[dict], old: list[dict], run: str) -> list[d
     return gone
 
 
+def first_frame_test(chans: dict[str, list[dict]], c: dict) -> dict:
+    """{mhz: {t_rel (0.1 s): {"jump", "vi_drop", "rms_high", "fail"}}} for the frames within
+    first_frame_s of each channel's first frame (see module doc)."""
+    per, jumps = {}, {}
+    for m, fr in chans.items():
+        t = np.array([(f["t"] - fr[0]["t"]).total_seconds() for f in fr])
+        tb = np.array([f["tb_mk"] for f in fr])
+        after = tb[(t >= c["first_frame_s"]) & (t < 3 * c["first_frame_s"])]
+        ref = float(np.nanmedian(after)) if after.size else np.nan
+        vi = np.array([abs(f["vi"]) for f in fr])
+        rms = np.array([f["noise_mk"] for f in fr])
+        mvi, mrms = float(np.nanmedian(vi)), float(np.nanmedian(rms))
+        per[m] = {}
+        for i in np.flatnonzero(t < c["first_frame_s"]):
+            k = round(float(t[i]), 1)
+            j = bool(ref > 0 and tb[i] >= c["ff_jump"] * ref)
+            per[m][k] = {"jump": j, "ratio": round(float(tb[i] / ref), 2) if ref > 0 else None,
+                         "vi_drop": bool(mvi >= c["ff_vi_min"] and vi[i] < c["ff_vi_drop"] * mvi),
+                         "rms_high": bool(mrms > 0 and rms[i] >= c["ff_rms"] * mrms),
+                         "vi": round(float(vi[i]), 3), "vi_median": round(mvi, 3),
+                         "rms_over_median": round(float(rms[i] / mrms), 2) if mrms > 0 else None}
+            if ref > 0:
+                jumps.setdefault(k, []).append(float(tb[i] / ref))
+    together = {k: bool(np.median(v) >= c["ff_jump"]) for k, v in jumps.items()}
+    for m in per:
+        for k, x in per[m].items():
+            x["all_jump"] = together.get(k, False)
+            x["median_ratio"] = round(float(np.median(jumps[k])), 2) if k in jumps else None
+            x["fail"] = bool(x["all_jump"] and (x["vi_drop"] or x["rms_high"]))
+    return per
+
+
 def classify(bursts: list[dict], c: dict) -> None:
     """origin and event_id across channels."""
     for b in bursts:
-        if b.get("_first"):
+        if b.get("_first"):     # the first-frame test failed (first_frame_test)
             b["origin"], b["origin_test"] = "instrumental", "first frame (F12)"
             b["note"] = "peak in the first frame of the scan"
             continue
@@ -246,7 +284,7 @@ def day(root: Path, obsid: str) -> list[dict]:
     out = root / obsid / "bursts"
     out.mkdir(parents=True, exist_ok=True)
     run = f"{recipe().get('tag_prefix', 'qs')}{recipe()['version']} {git_commit()}"
-    new, curves = [], {}
+    new, curves, chans = [], {}, {}
     for pair in sorted(d.get("pairs") or {}, key=lambda s: int(s.split("-")[0])):
         per: dict[float, list] = {}
         for f in _hpc_maps(obsid, pair, d["datedir"]):
@@ -255,12 +293,19 @@ def day(root: Path, obsid: str) -> list[dict]:
                 per.setdefault(r["mhz"], []).append(r)
         for mhz, fr in per.items():
             fr.sort(key=lambda x: x["t"])
+            chans[f"{mhz:.2f}"] = fr
             bs, lc = detect(fr, c)
             for b in bs:
                 b["pair"] = pair
             new += bs
             curves[f"{mhz:.2f}"] = lc
+    ff = first_frame_test(chans, c)
+    for b in new:
+        b["_first"] = bool(b.get("_early") and ff.get(f"{b['freq_mhz']:.2f}", {}).get(b["_tkey"], {}).get("fail"))
     classify(new, c)
+    for b in new:
+        if b.get("_early") and not b["_first"]:
+            b["note"] = (b["note"] + "; " if b.get("note") else "") + "scan start"
     old = list(csv.DictReader(open(out / "bursts.csv"))) if (out / "bursts.csv").exists() else []
     gone = assign_ids(obsid, new, old, run)
     rows = []
@@ -284,7 +329,8 @@ def day(root: Path, obsid: str) -> list[dict]:
     write_json(out / "bursts.json", {"obsid": obsid, "made": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
                                      "code_commit": git_commit(), "settings": c, "channels": len(curves),
                                      "bursts": len(ok), "solar": sum(r["origin"] == "solar" for r in ok),
-                                     "events": len({r["event_id"] for r in ok}), "gone": len(rows) - len(ok)})
+                                     "events": len({r["event_id"] for r in ok}), "gone": len(rows) - len(ok),
+                                     "first_frame_test": {m: {str(k): v for k, v in x.items()} for m, x in ff.items()}})
     print(f"BURSTS {obsid}: {len(ok)} bursts in {len(curves)} channels, "
           f"{sum(r['origin'] == 'solar' for r in ok)} solar, {len({r['event_id'] for r in ok})} events")
     catalogue(root)
