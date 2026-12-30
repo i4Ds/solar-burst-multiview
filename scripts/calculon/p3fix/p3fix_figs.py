@@ -24,7 +24,7 @@ sys.argv = _argv
 
 LOCAL, P3, OUT = sys.argv[1:4]
 OBS = "1443844816"
-CHS = ["69", "120", "177", "210"]
+CHS = ["69", "120", "177"]   # 268.72 MHz runs cancelled (budget; channel bad on both days)
 COLS = [("ref", "calibrator only, matched by tile name\n(WSClean, step 5)"),
         ("orig", "P-AIRCARS original run\n(26 Dec 2026)"),
         ("control", "P-AIRCARS rerun, unchanged\n(control)"),
@@ -56,11 +56,18 @@ def main():
             img, hd, ext, cdelt = F.load_img(p, sun)
             tb = F.tb_mk(img, hd, inf["mhz"])
             tot, comp, _ = F.measures(img, hd, ext, cdelt, inf["mhz"])
+            vi = np.nan
+            if v != "ref":
+                from astropy.io import fits as _f
+                cube = np.squeeze(_f.getdata(p)).astype(float)
+                if cube.ndim == 3 and cube.shape[0] == 4:
+                    iy, ix = np.unravel_index(np.nanargmax(cube[0]), cube[0].shape)
+                    vi = float(cube[3, iy, ix] / cube[0, iy, ix])
             rows.append(dict(ch=ch, mhz=inf["mhz"], variant=v, peak_mk=float(np.nanmax(tb)),
-                             flux_ratio=float(tot / F.disk_flux_jy(inf["mhz"])), in3=float(comp)))
+                             flux_ratio=float(tot / F.disk_flux_jy(inf["mhz"])), in3=float(comp), v_over_i=vi))
             a.imshow(tb, origin="lower", extent=ext, cmap="jet", vmin=0, vmax=np.nanpercentile(tb, 99.9))
             a.text(0.03, 0.95, f"peak {np.nanmax(tb):.1f} MK\nflux {tot / F.disk_flux_jy(inf['mhz']):.2f} × 1 MK disk\n"
-                   f"in 3′: {comp:.0%}", transform=a.transAxes, va="top", fontsize=7.5, color="w",
+                   f"in 3′: {comp:.0%}" + (f"\nV/I at peak {vi:+.2f}" if np.isfinite(vi) else ""), transform=a.transAxes, va="top", fontsize=7.5, color="w",
                    bbox=dict(fc="0.3", alpha=.6, lw=0))
             for rr in (960, 1920):
                 a.add_patch(plt.Circle((0, 0), rr, fill=False, color="w", lw=.7))

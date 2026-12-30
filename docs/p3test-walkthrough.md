@@ -1,6 +1,7 @@
 # Does P-AIRCARS work on Phase III data? A step-by-step test
 
 Test run 30 December 2026. Two Phase III noon scans, one 10 s frame each, four channels.
+Step 7 (P-AIRCARS rerun with one change) added 31 December 2026.
 
 - **21 November 2024** (1416196816): P-AIRCARS gives a normal quiet disk.
 - **7 October 2025** (1443844816): P-AIRCARS puts the flux into one small spot.
@@ -19,8 +20,9 @@ show the quiet disk and one bright source at the west limb. Two things then go w
    self-calibration gains turns the disk into one or two spots. At 153.5 MHz
    58 % of the flux ends up within 3′ of the peak, against 13 % before (step 5 and 6).
 
-Whether problem 2 is caused by problem 1 is **not confirmed**. That needs a P-AIRCARS run
-with the calibrator tables matched by tile name (next step, below).
+**Problem 1 causes problem 2** (step 7). A P-AIRCARS run with one change, the calibrator
+tables matched by tile name, gives the disk back at 88, 154 and 226 MHz. The same run without
+the change gives the spots again.
 
 On 21 November 2024 every tile matches, and all methods give the same disk.
 268.72 MHz is bad on both days even before self-calibration, so that channel has a
@@ -196,23 +198,68 @@ into a spot.
 
 ---
 
+## Step 7. P-AIRCARS rerun with the calibrator matched by tile name
+
+![](../figures/quiet2015/p3test/s7_paircars_byname.png)
+
+Two new P-AIRCARS runs of 7 October 2025, same settings, same data. One change between them:
+
+- **Control:** P-AIRCARS as it is.
+- **Matched by tile name:** before `applycal`, the calibrator tables are renumbered by
+  tile name into the order of the Sun scan. The 72 calibrator tiles not in the Sun scan
+  are dropped. 256 rows become 184.
+
+First column: the calibrator-only map of step 5. Second: the original run of 26 December.
+All maps show the first 10 s frame, 04:00:03 UT, Stokes I.
+
+| MHz | Run | Peak (MK) | Flux / 1 MK disk | in 3′ | V/I at brightest point |
+|---|---|---|---|---|---|
+| 88.2 | original | 13.2 | 0.65 | 25 % | −0.78 |
+| 88.2 | control | 14.2 | 0.64 | 26 % | −0.79 |
+| 88.2 | **matched by name** | 12.2 | 0.90 | **17 %** | −0.81 |
+| 153.5 | original | 95.8 | 1.22 | 49 % | −0.97 |
+| 153.5 | control | 90.7 | 1.18 | 49 % | −0.96 |
+| 153.5 | **matched by name** | 24.3 | 0.80 | **21 %** | −0.98 |
+| 226.5 | original | 49.3 | 0.49 | 22 % | +0.02 |
+| 226.5 | control | 48.2 | 0.50 | 22 % | +0.04 |
+| 226.5 | **matched by name** | 9.4 | 0.64 | **6 %** | −0.00 |
+
+What the figure shows:
+
+- Control repeats the original run: the same spots, the same numbers. The rerun is fair.
+- Matched by name, the quiet disk comes back at all three frequencies, with the west-limb
+  source in the place where the calibrator-only map has it.
+- At 88 MHz the source no longer sits near disk centre. It is back at the west limb.
+- The restoring beam is the same in both runs (e.g. 153.5 MHz: 137″×86″ vs 132″×98″).
+  The smoother disk comes from the calibration, not from the imaging.
+- The limb source is strongly circularly polarised at 88 and 154 MHz (V/I −0.8 and −0.97)
+  in every run, and |V/I| stays below 1. That fits a noise-storm source, a solar feature
+  (not confirmed). At 226 MHz the brightest point is unpolarised.
+- The share within 3′ is still higher than in the calibrator-only map at 88 and 154 MHz
+  (17 vs 11 %, 21 vs 13 %). Self-calibration still sharpens the limb source somewhat.
+
+The first try of this run failed on 30 December: my patch crashed before applying anything
+(a file-name type error). After the fix, the logs show the renumbered tables in use.
+
+---
+
 ## What this means
 
 - P-AIRCARS works on Phase III data when the Sun and calibrator scans use the same tiles
   (21 Nov 2024).
 - It fails on 7 Oct 2025, where they do not. Found in the code and seen in the data:
   56 tiles get another tile's calibrator solution.
-- Self-calibration then collapses the disk into the bright limb source. That self-calibration
-  goes wrong **because of** the wrong tiles is **not confirmed**. It could also be that
-  self-calibration with a bright compact source fails on its own.
+- Self-calibration then collapses the disk into the bright limb source. With the tiles
+  matched by name it does not (step 7). The wrong tiles are the cause.
 - 268.72 MHz is bad on both days before any self-calibration (cause not confirmed).
 
 ## Next step
 
-One P-AIRCARS run of 7 October 2025, with one change: calibrator tables renumbered by
-tile name before they are applied. If the disk comes back, the tile mismatch is the cause,
-and the fix is a check in P-AIRCARS (draft for upstream, after André's review). If it does
-not, self-calibration itself needs a closer look.
+- The days where the Sun and calibrator tiles differ need the name matching:
+  7 Oct, 27 Dec 2025 and 13 Jun 2026 (order checked), and the July 2025 days
+  (152 vs 224 tiles, order not checked). Rerun them with `PAIRCARS_MATCH_ANT_NAMES=1`.
+- A P-AIRCARS change for upstream (match by name, or at least stop when names differ):
+  draft only after André's review.
 
 ## Open questions
 
@@ -230,4 +277,6 @@ not, self-calibration itself needs a closer look.
 | Figures | `scripts/calculon/p3test/p3test_figs.py` |
 | Results on calculon | `/scratch/andre_csillaghy/qs-cmp/p3test/<obsid>_ch<ch>/` |
 | P-AIRCARS apply step | `paircars/pipeline/do_apply_basiccal.py` (`applycal` with the calibrator table) |
+| Step 7 runs | `scripts/calculon/p3fix/` (`p3fix.sbatch`, `p3fix.py`, `p3fix_figs.py`) |
+| Name matching in P-AIRCARS | calculon clone, `match_caltable_antennas()` in `do_apply_basiccal.py`, commits `7c6e67db4`, `9c7890c5c`; see `docs/paircars-upstream.md` §7 |
 | Images | WSClean, Briggs 0, Stokes I, auto-mask 5, multiscale, phase-shifted to the Sun |

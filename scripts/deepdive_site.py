@@ -32,9 +32,10 @@ DIVES = [
      "Does P-AIRCARS work on Phase III data? (21 Nov 2024, 7 Oct 2025)", ["1416196816", "1443844816"],
      "Calibrated with the calibrator alone, 7 October 2025 shows the quiet disk plus one limb source. "
      "P-AIRCARS applies calibrator solutions by antenna number, and the Sun scan (184 tiles) and calibrator "
-     "(256) are numbered differently: 56 tiles get another tile's solution. Its self-calibration then keeps "
-     "only the limb source. Whether the first causes the second is not confirmed. 21 November 2024, same "
-     "tiles in both scans, works."),
+     "(256) are numbered differently: 56 tiles get another tile's solution, and self-calibration then keeps "
+     "only the limb source. A P-AIRCARS rerun with the calibrator tables matched by tile name gives the disk "
+     "back at 88, 154 and 226 MHz (share within 3 arcmin of the peak 49 % -> 21 % at 153.5 MHz). "
+     "21 November 2024, same tiles in both scans, works."),
     ("storm-days", "deepdive-storm-days.md", "Noise-storm days: solar or instrumental test failures",
      ["1416628816", "1418529616", "1111376776"],
      "Most failures on 18 Dec 2024 and 26 Mar 2015 are instrumental: broken maps at 239-289 MHz, low dynamic "
