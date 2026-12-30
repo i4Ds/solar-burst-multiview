@@ -6,7 +6,8 @@ Written 30 Dec 2026. All figures made 30 Dec 2026.
 
 We received 672 P-AIRCARS maps of the 1 Dec 2015 Sun observation (1132976944), made on
 another machine: 24 frequencies × 28 frames of 10 s, full Stokes, primary-beam corrected.
-We compared every frame with the same frame of our own run, which is calibrated on Cen A.
+Both runs are calibrated on Cen A (confirmed by the other machine's user, 30 Dec 2026).
+We compared every frame with the same frame of our own run.
 
 - **Stokes I agrees.** From 88 to 241 MHz the two differ by about 3 % or less. The maps look the same.
 - **The lowest pair differs most:** −10 % at 79.36 MHz, +11 % at 80.64 MHz.
@@ -28,7 +29,7 @@ frames. Band: range over the frames. Second panel: their value divided by ours.*
 | Frames | 28 of 10 s per frequency, 672 in all | 28 of 10 s (21–22 at 239–241 MHz), 659 in all |
 | First frame starts | 03:48:56.0 | 03:48:54.5 |
 | Imaging | wsclean 3.3, 240 × 240 pixels of 81″, Briggs 0 | same, plus a Tukey taper of 128 |
-| Calibrator | not written in the file headers | Cen A (1132966928, 01:02 UT) |
+| Calibrator | Cen A (confirmed by its user; not written in the headers) | Cen A (1132966928, 01:02 UT) |
 | P-AIRCARS version | not written in the file headers | upstream ddd88cb plus our patches |
 | Where | two zip files from a shared Drive folder | calculon, run `qs2_1132976944_ch*` (the gallery run) |
 
@@ -142,19 +143,19 @@ after it. In the shaded range the I peak is the noise storm; below it, the disk 
 - Their run and ours give the same Stokes I map of the quiet Sun, within about 3 % at 88–241 MHz.
 - Their polarisation maps are less noisy than ours below 180 MHz.
 - Their run has the same storm polarisation error at 216–241 MHz that our run had before 25 Dec.
-  Their 196–241 MHz polarisation should not be used as it is.
+  Both runs use the same Cen A scan, so the same fix applies: set the cross-hand phase to −11.3°
+  and rerun 196–241 MHz. Until then their 196–241 MHz polarisation should not be used.
 
 ## Not confirmed
 
-- **That their run used Cen A.** The headers do not say. The matching phase error points to it.
 - **Why their Q, U, V noise is lower.** Possible reasons: different flagging, a different
   P-AIRCARS version, or our Tukey taper. None is tested.
 - **Why 79–81 MHz differs by ±10 %.** Probably the bandpass at the band edge. Not tested.
 
 ## Open questions
 
-- Which calibrator, P-AIRCARS version and options did their run use? With the P-AIRCARS log or
-  input file we could check the points above.
+- Which P-AIRCARS version and options did their run use? With the P-AIRCARS log or input file
+  we could check the points above.
 - Why does our rerun have only 21–22 frames at 239–241 MHz instead of 28?
 
 ## Where it is in the code
