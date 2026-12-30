@@ -2,7 +2,7 @@
 
 Quiet-Sun observation, calibrated on Cen A (1093159024, observed 3.0 h after the Sun)
 and then self-calibrated by P-AIRCARS (quiet-Sun pipeline, recipe v2). This report
-follows [deep-dive-template.md](deep-dive-template.md). Every finding is marked
+follows the deep-dive template (docs/deep-dive-template.md). Every finding is marked
 **solar** (comes from the Sun, always kept) or **instrumental** (calibration, receiver,
 software), with the evidence.
 
@@ -13,17 +13,58 @@ Maps use the quiet-Sun colour table (jet, 0–1.6 MK); brighter sources saturate
 
 ## Summary
 
-| Finding | Solar or instrumental | Evidence (figure) |
-|---|---|---|
-| Compact source at the west limb (+1150″, +80″), 2.5–17 MK, varying every 10 s | **solar** (noise storm over an active region; type not confirmed) | same place in all 24 channels and at all times; brightness rises with frequency (maps, brightness over time) |
-| Bursts at 04:17:55–04:19:05 below 100 MHz and 04:19:55 at 150–240 MHz | **solar** | in all bands at once; short (brightness over time, fine structure) |
-| 79–99 MHz were missing | **software** (P-AIRCARS `calc_uvtaper` crash), fixed | uv histogram (uv-taper figure); imaged after the patch |
-| 217.59 MHz 13–18 % fainter than 216.31 MHz on the quiet disk, whole scan | **instrumental**: made by the leakage (polarisation) correction | ratio below the quiet-Sun range in all 28 maps, also with the noise storm cut out (pair ratio); 0.99 without the leakage correction, 0.90 with it (step by step, section 10) |
-| 79.36 MHz disk dims by 25 % during the low-frequency burst | probably **instrumental**, triggered by the solar burst; not confirmed | 80.64 MHz, 1.28 MHz away, does not dim (80 MHz maps) |
-| Maps at 178–216 MHz smoother after the 04:19:55 burst | probably **instrumental** (processing after the burst); not confirmed | only the 3 bands where the burst was brightest, from the burst on (fine structure, all bands) |
-| 178/179 MHz ratio 1.05–1.17 in the whole map | **solar** (noise storm) | 1.00–1.05 on the quiet disk, inside the range (pair ratio) |
-| 132 MHz: cross-hand phase not smooth, circular polarisation turned into linear | **instrumental** | Cen A bandpass jumps at the last fine channel (Cen A bandpass); Q/U follow V (QA) |
-| 97/99 MHz: circular polarisation turned into linear on the noise storm | **instrumental** | Q/U follow V at 20–27° (QA) |
+Each finding with the figure that shows it. The sections below have all the steps.
+
+**1. Compact source at the west limb (+1150″, +80″), 2.5–17 MK, varying every 10 s. Solar**
+(a noise storm over an active region; type not confirmed). Same place in all 24 channels
+and at all times; it gets brighter with frequency.
+
+![All 24 channels, mean of the scan](../figures/quiet2014/aug27_dd/results/maps_all_channels.svg)
+
+**2. Bursts at 04:17:55–04:19:05 below 100 MHz and at 04:19:55 at 150–240 MHz. Solar.**
+In all bands at once, and short.
+
+![Compact source and disk over time](../figures/quiet2014/aug27_dd/results/brightness_over_time.svg)
+
+**3. 79–99 MHz were missing. Software** (P-AIRCARS `calc_uvtaper` crash), fixed: below
+100 MHz no uv bin falls below 1 %, which the code did not expect. Imaged after the patch.
+
+![uv histograms per pair](../figures/quiet2014/aug27_dd/results/uvtaper_low_bands.svg)
+
+**4. 217.60 MHz is 13–18 % fainter than 216.31 MHz on the quiet disk, all scan.
+Instrumental: the leakage (polarisation) correction makes it.** Ratio 0.99 without the
+leakage correction, 0.90 with it; every earlier step agrees within 5 %.
+
+![Ratio of the two channels after each step](../figures/quiet2014/aug27_dd/nb/pair_ratio_by_step.svg)
+
+![Pair ratio, whole map and quiet disk only](../figures/quiet2014/aug27_dd/results/channel_ratio_quiet_vs_all.svg)
+
+**5. The 79.36 MHz disk dims by 25 % during the low-frequency burst. Probably
+instrumental**, triggered by the solar burst; not confirmed. 80.64 MHz, 1.28 MHz away,
+does not dim.
+
+![79.36 and 80.64 MHz maps and their ratio around the burst](../figures/quiet2014/aug27_dd/results/burst_80MHz.svg)
+
+**6. Maps at 178–216 MHz smoother after the 04:19:55 burst. Probably instrumental**
+(processing after the burst); not confirmed. Only in the 3 bands where the burst was
+brightest, from the burst on.
+
+![Fine structure and disk level, every band](../figures/quiet2014/aug27_dd/results/fine_structure_all_bands.svg)
+
+**7. 178/179 MHz ratio 1.05–1.17 over the whole map. Solar** (the noise storm): on the
+quiet disk it is 1.00–1.05, inside the range (figure of finding 4, right panel, 178 MHz).
+
+**8. 132 MHz: cross-hand phase not smooth, circular polarisation turned into linear.
+Instrumental.** The Cen A bandpass jumps at the last fine channel; Q/U follow V.
+
+![Cen A bandpass per tile and fine channel](../figures/quiet2014/aug27_dd/pipeline/20_pc_bcal.svg)
+
+![Quality checks per band](../figures/quiet2014/aug27_dd/results/qa_verdicts.svg)
+
+**9. 97/99 MHz: circular polarisation turned into linear on the noise storm.
+Instrumental.** Q/U follow V at 20–27° (limit 20°), and 98.56 MHz has no leakage table.
+
+![Quality-check values per map](../figures/quiet2014/aug27_dd/results/qa_values.svg)
 
 ## 1. Which channel pairs were imaged
 
@@ -72,6 +113,8 @@ Below 150 MHz the gains stay near 1. From 160 MHz up their amplitudes scatter be
 (section 10) shows these gains treat both channels alike; they are not the cause of the
 217 MHz deficit.
 
+![Self-calibration at 216/217 MHz: flux, gains, bandpass](../figures/quiet2014/aug27_dd/nb/16_selfcal_rounds_flux_gains.svg)
+
 ## 5. The maps
 
 ![All 24 channels, mean of the scan](../figures/quiet2014/aug27_dd/results/maps_all_channels.svg)
@@ -95,7 +138,9 @@ Below 150 MHz the gains stay near 1. From 160 MHz up their amplitudes scatter be
 - The compact source changes from map to map in every band, with the burst spikes
   (**solar**).
 - The disk is steady except at 79 MHz, where it dips from 0.8 to 0.6 MK at
-  04:18:30–04:19:20, while the compact source flares (section 8).
+  04:18:30–04:19:20, while the compact source flares (section 8):
+
+![79.36 and 80.64 MHz around the burst](../figures/quiet2014/aug27_dd/results/burst_80MHz.svg)
 
 ![Fine structure and disk level, every band](../figures/quiet2014/aug27_dd/results/fine_structure_all_bands.svg)
 
@@ -124,11 +169,16 @@ noise storm can.
 - **Quiet disk only (right):** each map is cut at its disk level first, so the compact
   source adds almost nothing. All pairs are in range except:
   - **216/217 MHz: 0.82–0.87 in all 28 maps.** A scale on one channel. **Instrumental**:
-    the leakage correction makes it (section 10).
+    the leakage correction makes it (section 10):
+
+    ![Ratio after each step](../figures/quiet2014/aug27_dd/nb/pair_ratio_by_step.svg)
+
     It rises slowly over the scan and has no step at the burst. (Before the clipping I
     reported a drop after the burst; that came from the noise storm.)
   - **79/81 MHz: up to 1.27 at 04:17:55–04:19:05**, during the low-frequency burst
-    (section 8).
+    (section 8):
+
+    ![79.36 and 80.64 MHz around the burst](../figures/quiet2014/aug27_dd/results/burst_80MHz.svg)
 
 ![Ratio map and spectrum](../figures/quiet2014/aug27_dd/results/channel_ratio.svg)
 
@@ -179,6 +229,8 @@ At 132 MHz the failing cross-hand phase, the jump in the bandpass's last fine ch
 (section 3) and the polarisation conversion point to the same calibration step. Not
 confirmed.
 
+![Cen A bandpass per tile and fine channel](../figures/quiet2014/aug27_dd/pipeline/20_pc_bcal.svg)
+
 ## 10. Step by step through the calibration at 216/217 MHz
 
 To find where 217.59 MHz loses its flux, P-AIRCARS was rerun on this pair alone with
@@ -200,6 +252,8 @@ The notebook reproduces the pipeline: same bandpass, same Sun flux after Cen A (
 
 (Fluxes within 2 solar radii, noise storm included; the quiet-disk ratio of the scan maps
 in section 7 is 0.82–0.87.)
+
+![Pair ratio, whole map and quiet disk only](../figures/quiet2014/aug27_dd/results/channel_ratio_quiet_vs_all.svg)
 
 **Result: the leakage correction makes the deficit. Instrumental.** Up to and including
 both self-calibrations, the two channels agree within ±5 %. The leakage correction (the
@@ -223,7 +277,9 @@ the uncertainty larger than the value.
 After the leakage correction, Q at 217.60 MHz still has a ring around the noise-storm
 source (peak 182 Jy/beam, 70 at 216.31 MHz). The leakage is not removed cleanly there.
 This fits the quality test that finds circular polarisation turned into linear in 12
-maps of this pair (section 9).
+maps of this pair (section 9):
+
+![Quality-check values per map](../figures/quiet2014/aug27_dd/results/qa_values.svg)
 
 ![Polarisation self-calibration, every round](../figures/quiet2014/aug27_dd/nb/19_polarisation_rounds_flux_leakage.svg)
 
@@ -232,9 +288,14 @@ Over the polarisation rounds both channels lose flux (51 → 44 kJy and 50 → 4
 is 10 % at 216.31 MHz and 5 % at 217.60 MHz.
 
 The same happened on 17 September 2014 at 177.91/179.20 MHz, in the other direction
-(there the leakage table made one channel 1.5 times brighter; see
-[the 17 September deep dive](deepdive-sep17-2014.md)). So this is a pattern of the leakage
-step, not of this day.
+(there the leakage table made one channel 1.5 times brighter). So this is a pattern of
+the leakage step, not of this day. The 17 September result, ratio after each step:
+
+![17 September 2014: ratio of the two channels after each step](../figures/quiet2014/sep17_wt/nb/B9_1.svg)
+
+and its final images with and without the leakage correction:
+
+![17 September 2014: final images with and without the leakage correction](../figures/quiet2014/sep17_wt/nb/B8_6_1.svg)
 
 Why the fit goes wrong at 217.60 MHz is **not confirmed**. Possible: the leakage is fitted
 on a source that is itself varying and partly polarised (the noise storm), and the fit has
@@ -314,8 +375,8 @@ Rerun with it flagged, the storm keeps its light curve and V/I; levels move by �
 
 ## Open
 
-- Why the leakage fit goes wrong at 217.60 MHz (section 10). Test: one leakage table for
-  both channels, or none.
+- Why the leakage fit goes wrong at 217.60 MHz (section 10). Test running: one leakage
+  table for both channels.
 - Why the maps of 178–216 MHz become smoother after the 04:19:55 burst.
 - Why the 79.36 MHz disk dims during the low-frequency burst.
 - 132 MHz: the bandpass's last fine channel, the cross-hand phase and the polarisation
