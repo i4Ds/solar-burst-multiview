@@ -11,7 +11,8 @@ Per channel (frequency as written in the map's file name, from P-AIRCARS):
                 (Rayleigh-Jeans with the map's beam), V/I Q/I U/I there, its position,
                 and the off-Sun noise (rms beyond off_sun_rsun) as T_B.
   background    running median over background_s.
-  burst         consecutive frames above the background by more than sigma x the
+  burst         consecutive frames, in the brightest point or in the source's total flux
+                (region >= 50 % of the peak), above the background by more than sigma x the
                 larger of the median off-Sun noise and the channel's scatter about the
                 background (1.4826 x MAD), and by more than min_rise x the background (gaps of up to gap_frames frames closed), at
                 least min_frames frames.
@@ -120,27 +121,56 @@ def frame(path: Path, c: dict) -> dict | None:
             "x": float(x[k[1]]), "y": float(y[k[0]]), "file": str(path)}
 
 
-def running_median(v: np.ndarray, n: int) -> np.ndarray:
-    h = max(n // 2, 1)
-    return np.array([np.nanmedian(v[max(0, i - h):i + h + 1]) for i in range(len(v))])
+def running_median(v: np.ndarray, n: int, mask: np.ndarray | None = None) -> np.ndarray:
+    """Running median over n frames. At the ends the window keeps its length and moves
+    inward (26 Nov 2024: a window cut at the last frame put the background halfway up a
+    burst there). Frames in mask (burst frames) are left out of the median."""
+    n = max(min(n, len(v)), 1)
+    w = np.where(mask, np.nan, v) if mask is not None else v
+    out = np.empty(len(v))
+    for i in range(len(v)):
+        a = min(max(0, i - n // 2), len(v) - n)
+        seg = w[a:a + n]
+        out[i] = np.nanmedian(seg) if np.isfinite(seg).any() else np.nanmedian(v[a:a + n])
+    return out
+
+
+def _above(v: np.ndarray, n: int, c: dict, noise: float = 0.0) -> tuple[np.ndarray, np.ndarray, float]:
+    """Frames of light curve v above its background: background and scatter are measured
+    without the burst frames themselves (two passes), so a burst cannot raise its own
+    threshold (26 Nov 2024 deep dive, 30 Dec 2026)."""
+    mask = np.zeros(len(v), bool)
+    for _ in range(3):
+        bg = running_median(v, n, mask)
+        res = v - bg
+        r = res[~mask] if (~mask).sum() >= 3 else res
+        scale = max(noise, 1.4826 * float(np.nanmedian(np.abs(r - np.nanmedian(r)))))
+        above = (res > c["sigma"] * scale) & (res > c["min_rise"] * bg)
+        if (above == mask).all():
+            break
+        mask = above
+    return above, bg, scale
 
 
 def detect(fr: list[dict], c: dict) -> tuple[list[dict], dict]:
-    """Bursts of one channel from its frames (sorted by time)."""
+    """Bursts of one channel from its frames (sorted by time): frames above the background
+    in the brightest point (T_B) or in the source's total flux (region >= 50 % of the peak;
+    26 Nov 2024 04:02:33: the flux doubled while the brightest point rose 20 %)."""
     t = np.array([(f["t"] - fr[0]["t"]).total_seconds() for f in fr])
     tb = np.array([f["tb_mk"] for f in fr])
+    fx = np.array([f["flux_sfu"] for f in fr])
     step = float(np.median(np.diff(t))) if len(t) > 1 else 0.0
-    n = int(round(c["background_s"] / step)) if step > 0 else 1
-    bg = running_median(tb, n)
+    # at least 5 frames: at 10 s a 15 s window held 2 frames, whose median is no background
+    n = max(int(round(c["background_s"] / step)) + 1, 5) if step > 0 else 1
     noise = float(np.nanmedian([f["noise_mk"] for f in fr]))
     # A noise storm varies far more than the off-Sun noise (26 Nov 2024 test, 30 Dec 2026: with
     # the off-Sun noise alone nearly every rise was a burst). The scale is the larger of the
-    # off-Sun noise and the channel's own scatter about the background (1.4826 x MAD), and a
-    # burst must also be min_rise above the background.
-    res = tb - bg
-    mad = 1.4826 * float(np.nanmedian(np.abs(res - np.nanmedian(res))))
-    scale = max(noise, mad)
-    above = (res > c["sigma"] * scale) & (res > c["min_rise"] * bg)
+    # off-Sun noise and the channel's own scatter about the background (1.4826 x MAD, without
+    # the burst frames), and a burst must also be min_rise above the background.
+    a_tb, bg, scale = _above(tb, n, c, noise)
+    a_fx, bgf, scalef = _above(fx, n, c)
+    above = a_tb | a_fx
+    trig = np.where(a_tb & a_fx, "both", np.where(a_tb, "peak", "flux"))
     # close gaps of up to gap_frames frames between frames above
     idx = np.flatnonzero(above)
     for p, q in zip(idx[:-1], idx[1:]):
@@ -171,9 +201,9 @@ def detect(fr: list[dict], c: dict) -> tuple[list[dict], dict]:
                     "vi": round(f["vi"], 3), "qi": round(f["qi"], 3), "ui": round(f["ui"], 3),
                     "x_arcsec": round(f["x"]), "y_arcsec": round(f["y"]), "dt_s": step,
                     "products": f["file"], "_early": bool(t[k] < c["first_frame_s"]), "_low_dr": bool(low[k]),
-                    "_tkey": round(t[k], 1)})
-    return out, {"t": t, "tb": tb, "bg": bg, "noise_mk": noise, "scale_mk": scale, "step": step,
-                 "t0": fr[0]["t"].isoformat()}
+                    "_tkey": round(t[k], 1), "_late": bool(t[k] > t[-1] - c["first_frame_s"]), "_trig": sorted({str(x) for x in trig[a:b + 1][above[a:b + 1]]})})
+    return out, {"t": t, "tb": tb, "bg": bg, "fx": fx, "bgf": bgf, "noise_mk": noise, "scale_mk": scale,
+                 "scalef": scalef, "step": step, "t0": fr[0]["t"].isoformat()}
 
 
 def _ts(t: dt.datetime) -> str:
@@ -231,7 +261,10 @@ def first_frame_test(chans: dict[str, list[dict]], c: dict) -> dict:
             k = round(float(t[i]), 1)
             j = bool(ref > 0 and tb[i] >= c["ff_jump"] * ref)
             per[m][k] = {"jump": j, "ratio": round(float(tb[i] / ref), 2) if ref > 0 else None,
-                         "vi_drop": bool(mvi >= c["ff_vi_min"] and vi[i] < c["ff_vi_drop"] * mvi),
+                         # V/I only where the channel's polarisation can be trusted (median |V/I| <= 1.05;
+                         # 26 Nov 2024 202-239 MHz: median above 1, a quiet-pipeline leakage matter)
+                         "vi_usable": bool(c["ff_vi_min"] <= mvi <= 1.05),
+                         "vi_drop": bool(c["ff_vi_min"] <= mvi <= 1.05 and vi[i] < c["ff_vi_drop"] * mvi),
                          "rms_high": bool(mrms > 0 and rms[i] >= c["ff_rms"] * mrms),
                          "vi": round(float(vi[i]), 3), "vi_median": round(mvi, 3),
                          "rms_over_median": round(float(rms[i] / mrms), 2) if mrms > 0 else None}
@@ -253,7 +286,11 @@ def classify(bursts: list[dict], c: dict) -> None:
             b["origin"], b["origin_test"] = "instrumental", "first frame (F12)"
             b["note"] = "peak in the first frame of the scan"
             continue
-        others = sorted({o["freq_mhz"] for o in bursts if not o.get("_first") and abs(o["freq_mhz"] - b["freq_mhz"]) >= c["confirm_df_mhz"]
+        if b.get("_jump_only"):
+            b["origin"], b["origin_test"] = "unclassified", "first frame (F12) not decidable"
+            b["note"] = "all channels jump in this frame; V/I not usable and noise normal in this channel"
+            continue
+        others = sorted({o["freq_mhz"] for o in bursts if not o.get("_first") and not o.get("_jump_only") and abs(o["freq_mhz"] - b["freq_mhz"]) >= c["confirm_df_mhz"]
                          and o["t_start"] - dt.timedelta(seconds=c["confirm_dt_s"]) <= b["t_end"]
                          and b["t_start"] - dt.timedelta(seconds=c["confirm_dt_s"]) <= o["t_end"]})
         if others:
@@ -262,8 +299,12 @@ def classify(bursts: list[dict], c: dict) -> None:
         else:
             b["origin"], b["origin_test"], b["note"] = "unclassified", "multi-channel", "one channel only"
     for b in bursts:
+        if b.get("_trig") == ["flux"]:
+            b["note"] = (b["note"] + "; " if b.get("note") else "") + "found in the source flux only"
         if abs(b.get("vi") or 0) > 1.05:      # |V| > I cannot be: polarisation calibration suspect
             b["note"] = (b["note"] + "; " if b.get("note") else "") + "|V/I| > 1, polarisation not trusted"
+        if b.get("_late"):
+            b["note"] = (b["note"] + "; " if b.get("note") else "") + "scan end"
         if b.get("_low_dr"):
             b["note"] = (b["note"] + "; " if b.get("note") else "") + "low dynamic range frame"
     # events: bursts linked by time overlap, any channel
@@ -300,12 +341,18 @@ def day(root: Path, obsid: str) -> list[dict]:
             new += bs
             curves[f"{mhz:.2f}"] = lc
     ff = first_frame_test(chans, c)
+    bad_pol = {m for m, fr in chans.items() if np.nanmedian([abs(f["vi"]) for f in fr]) > 1.05}
     for b in new:
-        b["_first"] = bool(b.get("_early") and ff.get(f"{b['freq_mhz']:.2f}", {}).get(b["_tkey"], {}).get("fail"))
+        x = ff.get(f"{b['freq_mhz']:.2f}", {}).get(b["_tkey"], {}) if b.get("_early") else {}
+        b["_first"] = bool(x.get("fail"))
+        # the channels jumped together but this channel cannot tell (V/I not usable, noise normal)
+        b["_jump_only"] = bool(x.get("all_jump") and not x.get("fail") and not x.get("vi_usable"))
     classify(new, c)
     for b in new:
         if b.get("_early") and not b["_first"]:
             b["note"] = (b["note"] + "; " if b.get("note") else "") + "scan start"
+        if f"{b['freq_mhz']:.2f}" in bad_pol:
+            b["note"] = (b["note"] + "; " if b.get("note") else "") + "channel polarisation not trusted (median |V/I| > 1)"
     old = list(csv.DictReader(open(out / "bursts.csv"))) if (out / "bursts.csv").exists() else []
     gone = assign_ids(obsid, new, old, run)
     rows = []
@@ -322,8 +369,9 @@ def day(root: Path, obsid: str) -> list[dict]:
         w.writerows(rows)
     (out / "bursts.csv.tmp").rename(out / "bursts.csv")
     np.savez_compressed(out / "lightcurves.npz", **{f"{k}_{n}": np.asarray(v[n]) for k, v in curves.items()
-                                                    for n in ("t", "tb", "bg")},
-                        meta=np.array([str({k: {"noise_mk": v["noise_mk"], "scale_mk": v["scale_mk"], "step": v["step"], "t0": v["t0"]}
+                                                    for n in ("t", "tb", "bg", "fx", "bgf")},
+                        meta=np.array([str({k: {"noise_mk": v["noise_mk"], "scale_mk": v["scale_mk"], "scalef": v["scalef"], "step": v["step"],
+                                                "t0": v["t0"]}
                                             for k, v in curves.items()})]))
     ok = [r for r in rows if r["status"] == "ok"]
     write_json(out / "bursts.json", {"obsid": obsid, "made": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),

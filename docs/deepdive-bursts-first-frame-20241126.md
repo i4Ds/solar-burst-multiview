@@ -135,6 +135,91 @@ Tests (`qs/test_bursts.py`):
   averaged away, so few should remain. Whether the threshold hides the storm's bursts
   can only be judged at 0.25 s. The same counts will be shown for the native run.
 
+## Step 6: the many-channel steps at 74 s and 150 s
+
+The quiet-Sun session asked: the first threshold marked 11 channels at 74 s
+(04:01:17.5) and 10 at 150 s (04:02:33.4, the last frame), and the second kept almost
+none. Are these real bursts that the scatter term absorbed, or noise?
+
+![](../figures/active/deepdive_first_frame/06_lightcurves_74s.png)
+
+`06_lightcurves_74s.png`: the channels marked at 74 s. Black: brightest point; dashed:
+background; grey: first threshold; red: second threshold; blue: total flux of the
+source (pixels at least 50 % of the peak), scaled. Orange: the frame.
+
+![](../figures/active/deepdive_first_frame/07_lightcurves_150s.png)
+
+`07_lightcurves_150s.png`: the same for the channels marked at 150 s.
+
+![](../figures/active/deepdive_first_frame/08_maps_74s_150s.png)
+
+`08_maps_74s_150s.png`: 78.0, 110.0 and 122.8 MHz, each frame between its
+neighbours, same colour scale per row.
+
+Ratios against the neighbouring frames, per channel (from all 24 channels' maps):
+
+| | brightest point | source flux | rest of the Sun | off-disk rms |
+|---|---|---|---|---|
+| 74 s, 93–182 MHz | 1.03–1.18 | 0.91–1.13 | 0.94–1.12 | 0.97–1.35 |
+| 150 s, 129.2 MHz | 1.22 | 1.96 | 1.01 | 1.17 |
+| 150 s, 136.9 MHz | 1.23 | 1.73 | 1.10 | 1.43 |
+| 150 s, 122.8 MHz | 1.28 | 2.01 | 1.10 | 3.86 |
+| 150 s, 74–78 MHz | 1.25–1.44 | 1.48–2.28 | 1.33–1.65 | 1.66–3.75 |
+
+- **74 s: no burst.**
+  - The brightest point changes by 3–18 %, within its usual scatter.
+  - The source's total flux, the rest of the Sun and the noise stay the same.
+  - The maps look alike.
+  - The first threshold marked it because the off-Sun noise (0.3–2 MK) is tiny next
+    to a 1000–5000 MK source. Not instrumental either: nothing else changes.
+- **150 s: solar, likely.**
+  - The source's total flux doubles at 116–137 MHz, while the rest of the Sun stays
+    and the brightest point rises only 20–30 %.
+  - At 122.8 MHz a second component appears next to the source (map). The source
+    grows rather than its brightest pixel.
+  - At 129–137 MHz the noise barely rises (1.2–1.4×).
+  - Caveat: this is the last frame, and at 74–78 and 116–123 MHz the noise also
+    rises 1.7–3.9×. These carry the note "scan end".
+- **Why the second threshold missed it:**
+  - At the last frame the background window was cut short. Its median was then
+    halfway up the rise.
+  - The scatter came from all frames. It included the bad first frame, which
+    inflated it to 94–136 MK at 116–123 MHz.
+  - The brightest point alone misses a source that grows.
+
+## Step 7: the burst step now
+
+1. **Robust background:** background and scatter are measured without the burst
+   frames themselves, in up to three passes. At the ends the window keeps its
+   length and moves inward. The window has at least 5 frames (at 10 s a 15 s
+   window held 2).
+2. **Two light curves:** a burst is found in the brightest point or in the source's
+   total flux. "Found in the source flux only" is noted.
+3. **Polarisation:** where a channel's median |V/I| is above 1 (202–239 MHz on
+   26 Nov 2024), V/I is not used. Its bursts are noted "channel polarisation not
+   trusted". This is passed to the quiet-Sun pipeline (leakage tests).
+4. **Undecidable first frames:** where all channels jump but the channel cannot tell
+   (V/I not usable, noise normal), the burst is "unclassified", with origin_test
+   "first frame (F12) not decidable".
+5. **Scan end:** bursts in the last 12 s are noted "scan end".
+
+![](../figures/active/deepdive_first_frame/05_counts_per_frame.png)
+
+`05_counts_per_frame.png`: burst frames per time step for the three versions. Grey:
+first threshold (80). Orange: second (18). Red: now (30).
+- **74 s:** 11 → 0 → 0. No burst; see step 6.
+- **150 s:** 10 → 0 → 6.
+
+![](../figures/active/deepdive_first_frame/09_bursts_now.png)
+
+`09_bursts_now.png`: 23 bursts.
+- **First frame:** 9 instrumental (88–192 MHz). 4 not decidable (213–269 MHz).
+- **150 s:** 6 solar at 74–137 MHz, noted "scan end".
+- **Others:** 4 elsewhere, two of them in one channel only.
+
+These are still 10 s maps, where type I bursts are averaged away. The 0.25 s run will
+get the same figures.
+
 ## Open
 
 - **Cause:** why the first frame is twice as bright and unpolarised is not
