@@ -195,9 +195,14 @@ Ratios against the neighbouring frames, per channel (from all 24 channels' maps)
    window held 2).
 2. **Two light curves:** a burst is found in the brightest point or in the source's
    total flux. "Found in the source flux only" is noted.
-3. **Polarisation:** where a channel's median |V/I| is above 1 (202–239 MHz on
-   26 Nov 2024), V/I is not used. Its bursts are noted "channel polarisation not
-   trusted". This is passed to the quiet-Sun pipeline (leakage tests).
+3. **Polarisation:** V/I is not used at 180 MHz and above on any day from 2024 on.
+   The quiet-Sun deep dive (`docs/deepdive-storm-days.md`, part 1) found median
+   |V/I| above 1 there on 10 of 11 days from 2024–2026 and on none from 2014–2015.
+   The cause is not confirmed. V/I is also not used in any channel whose median
+   |V/I| is above 1. In these cases V/I is still reported, and the burst is noted
+   "polarisation not trusted". The first-frame test then uses only the jump and the
+   noise. On 26 Nov 2024, 181.7 and 191.9 MHz still fail the test on noise (3.9–9.5×),
+   so the labels do not change.
 4. **Undecidable first frames:** where all channels jump but the channel cannot tell
    (V/I not usable, noise normal), the burst is "unclassified", with origin_test
    "first frame (F12) not decidable".

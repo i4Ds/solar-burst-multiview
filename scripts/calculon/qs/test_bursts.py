@@ -98,13 +98,19 @@ def main() -> int:
     # 5a. a real (polarised) burst at the scan start, normal noise: passes the first-frame test,
     #     stays solar, noted "scan start"
     rows5, _ = run(0.5, {129.28: [(0, 0.5, 60)], 162.56: [(0, 0.5, 60)], 192.0: [(0, 0.5, 60)]}, "d")
-    first = [r for r in rows5 if r["t_start"].endswith("04:00:04.00")]
-    assert len(first) == 3 and all(r["origin"] == "solar" and "scan start" in r["note"] for r in first), rows5
+    #     (192 MHz on a 2024 day: V/I not trusted, normal noise -> first frame not decidable)
+    first = {r["freq_mhz"]: r for r in rows5 if r["t_start"].endswith("04:00:04.00")}
+    assert len(first) == 3 and all(first[m]["origin"] == "solar" and "scan start" in first[m]["note"]
+                                   for m in ("129.28", "162.56")), rows5
+    assert first["192.00"]["origin_test"] == "first frame (F12) not decidable" \
+        and "polarisation not trusted (>= 180 MHz" in first["192.00"]["note"], first["192.00"]
     # 5b. every channel jumps together at the scan start and V/I collapses (26 Nov 2024): instrumental, kept
     rows6, _ = run(0.5, {129.28: [(0, 0.5, 10, 0)], 162.56: [(0, 0.5, 10, 0)], 192.0: [(0, 0.5, 10, 0)]}, "e")
-    first = [r for r in rows6 if r["t_start"].endswith("04:00:04.00")]
-    assert len(first) == 3 and all(r["origin"] == "instrumental" and r["origin_test"] == "first frame (F12)"
-                                   for r in first), rows6
+    #     at 192 MHz V/I is not used (2024 day): the collapse there does not count, noise normal
+    first = {r["freq_mhz"]: r for r in rows6 if r["t_start"].endswith("04:00:04.00")}
+    assert len(first) == 3 and all(first[m]["origin"] == "instrumental" and first[m]["origin_test"] == "first frame (F12)"
+                                   for m in ("129.28", "162.56")), rows6
+    assert first["192.00"]["origin"] == "unclassified", first["192.00"]
     print(f"ALL BURSTS TESTS PASSED ({tmp})")
     return 0
 

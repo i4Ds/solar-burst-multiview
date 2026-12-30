@@ -62,6 +62,7 @@ from qs.common import git_commit, read_json, recipe, write_json
 DEFAULTS = {"flux_radius_rsun": 2.0, "off_sun_rsun": 2.5, "background_s": 15.0, "sigma": 5.0, "min_rise": 0.2,
             "first_frame_s": 12.0, "low_dr_frac": 0.2, "ff_jump": 1.5,
             "ff_vi_min": 0.3, "ff_vi_drop": 0.3, "ff_rms": 3.0,
+            "pol_untrusted_from_year": 2024, "pol_untrusted_min_mhz": 180.0,
             "gap_frames": 1, "min_frames": 1, "confirm_df_mhz": 5.0, "confirm_dt_s": 1.0}
 FIELDS = ["burst_id", "event_id", "obsid", "t_start", "t_peak", "t_end", "duration_s", "n_frames",
           "freq_mhz", "pair", "tb_peak_mk", "flux_sfu", "snr", "vi", "qi", "ui", "x_arcsec", "y_arcsec",
@@ -244,6 +245,19 @@ def assign_ids(obsid: str, new: list[dict], old: list[dict], run: str) -> list[d
     return gone
 
 
+def pol_trusted(m: str, fr: list[dict], c: dict) -> tuple[bool, str]:
+    """Whether V/I of a channel may be used, and why not. Not on days from
+    pol_untrusted_from_year at pol_untrusted_min_mhz and above: median |V/I| > 1 at the
+    brightest point on 10 of 11 storm days from 2024-2026 above 180 MHz, none from
+    2014-2015 (docs/deepdive-storm-days.md part 1; instrumental, cause not confirmed;
+    Quiet-Sun session, 30 Dec 2026). Nor on any channel whose median |V/I| is above 1."""
+    if fr[0]["t"].year >= c["pol_untrusted_from_year"] and float(m) >= c["pol_untrusted_min_mhz"]:
+        return False, f"polarisation not trusted (>= {c['pol_untrusted_min_mhz']:.0f} MHz, {c['pol_untrusted_from_year']} or later)"
+    if np.nanmedian([abs(f["vi"]) for f in fr]) > 1.05:
+        return False, "polarisation not trusted (channel median |V/I| > 1)"
+    return True, ""
+
+
 def first_frame_test(chans: dict[str, list[dict]], c: dict) -> dict:
     """{mhz: {t_rel (0.1 s): {"jump", "vi_drop", "rms_high", "fail"}}} for the frames within
     first_frame_s of each channel's first frame (see module doc)."""
@@ -256,15 +270,15 @@ def first_frame_test(chans: dict[str, list[dict]], c: dict) -> dict:
         vi = np.array([abs(f["vi"]) for f in fr])
         rms = np.array([f["noise_mk"] for f in fr])
         mvi, mrms = float(np.nanmedian(vi)), float(np.nanmedian(rms))
+        ok = pol_trusted(m, fr, c)[0] and mvi >= c["ff_vi_min"]   # else T_B jump + rms only
         per[m] = {}
         for i in np.flatnonzero(t < c["first_frame_s"]):
             k = round(float(t[i]), 1)
             j = bool(ref > 0 and tb[i] >= c["ff_jump"] * ref)
             per[m][k] = {"jump": j, "ratio": round(float(tb[i] / ref), 2) if ref > 0 else None,
-                         # V/I only where the channel's polarisation can be trusted (median |V/I| <= 1.05;
-                         # 26 Nov 2024 202-239 MHz: median above 1, a quiet-pipeline leakage matter)
-                         "vi_usable": bool(c["ff_vi_min"] <= mvi <= 1.05),
-                         "vi_drop": bool(c["ff_vi_min"] <= mvi <= 1.05 and vi[i] < c["ff_vi_drop"] * mvi),
+                         # V/I only where the channel's polarisation can be trusted (pol_trusted)
+                         "vi_usable": bool(ok),
+                         "vi_drop": bool(ok and vi[i] < c["ff_vi_drop"] * mvi),
                          "rms_high": bool(mrms > 0 and rms[i] >= c["ff_rms"] * mrms),
                          "vi": round(float(vi[i]), 3), "vi_median": round(mvi, 3),
                          "rms_over_median": round(float(rms[i] / mrms), 2) if mrms > 0 else None}
@@ -301,7 +315,7 @@ def classify(bursts: list[dict], c: dict) -> None:
     for b in bursts:
         if b.get("_trig") == ["flux"]:
             b["note"] = (b["note"] + "; " if b.get("note") else "") + "found in the source flux only"
-        if abs(b.get("vi") or 0) > 1.05:      # |V| > I cannot be: polarisation calibration suspect
+        if abs(b.get("vi") or 0) > 1.05 and not b.get("_bad_pol"):   # |V| > I cannot be
             b["note"] = (b["note"] + "; " if b.get("note") else "") + "|V/I| > 1, polarisation not trusted"
         if b.get("_late"):
             b["note"] = (b["note"] + "; " if b.get("note") else "") + "scan end"
@@ -341,18 +355,20 @@ def day(root: Path, obsid: str) -> list[dict]:
             new += bs
             curves[f"{mhz:.2f}"] = lc
     ff = first_frame_test(chans, c)
-    bad_pol = {m for m, fr in chans.items() if np.nanmedian([abs(f["vi"]) for f in fr]) > 1.05}
+    bad_pol = {m: why for m, fr in chans.items() for ok, why in [pol_trusted(m, fr, c)] if not ok}
     for b in new:
         x = ff.get(f"{b['freq_mhz']:.2f}", {}).get(b["_tkey"], {}) if b.get("_early") else {}
         b["_first"] = bool(x.get("fail"))
         # the channels jumped together but this channel cannot tell (V/I not usable, noise normal)
         b["_jump_only"] = bool(x.get("all_jump") and not x.get("fail") and not x.get("vi_usable"))
+    for b in new:
+        b["_bad_pol"] = f"{b['freq_mhz']:.2f}" in bad_pol
     classify(new, c)
     for b in new:
         if b.get("_early") and not b["_first"]:
             b["note"] = (b["note"] + "; " if b.get("note") else "") + "scan start"
         if f"{b['freq_mhz']:.2f}" in bad_pol:
-            b["note"] = (b["note"] + "; " if b.get("note") else "") + "channel polarisation not trusted (median |V/I| > 1)"
+            b["note"] = (b["note"] + "; " if b.get("note") else "") + bad_pol[f"{b['freq_mhz']:.2f}"]
     old = list(csv.DictReader(open(out / "bursts.csv"))) if (out / "bursts.csv").exists() else []
     gone = assign_ids(obsid, new, old, run)
     rows = []

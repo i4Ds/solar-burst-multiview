@@ -153,6 +153,9 @@ bursts:
   ff_vi_min: 0.3          #   and, in the burst's channel, |V/I| < ff_vi_drop x its median (median >= ff_vi_min)
   ff_vi_drop: 0.3
   ff_rms: 3.0             #   or the off-disk rms >= ff_rms x its median
+  pol_untrusted_from_year: 2024   # V/I not used (reported, noted "polarisation not trusted") on days from
+  pol_untrusted_min_mhz: 180.0    #   this year at and above this frequency: median |V/I| > 1 on 10 of 11
+                                  #   2024-2026 storm days, none in 2014-2015 (deepdive-storm-days.md part 1)
   low_dr_frac: 0.2        # frames below this x the channel's median peak/off-disk rms: noted "low dynamic range"
   min_frames: 1
   confirm_df_mhz: 5.0     # solar when also seen in a channel this far away ...
