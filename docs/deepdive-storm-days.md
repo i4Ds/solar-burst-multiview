@@ -1,7 +1,7 @@
 # Noise-storm days: which test failures are solar, which are instrumental
 
 Started 30 December 2026. Days: 18 Dec 2024 (1418529616), 26 Mar 2015 (1111376776),
-26 Nov 2024 (1416628816). Last update: 30 December 2026.
+26 Nov 2024 (1416628816). Last update: 30 December 2026 (tile order excluded as a cause for 2024 to January 2025).
 
 The check of 18 December 2024 and 26 March 2015 is still in progress. This first part
 answers one question from the active-Sun deep dive of the first frame
@@ -37,6 +37,13 @@ the 10 s frames of V/I at the brightest point of the map (from each day's
 |---|---|
 | 2014–2015 (8 days) | none |
 | 2024–2026 (11 days) | 10 days. Mostly at 180–289 MHz; 154 MHz on 14 Dec 2024. Up to 1222 (18 Dec 2024, 289 MHz) |
+
+- **Seven days from 2024 to January 2025** show the fault: 21 Nov, 26 Nov, 5 Dec, 14 Dec,
+  18 Dec 2024, and 2 Jan and 10 Jan 2025. 7 Jan 2025 does not.
+- On all of these days, the Sun and the calibrator have the same tiles in the same
+  order, so tile numbering is excluded there (see the candidate causes below).
+- **The other two days with the fault,** 7 Oct 2025 and 13 Jun 2026, do have the tile
+  mismatch.
 
 - At 74–150 MHz the 2024 storm points sit at 0.9–1.0. This storm is almost fully
   circularly polarised, which is normal for a noise storm.
@@ -111,13 +118,20 @@ divided by the peak of I.
    data from the newer correlator, or in how they are converted. Supported by: only
    2024–2026 days, and the stripes in V at 202 MHz. Not tested.
 2. **Beam correction of V at high frequencies for the 2024 pointings.** Not tested.
-3. **Calibrator solutions given to the wrong tiles.** On Phase III days, P-AIRCARS applies
-   calibrator solutions by antenna number. When the Sun scan and the calibrator have
-   different tile lists, some tiles get another tile's solution (7 Oct 2025: 56 tiles;
-   [p3test-walkthrough.md](p3test-walkthrough.md)). A wrong gain on one tile in X or Y
-   can change V against I. On 26 Nov 2024 this is not yet checked. Not confirmed.
-4. **Stokes I too low at the source.** For example a negative bowl around the storm, so
+3. **Stokes I too low at the source.** For example a negative bowl around the storm, so
    that I at the peak is too small. Not tested.
+
+**Excluded for 2024 to January 2025: calibrator solutions given to the wrong tiles.**
+- **The fault:** on Phase III days, P-AIRCARS applies the calibrator solutions by antenna
+  number. Where the Sun scan and the calibrator have different tile lists, some tiles get
+  another tile's solution ([p3test-walkthrough.md](p3test-walkthrough.md)).
+- **The check:** the Phase III session compared the tile order in the P-AIRCARS
+  calibrator and self-calibration antenna tables (30 Dec 2026).
+- **Same tiles:** on 21 Nov, 26 Nov, 5 Dec, 14 Dec and 18 Dec 2024, and on 2 Jan,
+  7 Jan and 10 Jan 2025, the Sun and the calibrator have the same 120 tiles in the same
+  order. So the tile numbering cannot cause the fault on those days.
+- **Different tiles:** only on 7 Oct 2025, 27 Dec 2025 and 13 Jun 2026 (56 tiles,
+  indices 128–183). There it remains possible, on top of candidates 1–3.
 
 ### Tests: what caught it, what is missing
 

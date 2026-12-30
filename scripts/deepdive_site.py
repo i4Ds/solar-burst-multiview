@@ -38,7 +38,8 @@ DIVES = [
     ("storm-days", "deepdive-storm-days.md", "Noise-storm days: solar or instrumental test failures",
      ["1416628816", "1418529616", "1111376776"],
      "26 Nov 2024: |V/I| is 1.1-2.4 at the storm source at 202-239 MHz, which is impossible. Same on 10 of "
-     "11 days from 2024-2026 above 180 MHz, none from 2014-2015: instrumental, cause not confirmed. "
+     "11 days from 2024-2026 above 180 MHz, none from 2014-2015: instrumental, cause not confirmed "
+     "(tile numbering excluded for 2024 to Jan 2025). "
      "I04 failed but its number is noise: the quiet disk is below the noise. Test changes proposed."),
     ("dec1-2015-3c444", "dec1-3c444-walkthrough.md", "1 December 2015: calibrating with 3C444",
      ["1132976944"],
