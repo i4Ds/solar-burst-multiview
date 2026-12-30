@@ -34,8 +34,61 @@ frames. Band: range over the frames. Second panel: their value divided by ours.*
 | Where | two zip files from a shared Drive folder | calculon, run `qs2_1132976944_ch*` (the gallery run) |
 
 Our maps for 196–241 MHz come from the rerun of 25 Dec, which fixed a phase error in the Cen A
-calibration (see B4). That rerun is the official result. To show the error, B4 also uses our
-maps from before the rerun.
+calibration (next section). That rerun is the official result. To show the error, B4 also uses
+our maps from before the rerun.
+
+### The 25 Dec fix
+
+**What the cross-hand phase is.** Each MWA tile has two sets of dipoles, X (east–west) and Y
+(north–south). Stokes U and V both come from multiplying the X signal of one tile with the Y
+signal of another. They differ only in phase: U is the part of that product that is in phase,
+V the part that is a quarter turn (90°) out of phase. So the calibration must know the delay
+between the X and Y signal paths of the telescope, expressed as a phase. That is the cross-hand
+phase. P-AIRCARS measures it on the calibrator, here Cen A.
+
+**What a wrong value does.** If the cross-hand phase is wrong by an angle, the Sun's V is
+turned by that angle into U. A small error moves a little of V into U. An error near 180°
+turns V into −V: the sign flips.
+
+**What went wrong on 1 Dec.** The phase solved on Cen A is −16° to −5° from 79 to 180 MHz. At
+196, 216 and 239 MHz it jumps to +21°, +137° and +130° (top panel below). Why it jumps is not
+confirmed. One idea, not tested: the Sun shines into the Cen A scan through the tile sidelobes
+and is not in the calibrator's sky model.
+
+**How the Sun shows the error.** At these frequencies the Sun's linear polarisation is washed
+out, so where V is strong, U should be about zero. The angle between U and V at the storm is
+then the phase error. Before the fix it was −34°, +28° and +34° at 196, 216 and 239 MHz. The
+angle is only known up to 180°, so +28° also means −152°, which is why V came out negative.
+
+**The fix.** On 25 Dec we ran P-AIRCARS again on the three pairs at 196–241 MHz, with the
+cross-hand phase set to −11.3° on every fine channel instead of the Cen A values. −11.3° is
+the median Cen A phase at 130–180 MHz, where the solution is steady. Nothing else changed.
+
+| MHz | U/I before → after | V/I before → after |
+|---|---|---|
+| 196 | −5.5 → −0.3 % | +8.6 → +10.1 % |
+| 216 | −6.2 → −0.5 % | −10.8 → +12.5 % |
+| 239 | −6.5 → −0.9 % | −11.8 → +13.2 % |
+
+*At the storm, scan mean, in % of the Stokes I peak (from the cross-hand phase deep dive).*
+
+- U at the storm went to about zero and V became positive at all three frequencies. The storm
+  now has one sense of circular polarisation, rising from +8 % at 178 MHz to +14.6 % at 241 MHz.
+- Stokes I did not change (peaks 1387/1387, 1447/1446, 1244/1245 Jy/beam before/after).
+- These runs became the official 1 Dec results on 28 Dec.
+- The check is now a pipeline step for every day (fix F25): where the Sun is polarised by at
+  least 2 % of I and the U–V angle is above 10°, the pair is run again with the phase corrected
+  by that angle.
+
+![Cross-hand phase](../figures/quiet2015/dec1_xphase/dec1_xsun.svg)
+
+*Top: the cross-hand phase per channel. Black: solved on Cen A. Blue: fitted over the band,
+used in the run before the fix. Orange: the pipeline step added afterwards (fit plus the angle
+measured on the Sun). The −11.3° of the rerun is also drawn. Middle: the angle between U and V
+on the Sun, before the fix and in the official run now; only where the polarisation is at least
+2 % of I does the angle count. Bottom: polarisation as % of I; above 2 % only from 178 MHz up,
+where the storm is. Below that the Sun cannot show the error. From the deep dive
+[1 December 2015: cross-hand phase at 196–241 MHz](deepdive-dec1-2015-crossphase.md).*
 
 **How frames are matched.** Same frequency, and the start time of our frame closest to theirs,
 within 6 s. Because our frames start 1.5 s earlier, the two never cover exactly the same 10 s.
