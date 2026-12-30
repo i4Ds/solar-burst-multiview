@@ -187,6 +187,11 @@ def detect(fr: list[dict], c: dict) -> tuple[list[dict], dict]:
             i = j + 1
         else:
             i += 1
+    # frame edges halfway between time stamps (the stamps are uneven: 11.9-14 s on 2024-2026
+    # days, 10.0-10.1 s in 2015), so a duration does not assume one fixed step
+    mid = (t[1:] + t[:-1]) / 2 if len(t) > 1 else np.array([])
+    edges = np.concatenate([[t[0] - (mid[0] - t[0] if len(mid) else step / 2)], mid,
+                            [t[-1] + (t[-1] - mid[-1] if len(mid) else step / 2)]])
     dr = np.array([f.get("dr", np.nan) for f in fr])
     low = dr < c["low_dr_frac"] * np.nanmedian(dr)
     out = []
@@ -196,11 +201,12 @@ def detect(fr: list[dict], c: dict) -> tuple[list[dict], dict]:
         k = a + int(np.argmax(tb[a:b + 1]))
         f = fr[k]
         out.append({"i0": a, "i1": b, "ipk": k, "t_start": fr[a]["t"], "t_end": fr[b]["t"], "t_peak": f["t"],
-                    "n_frames": b - a + 1, "duration_s": round((b - a + 1) * step, 2),
+                    "n_frames": b - a + 1, "duration_s": round(float(edges[b + 1] - edges[a]), 2),
                     "freq_mhz": f["mhz"], "tb_peak_mk": round(f["tb_mk"], 3), "flux_sfu": round(f["flux_sfu"], 2),
                     "snr": round(float((f["tb_mk"] - bg[k]) / scale), 1) if scale > 0 else None,
                     "vi": round(f["vi"], 3), "qi": round(f["qi"], 3), "ui": round(f["ui"], 3),
-                    "x_arcsec": round(f["x"]), "y_arcsec": round(f["y"]), "dt_s": step,
+                    "x_arcsec": round(f["x"]), "y_arcsec": round(f["y"]),
+                    "dt_s": round(float(edges[k + 1] - edges[k]), 2),     # the peak frame's own length
                     "products": f["file"], "_early": bool(t[k] < c["first_frame_s"]), "_low_dr": bool(low[k]),
                     "_tkey": round(t[k], 1), "_late": bool(t[k] > t[-1] - c["first_frame_s"]), "_trig": sorted({str(x) for x in trig[a:b + 1][above[a:b + 1]]})})
     return out, {"t": t, "tb": tb, "bg": bg, "fx": fx, "bgf": bgf, "noise_mk": noise, "scale_mk": scale,

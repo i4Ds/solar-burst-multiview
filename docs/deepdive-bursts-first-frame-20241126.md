@@ -16,8 +16,16 @@ F12)"; they stay in the list. The 14th (268.72 MHz) passes and stays "unclassifi
 noted "scan start".
 
 Data: the quiet run's full-Stokes maps of 26 Nov 2024 (folder name "t_10.0", but 13
-frames over 167 s, about 12.8 s each; called "10 s maps" in the figure titles) (`qs2_1416628816_ch*`, final helioprojective maps, P-AIRCARS). The burst step takes the
-time step from the frames, not from the folder name.
+frames over 167 s, about 12.8 s each; called "10 s maps" in the figure titles) (`qs2_1416628816_ch*`, final helioprojective maps, P-AIRCARS). The time stamps are uneven:
+11.9–14 s apart, mean 12.5 s, median 12.0 s (2015: 10.0–10.1 s). The burst step does
+not assume one step: each frame reaches halfway to its neighbours, and a burst's
+duration and its dt_s (the peak frame's length) come from those edges.
+
+![](../figures/active/deepdive_first_frame/10_frame_lengths.png)
+
+`10_frame_lengths.png`: the frame lengths the burst step uses on 26 Nov 2024. The
+edge frames are mirrored, so frame 1 is counted as 12.1 s; its data actually start at
+04:00:02.
 
 **What frame 1 covers** (from the quiet-Sun session, `docs/deepdive-storm-days.md`
 part 2 step 4): the data start at 03:59:58.25, and the instrument settles by
