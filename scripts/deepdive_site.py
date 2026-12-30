@@ -37,10 +37,10 @@ DIVES = [
      "tiles in both scans, works."),
     ("storm-days", "deepdive-storm-days.md", "Noise-storm days: solar or instrumental test failures",
      ["1416628816", "1418529616", "1111376776"],
-     "26 Nov 2024: |V/I| is 1.1-2.4 at the storm source at 202-239 MHz, which is impossible. Same on 10 of "
-     "11 days from 2024-2026 above 180 MHz, none from 2014-2015: instrumental, cause not confirmed "
-     "(tile numbering excluded for 2024 to Jan 2025). "
-     "I04 failed but its number is noise: the quiet disk is below the noise. Test changes proposed."),
+     "Most failures on 18 Dec 2024 and 26 Mar 2015 are instrumental: broken maps at 239-289 MHz, low dynamic "
+     "range with no storm, Q/U following V, pair scale errors up to 3.5x, |V| > I on 2024-2026 days. From the "
+     "Sun: the storm hides the quiet disk (I01, I02, I07 at 192-226 MHz) and bursts (I01, I05, I06 at "
+     "133-161 MHz). Four test fixes proposed."),
     ("dec1-2015-3c444", "dec1-3c444-walkthrough.md", "1 December 2015: calibrating with 3C444",
      ["1132976944"],
      "3C444 instead of Cen A works at 79-125 and 160 MHz, fails at 131-146 MHz and above 175 MHz. "

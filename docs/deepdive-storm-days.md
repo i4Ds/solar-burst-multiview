@@ -1,10 +1,28 @@
 # Noise-storm days: which test failures are solar, which are instrumental
 
 Started 30 December 2026. Days: 18 Dec 2024 (1418529616), 26 Mar 2015 (1111376776),
-26 Nov 2024 (1416628816). Last update: 30 December 2026 (tile order excluded as a cause for 2024 to January 2025).
+26 Nov 2024 (1416628816). Last update: 30 December 2026 (parts 2 and 3: 18 Dec 2024 and 26 Mar 2015).
 
-The check of 18 December 2024 and 26 March 2015 is still in progress. This first part
-answers one question from the active-Sun deep dive of the first frame
+**Question (André, "Yes, check it").** On the noise-storm days, which test failures
+come from the Sun and which from the instrument or the software? A test that fails
+because of the storm is a fault in the test.
+
+**Answer, in short.**
+- **From the Sun:** fewer failures than it looked.
+  - On 18 Dec 2024 at 192–226 MHz, the storm hides the quiet disk in the noise.
+    I01, I02 and I07 then measure the storm or the noise and fail. That is a fault in
+    those tests.
+  - On 26 Mar 2015, bursts and a growing storm make I01, I05 and I06 fail at
+    133–161 MHz, in some frames only.
+- **From the instrument or the software:** most failures.
+  - 18 Dec 2024: maps broken at 239–289 MHz; low dynamic range at 74–123 MHz with no
+    storm; Q and U following V; |V| larger than I (part 1); image times 0.6 s early.
+  - 26 Mar 2015: pairs out of scale by up to 3.5 times; Q and U following V in most
+    channels; interference at 132.075 MHz.
+- **Tests to fix:** four, listed at the end of part 3. None is installed; each needs
+  André's OK.
+
+Part 1 answers a question from the active-Sun deep dive of the first frame
 ([deepdive-bursts-first-frame-20241126.md](deepdive-bursts-first-frame-20241126.md)).
 
 ## Part 1. 26 November 2024: |V/I| above 1 at 202–239 MHz
@@ -187,3 +205,111 @@ folder, not in production (`qs-cmp/newtests`).
 | Figures | `scripts/nov26_vi_figs.py` |
 | Test I04 | `src/solarburst/qa/tests/image.py` (`map_leakage`) |
 | Test S01 | `src/solarburst/qa/tests/selfcal.py` |
+
+## Part 2. 18 December 2024 (1418529616)
+
+The tests were run again with the current code (0a758a4) on all 24 channels, in their
+own folder (`qs-cmp/stormqa/out2`, calculon job 444225). The work folders had been
+deleted at the clean-up, so the tests that need them (C02, D04, I09, S01) do not run.
+
+### Step 1. The maps
+
+![](../figures/quiet2024/storm_days/dec18_maps.svg)
+
+`dec18_maps.svg`: the pipeline's own figure, the mean of the 13 frames per channel, with
+AIA 193 Å top left.
+- **74–137 MHz:** the quiet disk is there, with no compact source.
+- **144–226 MHz:** two compact storm sources, one at the west limb and one near disk
+  centre, up to 21 MK. The quiet disk is not visible next to them.
+- **239 MHz:** no Sun; only a patch at the edge of the field.
+- **269 MHz:** stripes over the whole field.
+- **289 MHz:** a wedge at the edge of the field, 149 MK.
+
+### Step 2. The test values against frequency
+
+![](../figures/quiet2024/storm_days/dec18_tests.svg)
+
+`dec18_tests.svg`: each point is one 10 s frame, coloured by its verdict. Blue bands:
+the channels the activity step calls noise storm. Dotted lines: the channels with a
+burst. Top panel: the quiet disk over the off-disk noise, where I04 found it below 3.
+
+### Step 3. Test by test
+
+| Test | Fails at | Sun or instrument | Evidence |
+|---|---|---|---|
+| I01 quiet-Sun T_B | 202–289 MHz, some frames (8–60 MK) | Sun at 202–226; instrument at 239–289 | At 202–226 the quiet disk is below the noise (0.05 to 2.9 times it). The 95th percentile on the disk is then the storm. At 239–289 the maps have no Sun (step 1). |
+| I02 total flux | 192–289 MHz, down to −21 700 kJy | Instrument | A negative flux is not solar. The disk median is negative at 214, 239 and 289 MHz. Cause not confirmed: a negative bowl in the maps is one candidate. |
+| I07 disk centroid | 192–289 MHz, 0.7–1.5 R☉ | Sun at 192–226; instrument at 239–289 | Same as I01: with the disk below the noise, the centroid follows the noise and the storm. |
+| I03 dynamic range | 74–123 MHz (10–98); 239–289 MHz (4–27) | Instrument | No storm at 74–123 MHz (no compact source in step 1). 26 Mar 2015 reaches 86–201 at the same frequencies. |
+| I04 "V to Q/U" | 74–123 MHz, 20–50 degrees | Instrument (calibration) | Q or U follows V (\|Q\| up to 1.1 V) where there is no storm. The cross-hand phase fit (F23) was applied. |
+| I04 "I to V" | 171–226 MHz, disk median \|V\|/I 3 to 4800 | Instrument | \|V\| larger than I on the disk; same fault as part 1. |
+| I12 \|V/I\| at the brightest point | 171–239 MHz, up to 10 000 | Instrument | Part 1: impossible for the Sun; only on 2024–2026 days. |
+| I08 image time | first frame of every channel: 04:00:03.4 for a start of 04:00:04 | Software or test | The same 0.6 s on every 2024–2026 day starting at 04:00:04. In 2015 it is 0.5 s (03:46:07.5 for 03:46:08), just inside the limit. P-AIRCARS starts the frame at the data integration before the requested start. The integration grid differs in 2024. Not solar. |
+| S04 leakage table | 19 of 24 runs: "no leakage table" | Software (P-AIRCARS) | No polarisation self-calibration. S05: P-AIRCARS did not see the quiet disk in 12 runs (74–88, 123, 171, 192–226, 269, 289 MHz). |
+| C03, C04, C05, C07 calibrator | 269 and 289 MHz only | Instrument | Hydra A: interference at 288.7 and 289.8 MHz; its image peak 18 000″ from Hydra A at 269 MHz. |
+
+- **Link to the first frame:** I08 says the first frame starts 0.6 s before the
+  requested start. The active-Sun session found the first frame twice as bright in every
+  channel on 26 Nov 2024 (fix F12). Whether the two are linked is not confirmed.
+
+## Part 3. 26 March 2015 (1111376776)
+
+Run again with the current tests as in part 2 (12 pairs, 24 channels).
+
+### Step 1. The maps
+
+![](../figures/quiet2024/storm_days/mar26_maps.svg)
+
+`mar26_maps.svg`: the pipeline's figure, mean of the 28 frames.
+- **The quiet disk** is visible in every channel.
+- **A compact source** sits east of disk centre from 98 MHz up.
+- **108.80 MHz** is 4.6 MK, against 2.0 MK at 107.52 MHz, 1.28 MHz below.
+- **98.56 MHz** is 1.6 MK, against 0.8 MK at 97.28 MHz.
+
+### Step 2. The test values against frequency
+
+![](../figures/quiet2024/storm_days/mar26_tests.svg)
+
+`mar26_tests.svg`: same layout as for 18 December.
+
+### Step 3. Test by test
+
+| Test | Fails at | Sun or instrument | Evidence |
+|---|---|---|---|
+| I05 pair flux ratio | 7 of 12 pairs in every frame; 84-85 at 3.5, 76-77 at 2.2, 187-188 at 1.7 | Instrument (calibration) | Constant over all 28 frames, and the same without clipping. The Sun cannot change by 3.5 times over 1.28 MHz. |
+| I05 at 160–161 MHz | 0.80, then down to 0.30 from 03:48:17 | Instrument and Sun | 0.80 from the start (instrument). The fall to 0.30 follows the storm and the bursts at 161.28 MHz (bursts at 03:48:57, 03:49:57, 03:50:07, 03:50:17). A storm changing over 1.28 MHz is solar. |
+| I06 pair correlation | 160–161 MHz, 9 frames (0.75–0.87) | Sun | Lowest at the burst frames 03:48:57 and 03:49:57; the bursts differ between the two channels. |
+| I01 quiet-Sun T_B | 108.80 MHz in every frame (3.8 MK); 79 MHz (0.30 MK) | Instrument | Same as the pair ratio: 108.80 MHz is 2.8 times 107.52 MHz. |
+| I01 at 131–161 MHz | 1–3 frames per channel (3–7 MK) | Sun, and interference at 131.84 MHz | 160.00 and 161.28 MHz fail at burst frames. 131.84 MHz fails at frames with no burst (03:46:37, 03:46:47, 03:49:47). The calibrator test C05 finds interference at 132.075 MHz there, the same line as on 12 July 2014. Interference flagging is on in production since 29 Dec 2026; this day ran before. |
+| I04 "V to Q/U" | 20 of 24 channels, 20–80 degrees, storm and quiet channels alike | Instrument (calibration) | Q and U follow V (U = −0.4 to −1.2 V) also with no storm. The cross-hand phase fit (F23) was applied; the angle stays. Cause not confirmed. |
+| I04 "I to V" | 97.28 and 108.80 MHz in every frame (17 %, 58 %); 131–196 MHz, 1–6 frames | Instrument at 97 and 109 MHz; Sun in the storm channels | At 97.28 and 108.80 MHz there is no storm, and the same channels fail I05. In the storm channels, the frames with a large polarised storm raise the disk median. |
+| C05, C07 calibrator | 76-77 and 103-104 (C05); 62-63 and 69-70 (C07: dynamic range 36–44) | Instrument | Interference at 98.315 and 132.075 MHz in the calibrator data. Low calibrator dynamic range at 79–89 MHz. |
+
+### Tests to fix (proposals, none installed; each needs André's OK)
+
+1. **I01, I02 and I07: "not measurable" when the disk is not detected.** Use the same
+   rule as I04: disk median of I below 3 times the off-disk noise. 18 Dec 2024 at
+   192–226 MHz fails because the storm hides the disk.
+2. **I01 in burst and storm frames.** Treat them as I04 and I07 already do: a warning
+   that names the burst, not a fail. 26 Mar 2015: 160.00 and 161.28 MHz fail only at
+   burst frames.
+3. **I05 and I06 in burst and storm frames.** The same warning in place of a fail, when
+   one channel of the pair has a burst or the storm brightens. 26 Mar 2015, 160–161 MHz.
+   The constant ratio from the first frames would still be judged, so a calibration
+   error stays visible (0.80 here).
+4. **I08: allow one data integration plus 0.1 s before the requested start** (now
+   0.5 s). Every 2024–2026 day fails by 0.6 s. Whether P-AIRCARS or the test should
+   change is not confirmed.
+
+What stays a failure (instrumental, no test change):
+- the broken maps at 239–289 MHz on 18 Dec 2024;
+- low dynamic range at 74–123 MHz on 18 Dec 2024;
+- Q and U following V on both days, after the cross-hand phase fit;
+- the pair scale errors on 26 Mar 2015 (up to 3.5 times);
+- |V| larger than I (part 1).
+
+| Item | Where |
+|---|---|
+| Test runs | calculon `qs-cmp/stormqa/out2/<tag>/qa.json` (job 444225, tests 0a758a4) |
+| Figures | `scripts/storm_days_figs.py`; maps from the pipeline (`25_pc_aia24_maps`) |
+| Activity (storm and burst channels) | `data/qs/<obsid>/activity.json` |
