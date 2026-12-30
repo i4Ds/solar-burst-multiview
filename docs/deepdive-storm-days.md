@@ -1,7 +1,8 @@
 # Noise-storm days: which test failures are solar, which are instrumental
 
 Started 30 December 2026. Days: 18 Dec 2024 (1418529616), 26 Mar 2015 (1111376776),
-26 Nov 2024 (1416628816). Last update: 30 December 2026 (part 2 step 4: frame 1 and the first seconds).
+26 Nov 2024 (1416628816). Last update: 31 December 2026 (the four test fixes installed, with a
+new frame-step test I13; part 4: why the 2024–2026 frames are 12–14 s).
 
 **Question (André, "Yes, check it").** On the noise-storm days, which test failures
 come from the Sun and which from the instrument or the software? A test that fails
@@ -16,11 +17,14 @@ because of the storm is a fault in the test.
     133–161 MHz, in some frames only.
 - **From the instrument or the software:** most failures.
   - 18 Dec 2024: maps broken at 239–289 MHz; low dynamic range at 74–123 MHz with no
-    storm; Q and U following V; |V| larger than I (part 1); image times 0.6 s early.
+    storm; Q and U following V; |V| larger than I (part 1). The image times 0.6 s
+    before the requested start are not a fault (part 2, step 4).
   - 26 Mar 2015: pairs out of scale by up to 3.5 times; Q and U following V in most
     channels; interference at 132.075 MHz.
-- **Tests to fix:** four, listed at the end of part 3. None is installed; each needs
-  André's OK.
+- **Tests fixed:** the four fixes are installed (31 December 2026, André: "install the
+  four test fixes"; tests 1822160). A new test, I13, fails when frames are not 10 s.
+  See the end of part 3.
+- **Frames of 12–14 s on 2024–2026 days:** a P-AIRCARS software effect, found in part 4.
 
 Part 1 answers a question from the active-Sun deep dive of the first frame
 ([deepdive-bursts-first-frame-20241126.md](deepdive-bursts-first-frame-20241126.md)).
@@ -319,23 +323,32 @@ Run again with the current tests as in part 2 (12 pairs, 24 channels).
 | I04 "I to V" | 97.28 and 108.80 MHz in every frame (17 %, 58 %); 131–196 MHz, 1–6 frames | Instrument at 97 and 109 MHz; Sun in the storm channels | At 97.28 and 108.80 MHz there is no storm, and the same channels fail I05. In the storm channels, the frames with a large polarised storm raise the disk median. |
 | C05, C07 calibrator | 76-77 and 103-104 (C05); 62-63 and 69-70 (C07: dynamic range 36–44) | Instrument | Interference at 98.315 and 132.075 MHz in the calibrator data. Low calibrator dynamic range at 79–89 MHz. |
 
-### Tests to fix (proposals, none installed; each needs André's OK)
+### Test fixes (installed 31 December 2026, tests 1822160)
 
-1. **I01, I02 and I07: "not measurable" when the disk is not detected.** Use the same
-   rule as I04: disk median of I below 3 times the off-disk noise. 18 Dec 2024 at
-   192–226 MHz fails because the storm hides the disk.
-2. **I01 in burst and storm frames.** Treat them as I04 and I07 already do: a warning
-   that names the burst, not a fail. 26 Mar 2015: 160.00 and 161.28 MHz fail only at
-   burst frames.
-3. **I05 and I06 in burst and storm frames.** The same warning in place of a fail, when
-   one channel of the pair has a burst or the storm brightens. 26 Mar 2015, 160–161 MHz.
-   The constant ratio from the first frames would still be judged, so a calibration
-   error stays visible (0.80 here).
-4. **I08 (on hold; changed after step 4 of part 2).** The 0.6 s is not data outside the
-   safe range: frame 1 starts at the end of the 4 s quack. Rather than a larger
-   allowance, I08 could check that no frame holds data from the quack, so from before
-   the data start plus 4 s. It would then pass on these days and still catch a frame
-   that reaches into the settling seconds.
+André (31 Dec): "install the four test fixes". Checked first on the existing products of
+four days, with the old and the new tests side by side (calculon `qs-cmp/fix31`).
+
+![](../figures/quiet2024/storm_days/test_fixes_31dec.svg)
+
+`test_fixes_31dec.svg`: share of frames that pass (green), warn (orange), are not
+measurable (grey) or fail (red), before and after. 8 Dec 2015 is the quiet reference.
+
+| Fix | What changed | Effect |
+|---|---|---|
+| 1. I01, I02, I07 | "Not measurable" when the disk is lost behind a bright source: disk median of I below 3 times the off-disk noise, brightest point at least 10 times the noise. A map with neither disk nor source still fails ("no Sun in the map"). | 18 Dec 2024: the storm frames at 192–226 MHz are not measurable; the broken maps at 239–289 MHz (brightest point 3–5 times the noise) still fail. 26 Nov 2024: the storm is 100–4000 times the noise at every frequency, so 283 of 312 frames are not measurable; 268 and 289 MHz, with no Sun, fail. |
+| 2. I01 | A burst frame (peak at least 1.2 times the channel's median frame) gives a warning, not a fail. | 26 Mar 2015: fails 52 → 38. Left: 79.36 and 108.80 MHz (instrumental). |
+| 3. I05, I06 | The same warning when either channel of the pair has a burst. The other frames are judged as before. | 26 Mar 2015: I05 fails 196 → 155, the constant 0.80 at 160–161 MHz still fails; I06 fails 7 → 0. |
+| 4. I08 | An image passes when it starts after the data start plus the 4 s quack. The header time is the centre of the first 2 s bin, so the image starts at most 1 s earlier. Judged against the data, not the requested range. | 18 Dec and 26 Nov 2024: 24 fails → 0. 2015 days unchanged (all pass). |
+| New: I13 | Every step between frames is 10 s plus or minus one integration (0.5 s). | 2015 days pass (9.9–10.1 s). 18 Dec and 26 Nov 2024 fail in every channel (12–14 s, part 4). |
+
+- **A limit of fix 2:** at 131.84 MHz on 26 Mar 2015 the three interference frames
+  (132.075 MHz, see above) are also 1.2 times brighter than the median frame, so they
+  now warn as "burst frames". Interference flagging, on in production since 29 Dec 2026,
+  removes that line on new days.
+- **8 Dec 2015, I05:** the "before" column there is the test run of 23 Dec, before the
+  clipping change of 29 Dec. The pair 187-188 (0.90) warns now in all 28 frames; that
+  change is not from these fixes.
+- **Finished days** keep their old test results (André, 30 Dec: "Not now").
 
 What stays a failure (instrumental, no test change):
 - the broken maps at 239–289 MHz on 18 Dec 2024;
@@ -347,5 +360,6 @@ What stays a failure (instrumental, no test change):
 | Item | Where |
 |---|---|
 | Test runs | calculon `qs-cmp/stormqa/out2/<tag>/qa.json` (job 444225, tests 0a758a4) |
+| Fixed tests, before/after | calculon `qs-cmp/fix31/out/<tag>/qa.json` (tests 1822160), counts `figures/quiet2024/storm_days/test_fixes_counts.json`, figure `scripts/test_fixes_fig.py` |
 | Figures | `scripts/storm_days_figs.py`; maps from the pipeline (`25_pc_aia24_maps`) |
 | Activity (storm and burst channels) | `data/qs/<obsid>/activity.json` |
