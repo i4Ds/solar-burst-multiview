@@ -53,6 +53,36 @@ def _burst_result(r: Result, ratio: float, what: str) -> Result:
     return r
 
 
+def _not_detected(m, lim, w, what):
+    """Fix 1 (31 Dec 2026, André): when the quiet disk is lost in the noise (disk median
+    of I below polarisation.disk_detect_min times the off-disk noise), else None:
+    - INFO "not measurable" if a bright source is in the map (brightest point within
+      quiet_sun.flux_radius_rsun at least polarisation.peak_min_snr times the noise):
+      a noise storm hides the disk (18 Dec 2024 192-226 MHz; 26 Nov 2024, every channel,
+      brightest point 100-4000 times the noise), so the disk level, flux and centroid
+      follow the storm and the noise;
+    - FAIL if there is no such source either: the map shows no Sun (18 Dec 2024
+      239-289 MHz, brightest point 3-5 times the noise)."""
+    from solarburst.qa.measure import disk_detection, disk_mask, off_disk_rms
+    det = disk_detection(m, lim)
+    k = lim["polarisation"]["disk_detect_min"]
+    if det >= k:
+        return None
+    rms = off_disk_rms(m, lim)
+    d = m.data[disk_mask(m, lim, lim["quiet_sun"]["flux_radius_rsun"])]
+    d = d[np.isfinite(d)]
+    snr = float(d.max() / rms) if d.size and rms > 0 else float("nan")
+    smin = lim["polarisation"]["peak_min_snr"]
+    detail = {"disk_over_noise": det, "peak_over_noise": snr}
+    if snr >= smin:
+        return Result(INFO, w, None, f"disk median of I ≥ {k:g} x the off-disk noise", "",
+                      f"disk not detected (disk median of I = {det:.2f} x the off-disk noise) behind a bright "
+                      f"source ({snr:.0f} x the noise); {what} not measurable", detail)
+    return Result(FAIL, w, round(snr, 1), f"disk ≥ {k:g} or a source ≥ {smin:g} x the off-disk noise", "",
+                  f"no Sun in the map: disk median {det:.2f} and brightest point {snr:.1f} x the off-disk noise",
+                  detail)
+
+
 def _where(ch, p, n):
     return f"ch {ch} {run_mhz(ch):.2f} MHz" + (f" {_time_key(p)}" if n > 1 else "")
 
@@ -77,6 +107,12 @@ def peak_tb(run, lim):
 
     Passes when: the level lies inside quiet_sun.tb_peak_K (warn and fail ranges).
 
+    Not measurable (INFO) when the quiet disk is not detected behind a bright
+    source; a map with neither disk nor source fails ("no Sun in the map"). In a burst
+    frame (peak at least quiet_sun.burst_peak_factor times the channel's median
+    frame) a level outside the range is a warning that names the burst: 26 Mar 2015,
+    160.00 and 161.28 MHz failed only in the burst frames (31 Dec 2026, André).
+
     Walkthrough: A4 (units), B8.4 (make the image)."""
     from solarburst.qa.measure import disk_mask
     q = lim["quiet_sun"]
@@ -84,8 +120,13 @@ def peak_tb(run, lim):
     out = []
     for ch in run.channels:
         frames = _frames(run, ch)
+        burst = _burst_frames(frames, lim)
         for p in frames:
             m = read_map(p)
+            nd = _not_detected(m, lim, _where(ch, p, len(frames)), "quiet-Sun level")
+            if nd:
+                out.append(nd)
+                continue
             d = np.nan_to_num(m.data)[disk_mask(m, lim, q["tb_ref_radius_rsun"])]
             pos = d[d > 0]
             if not pos.size:
@@ -93,9 +134,10 @@ def peak_tb(run, lim):
                 continue
             t = tb_kelvin(float(np.percentile(pos, q["tb_ref_percentile"])), m)
             tpk = tb_kelvin(float(d.max()), m)
-            out.append(Result.compare_range(t / 1e6, tuple(x / 1e6 for x in c["warn"]),
-                                            tuple(x / 1e6 for x in c["fail"]), _where(ch, p, len(frames)), "MK",
-                                            "{:.2f}", message=f"brightest pixel {tpk / 1e6:.2f} MK (not judged)"))
+            r = Result.compare_range(t / 1e6, tuple(x / 1e6 for x in c["warn"]),
+                                     tuple(x / 1e6 for x in c["fail"]), _where(ch, p, len(frames)), "MK",
+                                     "{:.2f}", message=f"brightest pixel {tpk / 1e6:.2f} MK (not judged)")
+            out.append(_burst_result(r, burst[p], "the burst raises the disk level") if p in burst else r)
     return out
 
 
@@ -109,7 +151,9 @@ def disk_flux(run, lim):
     for example if the attenuation of the calibrator scan was not corrected.
 
     Passes when: the measured flux lies between the two disk fluxes, widened
-    by quiet_sun.flux_factor.
+    by quiet_sun.flux_factor. Not measurable (INFO) when the quiet disk is not
+    detected behind a bright source (18 Dec 2024 192-226 MHz, down to -21 700 kJy);
+    a map with neither disk nor source fails ("no Sun in the map").
 
     Walkthrough: B3.6 (attenuation), B8.5 (primary beam)."""
     q = lim["quiet_sun"]
@@ -118,6 +162,10 @@ def disk_flux(run, lim):
         frames = _frames(run, ch)
         for p in frames:
             m = read_map(p)
+            nd = _not_detected(m, lim, _where(ch, p, len(frames)), "disk flux")
+            if nd:
+                out.append(nd)
+                continue
             s = flux_within(m, lim, q["flux_radius_rsun"])
             _, _, rsun = sun_at(m.time, lim["site"], lim["sun"]["radius_km"])
             lo, hi = (disk_flux_jy(t, q["disk_radius_rsun"] * rsun, m.freq_hz) for t in q["disk_tb_K"])
@@ -276,6 +324,18 @@ def _pair_maps(run, a, b):
     return [(k, fa[k], fb[k]) for k in sorted(fa) if k in fb]
 
 
+def _pair_bursts(run, a, b, lim) -> dict:
+    """Fix 3 (31 Dec 2026, André): frames where either channel of the pair is a burst
+    frame (_burst_frames). {time key: (channel, peak / median)}."""
+    out = {}
+    for ch in (a, b):
+        for p, r in _burst_frames(run.pbcor_images(ch), lim).items():
+            k = _time_key(p)
+            if r > out.get(k, (None, 0.0))[1]:
+                out[k] = (ch, r)
+    return out
+
+
 @check("I05", "Flux ratio of the two channels of a pair", step="B9", kind="calibration", fix="F11")
 def pair_ratio(run, lim):
     """What: the flux of the higher channel of a pair over the lower one, within
@@ -298,6 +358,12 @@ def pair_ratio(run, lim):
     burst-frame warning then hid the instrumental 0.87 at 217 MHz in 11 of 28
     maps, because the noise storm there varies by more than the burst limit.)
 
+    In a frame where either channel has a burst (peak at least
+    quiet_sun.burst_peak_factor times that channel's median frame) a ratio outside
+    the range is a warning that names the burst (31 Dec 2026, André: 26 Mar 2015,
+    160-161 MHz, the bursts differ between the two channels). The other frames
+    are judged as before, so a constant scale error still fails (0.80 there).
+
     Walkthrough: B9."""
     p = lim["pair"]
     if not run.pairs:
@@ -308,15 +374,19 @@ def pair_ratio(run, lim):
         lo, hi = sorted(x ** s for s in p["spectral_index"])
         tw, tf = p["ratio_tolerance"]["warn"], p["ratio_tolerance"]["fail"]
         maps = _pair_maps(run, a, b)
+        bursts = _pair_bursts(run, a, b, lim)
         fr = lim["quiet_sun"]["flux_radius_rsun"]
         for k, pa, pb in maps:
             ma, mb = read_map(pa), read_map(pb)
             r = quiet_flux_within(mb, lim, fr) / quiet_flux_within(ma, lim, fr)
             raw = flux_within(mb, lim, fr) / flux_within(ma, lim, fr)
-            out.append(Result.compare_range(r, (lo - tw, hi + tw), (lo - tf, hi + tf),
-                                            f"pair {a}-{b}" + (f" {k}" if len(maps) > 1 else ""), "", "{:.3f}",
-                                            f"expected {lo:.3f}-{hi:.3f} from the frequencies; "
-                                            f"unclipped (with compact sources) {raw:.3f}, not judged"))
+            res = Result.compare_range(r, (lo - tw, hi + tw), (lo - tf, hi + tf),
+                                       f"pair {a}-{b}" + (f" {k}" if len(maps) > 1 else ""), "", "{:.3f}",
+                                       f"expected {lo:.3f}-{hi:.3f} from the frequencies; "
+                                       f"unclipped (with compact sources) {raw:.3f}, not judged")
+            if k in bursts:
+                res = _burst_result(res, bursts[k][1], f"burst at {run_mhz(bursts[k][0]):.2f} MHz")
+            out.append(res)
     return out
 
 
@@ -331,7 +401,9 @@ def pair_correlation(run, lim):
 
     Passes when: the correlation is at least pair.correlation. Each map is
     clipped at its disk level first, so a noise storm or burst (which can look
-    different 1.28 MHz apart) does not decide the value.
+    different 1.28 MHz apart) does not decide the value. In a frame where either
+    channel has a burst a low correlation is a warning that names the burst, as
+    in I05 (26 Mar 2015, 160-161 MHz: lowest at the burst frames).
 
     Walkthrough: B9."""
     c = lim["pair"]["correlation"]
@@ -340,10 +412,14 @@ def pair_correlation(run, lim):
     out = []
     for a, b in run.pairs:
         maps = _pair_maps(run, a, b)
+        bursts = _pair_bursts(run, a, b, lim)
         for k, pa, pb in maps:
             v = correlation_on_disk(read_map(pa), read_map(pb), lim)
-            out.append(Result.compare_min(v, c["warn"], c["fail"],
-                                          f"pair {a}-{b}" + (f" {k}" if len(maps) > 1 else ""), "", "{:.3f}"))
+            res = Result.compare_min(v, c["warn"], c["fail"],
+                                     f"pair {a}-{b}" + (f" {k}" if len(maps) > 1 else ""), "", "{:.3f}")
+            if k in bursts:
+                res = _burst_result(res, bursts[k][1], f"burst at {run_mhz(bursts[k][0]):.2f} MHz")
+            out.append(res)
     return out
 
 
@@ -363,7 +439,9 @@ def centroid(run, lim):
     Passes when: the offset is at most quiet_sun.centroid_offset_rsun. In a
     burst frame (peak at least quiet_sun.burst_peak_factor times the channel's
     median frame) a larger offset is a warning: the burst pulls the centroid
-    for that frame only, while a calibration error moves every frame.
+    for that frame only, while a calibration error moves every frame. Not
+    measurable (INFO) when the quiet disk is not detected behind a bright source;
+    a map with neither disk nor source fails ("no Sun in the map").
 
     Walkthrough: B5.2 (position of the Sun), B8.6 (solar coordinates)."""
     c = lim["quiet_sun"]["centroid_offset_rsun"]
@@ -372,40 +450,105 @@ def centroid(run, lim):
         frames = _frames(run, ch)
         burst = _burst_frames(frames, lim)
         for p in frames:
-            v = centroid_offset_rsun(read_map(p), lim)
+            m = read_map(p)
+            nd = _not_detected(m, lim, _where(ch, p, len(frames)), "centroid")
+            if nd:
+                out.append(nd)
+                continue
+            v = centroid_offset_rsun(m, lim)
             r = Result.compare_max(v, c["warn"], c["fail"], _where(ch, p, len(frames)), "R_sun", "{:.2f}")
             out.append(_burst_result(r, burst[p], "the burst pulls the centroid") if p in burst else r)
     return out
 
 
-@check("I08", "Image time inside the requested time range", step="B8.4", kind="software")
+@check("I08", "Image time after the settling seconds of the scan", step="B8.4", kind="software")
 def image_time(run, lim):
-    """What: the time in each final image header (DATE-OBS) against the
-    --timerange given to P-AIRCARS.
+    """What: the start time of each final image (DATE-OBS) against the start of the
+    Sun data plus data.quack_s, and against the end of the --timerange given to
+    P-AIRCARS.
 
-    Why: the walkthrough found the final image time given as 03:52:26.5 in the
-    header but 03:52:25.5 in the logged command. A label that is off places
-    the map at the wrong time when it is compared with other instruments.
+    Why: the first seconds of a scan are not usable while the instrument settles
+    (18 Dec 2024, 88 MHz: the first integration 10 times too high, steady after
+    3 s), and P-AIRCARS drops data.quack_s there. An image that starts earlier
+    holds those seconds. An image label off in time also places the map at the
+    wrong time against other instruments (walkthrough: 03:52:26.5 in the header,
+    03:52:25.5 in the logged command).
 
-    Passes when: every header time lies inside the requested range, or at
-    most images.time_before_start_s before its start (one integration).
+    Passes when: every image starts at or after the data start plus data.quack_s,
+    and no later than the requested end. DATE-OBS is the centre of the image's
+    first time bin (8 Dec 2015: 03:36:46.5 for the bin 03:36:45.5-47.5), so the
+    image starts images.time_bin_max_s / 2 earlier at most (P-AIRCARS averages
+    the Sun data over at most 2 s). The data start is the first integration
+    of the Sun data (its centre minus half an integration), or the observation
+    start in the metafits (DATE-OBS) when the data are no longer kept. Before
+    31 Dec 2026 (André) the start was judged against the requested start, with
+    images.time_before_start_s of allowance: P-AIRCARS cuts the imaging data 2 s
+    before the requested start, so frame 1 of every 2024-2026 day (04:00:03.4 for
+    04:00:04) failed, although it starts after the settling seconds
+    (docs/deepdive-storm-days.md, part 2 step 4).
 
-    Walkthrough: B8.4, open questions."""
-    req = requested_times(run)
-    if req is None:
-        raise Skip("no --timerange given")
+    Walkthrough: B2.4, B8.4, open questions."""
     from astropy import units as u
-    # 1 ms of slack: astropy time arithmetic is not exact, and a header exactly one
-    # integration early (03:36:46.5 for 03:36:47, 8 Dec 2015) came out 3e-12 s too early
-    early = (lim["images"]["time_before_start_s"] + 1e-3) * u.s
-    late = 1e-3 * u.s
+    from astropy.time import Time
+    req = requested_times(run)
+    q = lim["data"]["quack_s"]
+    if run.sun_input_ms:
+        from solarburst.qa.run import ms_times
+        t = ms_times(run.sun_input_ms[0])
+        dt = float(np.median(np.diff(t))) if len(t) > 1 else 0.0
+        t0, src = Time((t[0] - dt / 2) / 86400, format="mjd"), "first integration"
+    elif run.option("--target_metafits") and run.sun_metafits.exists():
+        from astropy.io import fits
+        t0, src = Time(fits.getheader(run.sun_metafits)["DATE-OBS"]), "observation start (metafits)"
+    else:
+        raise Skip("no Sun data and no metafits")
+    first = t0 + q * u.s
+    half = lim["images"]["time_bin_max_s"] / 2 * u.s
+    slack = 1e-3 * u.s       # astropy time arithmetic is not exact
     out = []
     for ch in run.channels:
         for p in run.images(ch) or run.pbcor_images(ch):   # older runs keep only pbcor
             t = read_map(p).time
-            ok = req[0] - early <= t <= req[1] + late
+            ok = t - half >= first - slack and (req is None or t <= req[1] + slack)
             out.append(Result(PASS if ok else FAIL, f"ch {ch} {p.name}", t.isot[11:22],
-                              f"{req[0].isot[11:19]}–{req[1].isot[11:19]}"))
+                              f"start ≥ {first.isot[11:21]} ({src} {t0.isot[11:21]} + {q:g} s; "
+                              f"start = time - {half.value:g} s)"
+                              + (f" to {req[1].isot[11:19]}" if req is not None else "")))
+    return out
+
+
+@check("I13", "Image frames of 10 s", step="B8.4", kind="software")
+def frame_step(run, lim):
+    """What: the step between the start times (DATE-OBS) of consecutive final images
+    of each channel, against images.frame_step_s.
+
+    Why: the recipe asks P-AIRCARS for 10 s images, and the movies, bursts and
+    activity are read in those frames. On the 2024-2026 days P-AIRCARS made 13
+    frames of 12-14 s over the 167 s scan, not 16 of 10 s (31 Dec 2026, André:
+    "do 10s images only").
+
+    Passes when: every step lies within images.frame_step_s plus or minus one
+    integration of the Sun data (data.integration_s). Steps of 9.9-10.1 s pass
+    (8 Dec 2015); 12-14 s fail (18 Dec 2024).
+
+    Walkthrough: B8.4 (make the image)."""
+    want = float(lim["images"]["frame_step_s"])
+    tol = float(lim["data"]["integration_s"]) + 1e-3
+    out = []
+    for ch in run.channels:
+        imgs = run.images(ch) or run.pbcor_images(ch)
+        ts = sorted({read_map(p).time.unix for p in imgs})
+        if len(ts) < 2:
+            continue
+        d = np.diff(ts)
+        bad = d[np.abs(d - want) > tol]
+        worst = float(d[np.argmax(np.abs(d - want))])
+        out.append(Result(PASS if not bad.size else FAIL, f"ch {ch} {run_mhz(ch):.2f} MHz", round(worst, 2),
+                          f"{want:g} ± {tol:.1f} s", "s",
+                          f"{len(ts)} frames; steps {d.min():.1f}-{d.max():.1f} s"
+                          + (f"; {bad.size} of {d.size} outside" if bad.size else "")))
+    if not out:
+        raise Skip("fewer than two images per channel")
     return out
 
 

@@ -141,7 +141,16 @@ software:
   cutout_rsun: 10.0        # P-AIRCARS --cutout_rsun (default): final maps cut to 2 x this many solar radii (16' each)
 
 images:
-  # A map may start this many seconds before the requested start time: P-AIRCARS
-  # starts at the integration that contains it (1 Dec 2015: 03:48:54.5 for
-  # 03:48:55, one 0.5 s integration). Set 19 Dec 2026 (André).
+  # Not used since 31 Dec 2026: I08 judges the image start against the data start
+  # plus data.quack_s (André, fix 4 of docs/deepdive-storm-days.md). Before, a map
+  # could start this many seconds before the requested start (1 Dec 2015: 03:48:54.5
+  # for 03:48:55). Set 19 Dec 2026 (André).
   time_before_start_s: 0.5
+  # Test I13: step between consecutive images, plus or minus one integration
+  # (data.integration_s). The recipe asks for 10 s images (31 Dec 2026, André:
+  # "do 10s images only"; 2024-2026 days had 12-14 s).
+  frame_step_s: 10.0
+  # Test I08: an image's DATE-OBS is the centre of its first time bin; P-AIRCARS
+  # averages the Sun data over at most this many seconds (master_flow.py:
+  # timeavg = min(2.0, timeavg)).
+  time_bin_max_s: 2.0

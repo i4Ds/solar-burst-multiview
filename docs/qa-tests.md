@@ -39,11 +39,12 @@ python -m solarburst.qa run <TAG>
 | [I05](#i05) | calibration | B9 | Flux ratio of the two channels of a pair | F11 |
 | [I06](#i06) | calibration | B9 | Same picture in the two channels of a pair |  |
 | [I07](#i07) | calibration | B8.6 | Emission centred on the Sun | F9 |
-| [I08](#i08) | software | B8.4 | Image time inside the requested time range |  |
+| [I08](#i08) | software | B8.4 | Image time after the settling seconds of the scan |  |
 | [I09](#i09) | software | B8.4 | Image size as requested |  |
 | [I10](#i10) | software | B8.5 | Beam-corrected map aligned with the map |  |
 | [I11](#i11) | software | B8.6 | Solar radius in the solar-coordinate maps |  |
 | [I12](#i12) | calibration | B8.4 | Circular polarisation not above intensity at the brightest point |  |
+| [I13](#i13) | software | B8.4 | Image frames of 10 s |  |
 
 ## B2. The input data
 
@@ -402,9 +403,15 @@ covers a few beams, so the percentile does not follow it.
 
 **Passes when.** the level lies inside quiet_sun.tb_peak_K (warn and fail ranges).
 
+Not measurable (INFO) when the quiet disk is not detected behind a bright
+source; a map with neither disk nor source fails ("no Sun in the map"). In a burst
+frame (peak at least quiet_sun.burst_peak_factor times the channel's median
+frame) a level outside the range is a warning that names the burst: 26 Mar 2015,
+160.00 and 161.28 MHz failed only in the burst frames (31 Dec 2026, André).
+
 **Walkthrough.** A4 (units), B8.4 (make the image).
 
-Code: [src/solarburst/qa/tests/image.py:64](../src/solarburst/qa/tests/image.py#L64)
+Code: [src/solarburst/qa/tests/image.py:94](../src/solarburst/qa/tests/image.py#L94)
 
 ### I02
 
@@ -419,11 +426,13 @@ temperatures of quiet_sun.disk_tb_K.
 for example if the attenuation of the calibrator scan was not corrected.
 
 **Passes when.** the measured flux lies between the two disk fluxes, widened
-by quiet_sun.flux_factor.
+by quiet_sun.flux_factor. Not measurable (INFO) when the quiet disk is not
+detected behind a bright source (18 Dec 2024 192-226 MHz, down to -21 700 kJy);
+a map with neither disk nor source fails ("no Sun in the map").
 
 **Walkthrough.** B3.6 (attenuation), B8.5 (primary beam).
 
-Code: [src/solarburst/qa/tests/image.py:102](../src/solarburst/qa/tests/image.py#L102)
+Code: [src/solarburst/qa/tests/image.py:144](../src/solarburst/qa/tests/image.py#L144)
 
 ### I03
 
@@ -443,7 +452,7 @@ dynamic_range.bands.
 
 **Walkthrough.** B5.3 (what happens in one round), B8.4.
 
-Code: [src/solarburst/qa/tests/image.py:132](../src/solarburst/qa/tests/image.py#L132)
+Code: [src/solarburst/qa/tests/image.py:180](../src/solarburst/qa/tests/image.py#L180)
 
 ### I04
 
@@ -485,7 +494,7 @@ gets "info: disk not detected, leakage not measurable" and no value.
 
 **Walkthrough.** A5 (polarisation), B7.
 
-Code: [src/solarburst/qa/tests/image.py:158](../src/solarburst/qa/tests/image.py#L158)
+Code: [src/solarburst/qa/tests/image.py:206](../src/solarburst/qa/tests/image.py#L206)
 
 ### I05
 
@@ -512,9 +521,15 @@ were not clipped: 27 Aug 2014 196 MHz failed in its burst map, 04:19:55; a
 burst-frame warning then hid the instrumental 0.87 at 217 MHz in 11 of 28
 maps, because the noise storm there varies by more than the burst limit.)
 
+In a frame where either channel has a burst (peak at least
+quiet_sun.burst_peak_factor times that channel's median frame) a ratio outside
+the range is a warning that names the burst (31 Dec 2026, André: 26 Mar 2015,
+160-161 MHz, the bursts differ between the two channels). The other frames
+are judged as before, so a constant scale error still fails (0.80 there).
+
 **Walkthrough.** B9.
 
-Code: [src/solarburst/qa/tests/image.py:279](../src/solarburst/qa/tests/image.py#L279)
+Code: [src/solarburst/qa/tests/image.py:339](../src/solarburst/qa/tests/image.py#L339)
 
 ### I06
 
@@ -530,11 +545,13 @@ distorts emission), even if the fluxes agree.
 
 **Passes when.** the correlation is at least pair.correlation. Each map is
 clipped at its disk level first, so a noise storm or burst (which can look
-different 1.28 MHz apart) does not decide the value.
+different 1.28 MHz apart) does not decide the value. In a frame where either
+channel has a burst a low correlation is a warning that names the burst, as
+in I05 (26 Mar 2015, 160-161 MHz: lowest at the burst frames).
 
 **Walkthrough.** B9.
 
-Code: [src/solarburst/qa/tests/image.py:323](../src/solarburst/qa/tests/image.py#L323)
+Code: [src/solarburst/qa/tests/image.py:393](../src/solarburst/qa/tests/image.py#L393)
 
 ### I07
 
@@ -555,30 +572,46 @@ noise storm does not pull the centroid.
 **Passes when.** the offset is at most quiet_sun.centroid_offset_rsun. In a
 burst frame (peak at least quiet_sun.burst_peak_factor times the channel's
 median frame) a larger offset is a warning: the burst pulls the centroid
-for that frame only, while a calibration error moves every frame.
+for that frame only, while a calibration error moves every frame. Not
+measurable (INFO) when the quiet disk is not detected behind a bright source;
+a map with neither disk nor source fails ("no Sun in the map").
 
 **Walkthrough.** B5.2 (position of the Sun), B8.6 (solar coordinates).
 
-Code: [src/solarburst/qa/tests/image.py:350](../src/solarburst/qa/tests/image.py#L350)
+Code: [src/solarburst/qa/tests/image.py:426](../src/solarburst/qa/tests/image.py#L426)
 
 ### I08
 
-**Image time inside the requested time range**  
+**Image time after the settling seconds of the scan**  
 software test · walkthrough B8.4
 
-**What.** the time in each final image header (DATE-OBS) against the
---timerange given to P-AIRCARS.
+**What.** the start time of each final image (DATE-OBS) against the start of the
+Sun data plus data.quack_s, and against the end of the --timerange given to
+P-AIRCARS.
 
-**Why.** the walkthrough found the final image time given as 03:52:26.5 in the
-header but 03:52:25.5 in the logged command. A label that is off places
-the map at the wrong time when it is compared with other instruments.
+**Why.** the first seconds of a scan are not usable while the instrument settles
+(18 Dec 2024, 88 MHz: the first integration 10 times too high, steady after
+3 s), and P-AIRCARS drops data.quack_s there. An image that starts earlier
+holds those seconds. An image label off in time also places the map at the
+wrong time against other instruments (walkthrough: 03:52:26.5 in the header,
+03:52:25.5 in the logged command).
 
-**Passes when.** every header time lies inside the requested range, or at
-most images.time_before_start_s before its start (one integration).
+**Passes when.** every image starts at or after the data start plus data.quack_s,
+and no later than the requested end. DATE-OBS is the centre of the image's
+first time bin (8 Dec 2015: 03:36:46.5 for the bin 03:36:45.5-47.5), so the
+image starts images.time_bin_max_s / 2 earlier at most (P-AIRCARS averages
+the Sun data over at most 2 s). The data start is the first integration
+of the Sun data (its centre minus half an integration), or the observation
+start in the metafits (DATE-OBS) when the data are no longer kept. Before
+31 Dec 2026 (André) the start was judged against the requested start, with
+images.time_before_start_s of allowance: P-AIRCARS cuts the imaging data 2 s
+before the requested start, so frame 1 of every 2024-2026 day (04:00:03.4 for
+04:00:04) failed, although it starts after the settling seconds
+(docs/deepdive-storm-days.md, part 2 step 4).
 
-**Walkthrough.** B8.4, open questions.
+**Walkthrough.** B2.4, B8.4, open questions.
 
-Code: [src/solarburst/qa/tests/image.py:381](../src/solarburst/qa/tests/image.py#L381)
+Code: [src/solarburst/qa/tests/image.py:464](../src/solarburst/qa/tests/image.py#L464)
 
 ### I09
 
@@ -602,7 +635,7 @@ P-AIRCARS cutout of it (software.cutout_rsun).
 
 **Walkthrough.** B8.4, open questions.
 
-Code: [src/solarburst/qa/tests/image.py:422](../src/solarburst/qa/tests/image.py#L422)
+Code: [src/solarburst/qa/tests/image.py:565](../src/solarburst/qa/tests/image.py#L565)
 
 ### I10
 
@@ -623,7 +656,7 @@ the centroids differ by at most software.pixel_shift pixels.
 
 **Walkthrough.** B8.5 (correct for the primary beam), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:459](../src/solarburst/qa/tests/image.py#L459)
+Code: [src/solarburst/qa/tests/image.py:602](../src/solarburst/qa/tests/image.py#L602)
 
 ### I11
 
@@ -641,7 +674,7 @@ and every radius-based measurement.
 
 **Walkthrough.** B8.6 (convert to solar coordinates), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:499](../src/solarburst/qa/tests/image.py#L499)
+Code: [src/solarburst/qa/tests/image.py:642](../src/solarburst/qa/tests/image.py#L642)
 
 ### I12
 
@@ -666,4 +699,25 @@ below polarisation.peak_min_snr times the noise is not judged (info).
 
 **Walkthrough.** A5 (polarisation), B7.
 
-Code: [src/solarburst/qa/tests/image.py:228](../src/solarburst/qa/tests/image.py#L228)
+Code: [src/solarburst/qa/tests/image.py:276](../src/solarburst/qa/tests/image.py#L276)
+
+### I13
+
+**Image frames of 10 s**  
+software test · walkthrough B8.4
+
+**What.** the step between the start times (DATE-OBS) of consecutive final images
+of each channel, against images.frame_step_s.
+
+**Why.** the recipe asks P-AIRCARS for 10 s images, and the movies, bursts and
+activity are read in those frames. On the 2024-2026 days P-AIRCARS made 13
+frames of 12-14 s over the 167 s scan, not 16 of 10 s (31 Dec 2026, André:
+"do 10s images only").
+
+**Passes when.** every step lies within images.frame_step_s plus or minus one
+integration of the Sun data (data.integration_s). Steps of 9.9-10.1 s pass
+(8 Dec 2015); 12-14 s fail (18 Dec 2024).
+
+**Walkthrough.** B8.4 (make the image).
+
+Code: [src/solarburst/qa/tests/image.py:520](../src/solarburst/qa/tests/image.py#L520)
