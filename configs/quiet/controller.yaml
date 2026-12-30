@@ -109,6 +109,10 @@ skip_years: [2025, 2026]
 # new day starts, nothing new is fetched. Ready ASVO jobs are still downloaded before they
 # expire. Set to false to resume.
 pause: true
+# Days rerun from the start, first in the queue and through the pause (31 Dec 2026, André:
+# "rerun the 2024 days at 10 s once fixed"). Their old products are moved to
+# /scratch/<user>/qs-cmp/old_12p5s/<obsid> before they are listed here. Empty: none.
+rerun: []
 
 # Tests on finished P-AIRCARS runs that the pipeline did not make: the reference
 # days, to set and check the test limits (phase 2). Read-only, nothing is rerun.

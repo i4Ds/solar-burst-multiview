@@ -615,10 +615,16 @@ class Controller:
         other = build(self.cfg.get("interleave") or [])
         for i in range(max(len(main), len(other))):
             ordered += other[i:i + 1] + main[i:i + 1]
+        # Reruns (controller.yaml rerun; 31 Dec 2026, André: "rerun the 2024 days at 10 s once
+        # fixed"): these days go first and pass the pause; their old products were moved aside,
+        # so they start again from the NAS tars like a new day.
+        rerun = [str(x) for x in self.cfg.get("rerun") or []]
+        if rerun:
+            ordered = [self.by_id[o] for o in rerun if o in self.by_id] + [d for d in ordered if d.obsid not in rerun]
         if self.cfg.get("pause"):
             # Pause (29 Dec 2026, André: "finish those that you are doing and then pause"):
             # only days whose P-AIRCARS work has begun go on, until their clean-up.
-            ordered = [d for d in ordered if self.in_progress(d.obsid)]
+            ordered = [d for d in ordered if self.in_progress(d.obsid) or d.obsid in rerun]
         return ordered
 
     def in_progress(self, obsid: str) -> bool:

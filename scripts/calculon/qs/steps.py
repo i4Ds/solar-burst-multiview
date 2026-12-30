@@ -285,6 +285,9 @@ def pc_run(root: Path, obsid: str, pair: str, label: str) -> int:
         env.update(CAL="", CALDIR="")
         extra.append(r["no_calibrator_extra"])
     env["EXTRA"] = " ".join(extra)
+    # Switches of our P-AIRCARS patches (recipe paircars.env), e.g. PAIRCARS_EXACT_FRAMES=1:
+    # frames of exactly image_timeres (31 Dec 2026). The P-AIRCARS jobs inherit them.
+    env.update({str(k): str(v) for k, v in (r.get("env") or {}).items()})
     if r.get("rfi_flag", {}).get("enabled"):
         # Interference flagging (29 Dec 2026, André: "Yes, flag it"; test on 12 Jul, 27 Aug 2014
         # and 8 Dec 2015). A fresh copy of the Sun MS goes into the P-AIRCARS data folder

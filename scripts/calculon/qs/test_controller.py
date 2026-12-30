@@ -485,6 +485,11 @@ def main() -> int:
     begun = {d.obsid for d in q0 if cp.in_progress(d.obsid)}
     assert {d.obsid for d in cp.queue()} == begun, "pause keeps only days in progress"
     print(f"pause: {len(begun)} of {len(q0)} days kept")
+    # Reruns pass the pause and go first.
+    some = next(d.obsid for d in cp.days if d.obsid not in begun)
+    cp.cfg["rerun"] = [some]
+    q2 = [d.obsid for d in cp.queue()]
+    assert q2[0] == some and set(q2) == begun | {some}, "a rerun day passes the pause, first in the queue"
 
     review_tests(tmp)
     print(f"ALL CONTROLLER TESTS PASSED ({tmp})")
