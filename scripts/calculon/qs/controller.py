@@ -22,6 +22,7 @@ Processing stages: the column modules (qs/columns), then figs, then cleanup.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import re
@@ -90,6 +91,17 @@ class Controller:
             f = os.environ.get("QS_FAKE_SQUEUE")
             ids = set(Path(f).read_text().split()) if f and Path(f).exists() else set()
             self.pc_running = int(os.environ.get("QS_FAKE_PC_RUNNING", "0"))
+            self.pc_own = 0
+            # QS_FAKE_SQUEUE_JOBS: lines "id name cpus" as squeue prints them (tests of the slot split)
+            fj = os.environ.get("QS_FAKE_SQUEUE_JOBS")
+            if fj and Path(fj).exists():
+                jp = job_prefix()
+                for line in Path(fj).read_text().splitlines():
+                    parts = line.split()
+                    pre, _, stage = parts[1].partition("-")
+                    if pre in ("qs", "as") and stage in ("pc_self", "pc_xp", "pc_xs"):
+                        self.pc_running += 1
+                        self.pc_own += pre == jp
             return ids, 0
         out = subprocess.run(["squeue", "-M", self.cfg["slurm"]["cluster"], "-u", os.environ["USER"], "-h",
                               "-o", "%i %j %C"], capture_output=True, text=True).stdout
@@ -327,34 +339,42 @@ class Controller:
             # Exceptions André named are listed in controller.yaml rerequest.
             if not self.dry and self.on_nas(obsid) and obsid not in self.rerequest():
                 return "on_nas"
-            # Rule (André, 18 December 2026): at most limits.asvo_running jobs on ASVO
-            # at the same time, counted on the account itself; nothing is submitted
-            # when the account cannot be read.
-            running = self.asvo_running()
-            if running is None or running >= self.cfg["limits"]["asvo_running"]:
-                return "waiting"
-            if self.asvo_outstanding() >= self.cfg["limits"]["asvo_outstanding"] or not self.disk_ok():
-                return "waiting"
-            params = asvo_params(obsid)
-            if "no_rfi=true" not in params:
-                raise SystemExit("recipe asvo_params without no_rfi=true")
-            opts = asvo_options(params)
-            if self.dry or self.readonly:
-                job = f"9{obsid[-6:]}"
-                self.note(f"[dry] giant-squid submit-preprocess {' '.join(opts)} {obsid}")
-            else:
-                out = self._giant_squid(["submit-preprocess", *opts, obsid])
-                m = re.findall(r"\b(\d{6,8})\b", out.replace(obsid, ""))
-                if not m:
-                    self.note(f"ASVO submit for {obsid} refused: {out.strip()[-200:]}")
+            # One lock for both pipelines (quiet and bursts, 30 Dec 2026), at a fixed path: the
+            # account list is read again, counted and the job submitted inside it, so two ticks
+            # close together cannot both see 2 running and both submit.
+            lock = Path(os.environ.get("QS_ASVO_LOCK", str(Path.home() / "qs" / "locks" / "asvo.lock")))
+            lock.parent.mkdir(parents=True, exist_ok=True)
+            with open(lock, "a") as fh:
+                fcntl.flock(fh, fcntl.LOCK_EX)
+                self.asvo = None          # re-read the account list inside the lock
+                # Rule (André, 18 December 2026): at most limits.asvo_running jobs on ASVO
+                # at the same time, counted on the account itself; nothing is submitted
+                # when the account cannot be read.
+                running = self.asvo_running()
+                if running is None or running >= self.cfg["limits"]["asvo_running"]:
                     return "waiting"
-                job = m[-1]
-            write_json(p, {"job": job, "params": params, "state": "submitted",
-                           "submitted": time.strftime("%Y-%m-%dT%H:%M:%S")})
-            if self.asvo:   # count it at once, so one tick cannot pass the limit
-                self.asvo[str(job)] = {"jobId": job, "obsid": obsid, "jobState": "Queued"}
-            self.note(f"ASVO job {job} submitted for {obsid}")
-            return "waiting"
+                if self.asvo_outstanding() >= self.cfg["limits"]["asvo_outstanding"] or not self.disk_ok():
+                    return "waiting"
+                params = asvo_params(obsid)
+                if "no_rfi=true" not in params:
+                    raise SystemExit("recipe asvo_params without no_rfi=true")
+                opts = asvo_options(params)
+                if self.dry or self.readonly:
+                    job = f"9{obsid[-6:]}"
+                    self.note(f"[dry] giant-squid submit-preprocess {' '.join(opts)} {obsid}")
+                else:
+                    out = self._giant_squid(["submit-preprocess", *opts, obsid])
+                    m = re.findall(r"\b(\d{6,8})\b", out.replace(obsid, ""))
+                    if not m:
+                        self.note(f"ASVO submit for {obsid} refused: {out.strip()[-200:]}")
+                        return "waiting"
+                    job = m[-1]
+                write_json(p, {"job": job, "params": params, "state": "submitted",
+                               "submitted": time.strftime("%Y-%m-%dT%H:%M:%S")})
+                if self.asvo:   # count it at once, so one tick cannot pass the limit
+                    self.asvo[str(job)] = {"jobId": job, "obsid": obsid, "jobState": "Queued"}
+                self.note(f"ASVO job {job} submitted for {obsid}")
+                return "waiting"
         if a.get("state") == "downloaded":
             return "ready"
         jobs = self.asvo_list() or {}      # unreadable this tick: keep waiting
@@ -773,7 +793,7 @@ class Controller:
                                         "recipe_hash": recipe_hash(), "mode": self.r.get("status"),
                                         "cpus_used": self.cpus_used, "asvo_warn": getattr(self, "asvo_warn", []), "days": report})
         rows = [f"# {'Quiet-Sun' if common.PROFILE == 'quiet' else 'Bursts'} controller, {time.strftime('%Y-%m-%d %H:%M')} (recipe v{self.r['version']}, "
-                f"{self.r.get('status')}), {self.cpus_used} CPUs in qs jobs", "",
+                f"{self.r.get('status')}), {self.cpus_used} CPUs in {job_prefix()} jobs", "",
                 "| obsid | date | phase | detail |", "|---|---|---|---|"]
         for o, rep in report.items():
             if rep["phase"] == "queued":

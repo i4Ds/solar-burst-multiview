@@ -486,8 +486,93 @@ def main() -> int:
     assert {d.obsid for d in cp.queue()} == begun, "pause keeps only days in progress"
     print(f"pause: {len(begun)} of {len(q0)} days kept")
 
+    review_tests(tmp)
     print(f"ALL CONTROLLER TESTS PASSED ({tmp})")
     return 0
+
+
+def review_tests(tmp: Path) -> None:
+    """Quiet-Sun session's review of the bursts profile (30 Dec 2026)."""
+    import fcntl
+    import subprocess
+    import sys
+    import threading
+    from qs.controller import Controller
+    jobs = tmp / "squeue_jobs"
+    os.environ["QS_FAKE_SQUEUE_JOBS"] = str(jobs)
+    os.environ["QS_FAKE_PC_RUNNING"] = "0"
+    (tmp / "squeue").write_text("")
+    os.environ["QS_FAKE_SQUEUE"] = str(tmp / "squeue")
+
+    def can_submit(lines, profile=None):
+        jobs.write_text("".join(f"{100 + i} {n} 1\n" for i, n in enumerate(lines)))
+        if profile is None:
+            c = Controller(dry=True)
+            return c.sbatch("1000000001", "pc_self@84-85", "pc_run", ["true"]) is not None
+        code = ("from qs.controller import Controller; c = Controller(dry=True); "
+                "print(c.sbatch('1000000001', 'pc_self@101', 'pc_run', ['true']) is not None)")
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
+                             env=dict(os.environ, QS_PROFILE=profile, QS_ROOT=str(tmp / "aroot")),
+                             cwd=Path(__file__).resolve().parents[1]).stdout.split()
+        return out[-1] == "True"
+
+    # 1. slot split 5 quiet / 3 bursts, 8 in all
+    assert not can_submit(["qs-pc_self"] * 5), "quiet must stop at 5"
+    assert can_submit(["qs-pc_self"] * 4)
+    assert can_submit(["as-pc_self"] * 3), "3 bursts runs leave room for quiet"
+    assert not can_submit(["as-pc_self"] * 3, "active"), "bursts must stop at 3"
+    assert can_submit(["as-pc_self"] * 2 + ["qs-pc_self"] * 5, "active")
+    assert not can_submit(["as-pc_self"] * 2 + ["qs-pc_xp"] * 6, "active"), "8 in all"
+    assert not can_submit(["qs-pc_self"] * 4 + ["as-pc_xs"] * 4), "8 in all"
+    jobs.write_text("")
+    print("slot split OK: quiet 5, bursts 3, 8 in all")
+
+    # 2. the ASVO submission waits for the shared lock
+    lock = tmp / "asvo.lock"
+    os.environ["QS_ASVO_LOCK"] = str(lock)
+    (tmp / "asvo.json").write_text(json.dumps({}))
+    ob = "1416654416"
+    c = Controller(dry=True)
+    c.cfg["limits"].update(asvo_running=3, asvo_outstanding=99)
+    c.disk_ok = lambda: True
+    (c.root / ob).mkdir(parents=True, exist_ok=True)
+    done = []
+    with open(lock, "a") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        th = threading.Thread(target=lambda: done.append(c.asvo_step(ob)))
+        th.start()
+        th.join(2)
+        assert not done, "asvo_step must wait for the lock"
+    th.join(10)
+    assert done == ["waiting"] and (c.root / ob / "asvo.json").exists(), done
+    print("ASVO lock OK: submission waits while the other pipeline holds it")
+
+    # 3. a Ready 0.25 s job of the bursts pipeline for a finished quiet day: the quiet
+    #    controller neither downloads it nor changes the day
+    from qs.common import State
+    ob = "1416628816"
+    root = c.root
+    st = State(root, ob)
+    for k in ("locate", "download", "extract", "derive", "figs", "cleanup"):
+        mark(root, ob, k)
+    (root / ob / "asvo.json").write_text(json.dumps({"job": "1157676", "state": "downloaded",
+                                                     "params": "avg_time_res=0.5"}))
+    before = {p.name: p.read_text() for p in st.dir.iterdir()} | {"asvo": (root / ob / "asvo.json").read_text()}
+    (tmp / "asvo.json").write_text(json.dumps({"1199999": {
+        "jobId": 1199999, "obsid": int(ob), "jobState": "Ready",
+        "files": [{"fileSize": 1, "fileUrl": "https://example.invalid/x.tar"}],
+        "params": {"avg_time_res": 0.25, "no_rfi": True}}}))
+    c2 = Controller(dry=True, only=[ob])        # the day forced into the queue, pause or not
+    c2.cfg["pause"] = False
+    c2.cfg["skip_years"] = []
+    c2.tick()
+    assert ob in [d.obsid for d in c2.queue()]
+    after = {p.name: p.read_text() for p in st.dir.iterdir()} | {"asvo": (root / ob / "asvo.json").read_text()}
+    assert before == after, "quiet day changed"
+    assert not [a for a in c2.submitted if ob in a], [a for a in c2.submitted if ob in a]
+    print("quiet ignores the bursts job OK")
+    for k in ("QS_FAKE_SQUEUE_JOBS", "QS_ASVO_LOCK"):
+        os.environ.pop(k, None)
 
 
 if __name__ == "__main__":

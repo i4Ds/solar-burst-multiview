@@ -57,10 +57,17 @@ def cfg() -> dict:
     return {**DEFAULTS, **(recipe().get("bursts") or {})}
 
 
+def parse_t(s: str) -> dt.datetime:
+    """ISO time with any number of decimals (Python 3.10 on calculon reads only 0, 3 or 6)."""
+    s = str(s).replace("Z", "").split("+")[0]
+    base, _, frac = s.partition(".")
+    return dt.datetime.strptime(base, "%Y-%m-%dT%H:%M:%S") + dt.timedelta(seconds=float("0." + (frac or "0")))
+
+
 def _time(hd, name: str) -> dt.datetime:
     s = hd.get("DATE-OBS")
     if s:
-        return dt.datetime.fromisoformat(str(s).replace("Z", ""))
+        return parse_t(s)
     t = re.search(r"time_(\d{14}(?:\.\d+)?)", name).group(1)
     return dt.datetime.strptime(t[:14], "%Y%m%d%H%M%S") + dt.timedelta(seconds=float("0" + t[14:]))
 
@@ -154,7 +161,7 @@ def assign_ids(obsid: str, new: list[dict], old: list[dict], run: str) -> list[d
     """IDs that never change (rerun matching by interval overlap in the same channel)."""
     def ov(a, b):
         return a["t_start"] <= b["t_end"] and b["t_start"] <= a["t_end"]
-    oldp = [dict(o, t_start=dt.datetime.fromisoformat(o["t_start"]), t_end=dt.datetime.fromisoformat(o["t_end"]))
+    oldp = [dict(o, t_start=parse_t(o["t_start"]), t_end=parse_t(o["t_end"]))
             for o in old if not o.get("split_from")]
     used: dict[str, list[dict]] = {}
     for b in new:

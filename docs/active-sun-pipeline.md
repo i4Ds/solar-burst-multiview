@@ -1,6 +1,6 @@
 # MWA bursts pipeline (proposal, 29 Dec 2026)
 
-Status: **proposal, not agreed by André yet.** Nothing runs on calculon. It builds on the quiet-Sun pipeline (André, 29 Dec 2026: "it is building up on this one"). Its development session is a sub-session of the quiet-Sun session and reports to it; André decides.
+Status: **agreed by André on 30 Dec 2026** ("Agree, go ahead"), first day 26 Nov 2024. It builds on the quiet-Sun pipeline (André, 29 Dec 2026: "it is building up on this one"). Its development session is a sub-session of the quiet-Sun session and reports to it; André decides.
 
 André, 29 Dec 2026: quiet and active Sun are related, and all solar activity is kept.
 A noise storm found by the quiet pipeline moves to the bursts pipeline. There, every
@@ -90,14 +90,15 @@ are reading (fix F22).
 ## Shared things
 
 - **P-AIRCARS server.** One Prefect server, at most 8 P-AIRCARS runs at once for both
-  pipelines. The bursts P-AIRCARS jobs carry the Slurm name `qs-pc_self`, so the quiet
-  controller counts them without any change. The bursts controller counts both and
-  starts at most 3 of its own. **These runs come out of the quiet budget:** while the
-  bursts pipeline runs 3, the quiet pipeline gets 5.
+  pipelines. Both controllers count the runs of both (`qs-pc_*` and `as-pc_*`) against
+  `paircars_runs: 8`, and each caps its own with `paircars_own`: 5 quiet, 3 bursts
+  (André, 30 Dec 2026).
 - **ASVO.** At most 3 jobs on the account, any origin. Both controllers count every
-  job on the account (`giant-squid list`), so this holds when the bursts side starts
-  requesting. Each controller re-requests expired jobs only from its own root.
-- **CPUs and scratch.** The quiet limits stay. The bursts pipeline has smaller ones.
+  job on the account (`giant-squid list`), and read, count and submit inside one shared
+  lock (`~/qs/locks/asvo.lock`), so two ticks cannot both submit. Each controller
+  downloads and re-requests only the jobs in its own root.
+- **CPUs and scratch.** Quiet 768 CPUs, bursts 192: 960 together, to be told to André
+  before the quiet pipeline resumes.
 
 ## Intake: where the days come from
 
