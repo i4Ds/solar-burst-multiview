@@ -174,6 +174,25 @@ Branch `fix-indentation`, based on `19827d8`. Commit `b683b39`.
 only replaces the tabs with spaces; with whitespace ignored, the diff is
 empty.
 
+## 7. Calibrator tables matched by tile name (calculon only, not sent)
+
+Calculon clone `~/paircars/P-AIRCARS-upstream`, branch `calculon-upstream`, commit
+`7c6e67db4` (30 Dec 2026), on top of `48a858694`. Not on i4Ds, no pull request.
+**Needs André's review before anything goes upstream.**
+
+- **What:** `match_caltable_antennas()` in `pipeline/do_apply_basiccal.py` copies the
+  calibrator bandpass and cross-hand phase tables and renumbers their antennas by tile name
+  into the antenna order of the Sun MS, before `applycal`.
+- **Off by default.** It acts only when `PAIRCARS_MATCH_ANT_NAMES=1`. With the variable unset
+  the behaviour is that of `48a858694`.
+- **Why:** CASA `applycal` matches antennas by number. On 7 Oct 2025 the Sun scan has 184
+  tiles and the calibrator 256, numbered differently, so 56 tiles (the LB* tiles) got
+  another tile's solution. See [p3test-walkthrough.md](p3test-walkthrough.md).
+- **Provenance:** runs started after 30 Dec 2026 05:50 record P-AIRCARS commit `7c6e67db4`
+  instead of `48a858694`. With the variable unset they behave the same.
+- **Used by:** the test runs `p3b2_1443844816_ch*` only (variable set). Control runs
+  `p3c2_*` have it unset.
+
 ## Left out
 
 * The GIF step can say that primary-beam correction failed when the PNGs
