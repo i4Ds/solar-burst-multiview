@@ -128,15 +128,35 @@ divided by the peak of I.
 | S01 / S04 | fail: polarisation self-calibration missing | Correct. P-AIRCARS's warning that the disk is not detected is not recorded. |
 | none | — | **Missing test:** \|V/I\| > 1 at the brightest point. This is impossible, so it must be a fault in the calibration or the software. No test checks it. |
 
-**Proposed test changes. None is installed; each needs André's OK.**
-1. **I04:** when the disk median of I is below 3 times the off-disk noise, report "disk
-   not detected" and give no leakage value. The verdict would be "not measurable" in
-   place of "fail".
-2. **New test:** |V/I| at the brightest point at most 1.05, where that point is at least
-   10 times the noise. Failing it marks the band poor with the message "polarisation
-   broken (|V| > I)".
-3. **Record P-AIRCARS's warning** "Quiet sun disk is not detected" for each pair in
-   metrics.json, and show it on the page.
+**Test changes, installed 30 December 2026 (André: "Install them"; commit 0a758a4).**
+1. **I04:** where the disk median of I is below 3 times the off-disk noise (2.5–3.5 R☉),
+   the frame says "disk not detected, leakage not measurable" (shown as · on the page),
+   with no value.
+2. **New test I12:** |V/I| at the brightest point, judged where that point is at least
+   10 times the noise. Pass up to 1.0, warning up to 1.05, fail above with "polarisation
+   broken (|V| > I)". A fail marks the band poor.
+3. **New test S05:** a warning when P-AIRCARS logged "Quiet sun disk is not detected". It
+   is saved per pair in metrics.json (`disk_not_detected`), and the day page gets a fact
+   row "Quiet disk: not detected by P-AIRCARS at … MHz". A warning does not mark the band
+   poor.
+
+![](../figures/quiet2024/nov26_vi/04_i12_test.svg)
+
+`04_i12_test.svg`: I12 on eight test runs before installing, run on calculon in their own
+folder, not in production (`qs-cmp/newtests`).
+
+| Run | I04 before | I04 now | I12 | S05 |
+|---|---|---|---|---|
+| 26 Nov 2024, 202.16 MHz | 14 fail, 3 warn, 9 pass | 13 not measurable | 12 of 13 frames fail (V/I −1.2 to −2.3) | warning |
+| 26 Nov 2024, 226.48 MHz | 13 fail, 13 pass | 13 not measurable | 11 fail, 1 warn, 1 pass | warning |
+| 26 Nov 2024, 74.16 MHz | 12 fail | 12 not measurable, 1 pass, 1 warn | 12 pass, 1 warn at 1.05 (storm fully circular) | warning |
+| 18 Dec 2024, 202.16 MHz | 18 fail | 13 not measurable | 11 fail (up to 72) | warning |
+| 18 Dec 2024, 129.20 MHz | 26 pass | 26 pass | 13 pass | pass |
+| 8 Dec 2015, 107–109 and 216–218 MHz | all pass | all pass | all pass (|V/I| ≤ 0.01) | pass |
+
+- **New days** get these tests from now on.
+- **Finished days** keep their old test results until their tests are run again. That has
+  not been done.
 
 ### Next
 
