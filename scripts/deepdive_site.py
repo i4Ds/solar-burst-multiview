@@ -35,6 +35,11 @@ DIVES = [
      "(256) are numbered differently: 56 tiles get another tile's solution. Its self-calibration then keeps "
      "only the limb source. Whether the first causes the second is not confirmed. 21 November 2024, same "
      "tiles in both scans, works."),
+    ("storm-days", "deepdive-storm-days.md", "Noise-storm days: solar or instrumental test failures",
+     ["1416628816", "1418529616", "1111376776"],
+     "26 Nov 2024: |V/I| is 1.1-2.4 at the storm source at 202-239 MHz, which is impossible. Same on 10 of "
+     "11 days from 2024-2026 above 180 MHz, none from 2014-2015: instrumental, cause not confirmed. "
+     "I04 failed but its number is noise: the quiet disk is below the noise. Test changes proposed."),
     ("dec1-2015-3c444", "dec1-3c444-walkthrough.md", "1 December 2015: calibrating with 3C444",
      ["1132976944"],
      "3C444 instead of Cen A works at 79-125 and 160 MHz, fails at 131-146 MHz and above 175 MHz. "
