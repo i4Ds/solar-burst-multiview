@@ -199,8 +199,17 @@ def fig_pc_solutions(root, day, d, out, kind):
             pairs.append((p, tabs))
     if not pairs:
         return None
-    fig, axs = plt.subplots(2, len(pairs), figsize=(3.0 * len(pairs), 5.0), constrained_layout=True, squeeze=False)
+    # rows of 4 bands, amplitude above phase (one row of 12 bands was unreadable at page width, André 31 Dec 2026)
+    ncol = min(4, len(pairs))
+    nrow = math.ceil(len(pairs) / ncol)
+    grid = plt.figure(figsize=(3.6 * ncol, 4.6 * nrow + 0.5), constrained_layout=True)
+    gax = grid.subplots(2 * nrow, ncol, squeeze=False)
+    fig = grid
+    for k in range(len(pairs), nrow * ncol):
+        gax[2 * (k // ncol), k % ncol].axis("off"); gax[2 * (k // ncol) + 1, k % ncol].axis("off")
     for j, (p, tabs) in enumerate(pairs):
+        axs = gax[[2 * (j // ncol), 2 * (j // ncol) + 1]][:, [j % ncol]]
+        j = 0
         for tab in tabs:
             t = table(str(tab), ack=False)
             g, fl = t.getcol("CPARAM"), t.getcol("FLAG")
