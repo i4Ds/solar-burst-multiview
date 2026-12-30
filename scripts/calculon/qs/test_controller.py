@@ -490,6 +490,14 @@ def main() -> int:
     cp.cfg["rerun"] = [some]
     q2 = [d.obsid for d in cp.queue()]
     assert q2[0] == some and set(q2) == begun | {some}, "a rerun day passes the pause, first in the queue"
+    # ... and skip_years, for the listed day only.
+    yr = next(d for d in cp.days if d.obsid not in begun)
+    cp.cfg["skip_years"] = [yr.year]
+    cp.cfg["rerun"] = [yr.obsid]
+    q3 = [d.obsid for d in cp.queue()]
+    assert q3[0] == yr.obsid, "a rerun day passes skip_years"
+    assert not any(cp.by_id[o].year == yr.year and o != yr.obsid and o not in begun for o in q3), \
+        "other days of a skipped year stay out"
 
     review_tests(tmp)
     print(f"ALL CONTROLLER TESTS PASSED ({tmp})")
