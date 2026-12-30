@@ -1,0 +1,67 @@
+From c4a781cbc19a1a78439759576e1c5edb206eecf7 Mon Sep 17 00:00:00 2001
+From: Andre Csillaghy <andre.csillaghy@fhnw.ch>
+Date: Wed, 30 Dec 2026 20:51:21 +0100
+Subject: [PATCH] do_selfcal: when no disk is detected, log and mark the
+ polarisation self-cal as skipped (solution not applied)
+
+---
+ paircars/pipeline/do_selfcal.py | 29 +++++++++++++++++++++++++++++
+ 1 file changed, 29 insertions(+)
+
+diff --git a/paircars/pipeline/do_selfcal.py b/paircars/pipeline/do_selfcal.py
+index 8c1577611..b64f2bdde 100644
+--- a/paircars/pipeline/do_selfcal.py
++++ b/paircars/pipeline/do_selfcal.py
+@@ -1814,6 +1814,7 @@ def main(
+         failed_intselfcal = 0
+         succeed_polselfcal = 0
+         failed_polselfcal = 0
++        skipped_polselfcal = 0
+         gcal_list = []
+         bpass_list = []
+         int_DR_list = []
+@@ -2004,6 +2005,31 @@ def main(
+                     polcal_mslist.append(ms)
+                 logger.info("Starting all polarisation self-calibration.\n")
+                 results = list(dask_client.gather(dask_client.compute(tasks)))
++
++                ###############################################################
++                # No disk detected: the solutions are not used (not reliable).
++                # Say so in the log and with a marker, instead of dropping them
++                # without a trace.
++                ###############################################################
++                for i in range(len(results)):
++                    pol_msg = results[i][0]
++                    ms_base = os.path.basename(polcal_mslist[i])
++                    if pol_msg == 0:
++                        state = "converged"
++                    else:
++                        state = "did not converge"
++                    reason = (
++                        "Quiet sun disk not detected in any measurement set; "
++                        f"polarisation self-calibration {state}; "
++                        "solution not applied."
++                    )
++                    logger.warning(
++                        f"Polarisation self-calibration skipped for ms: {polcal_mslist[i]}. {reason}"
++                    )
++                    os.system(f"rm -rf {workdir}/.polselfcal_*_{ms_base}")
++                    with open(f"{workdir}/.polselfcal_skipped_{ms_base}", "w") as f:
++                        f.write(reason + "\n")
++                    skipped_polselfcal += 1
+             else:
+                 tasks = []
+                 for i in range(len(disk_detected_ms)):
+@@ -2249,6 +2275,9 @@ def main(
+             logger.info(
+                 f"Total failed polarisation self-calibration: {failed_polselfcal}"
+             )
++            logger.info(
++                f"Total skipped polarisation self-calibration (disk not detected, solution not applied): {skipped_polselfcal}"
++            )
+             pol_succeed, pol_failed = succeed_polselfcal, failed_polselfcal
+         if succeed_intselfcal == 0:
+             msg = 1
+-- 
+2.43.0
+

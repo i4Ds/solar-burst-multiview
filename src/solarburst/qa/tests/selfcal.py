@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from solarburst.qa.core import FAIL, PASS, Result, Skip, check
+from solarburst.qa.core import FAIL, PASS, SKIP, Result, Skip, check
 from solarburst.qa.measure import flux_within, read_map
 
 
@@ -25,6 +25,11 @@ def selfcal_finished(run, lim):
     self-calibration tables of an earlier attempt (P-AIRCARS logs "Self-
     calibration solutions exist") passes when those tables are in the products
     (27 Aug 2014, 79-99 MHz, imaged again after the calc_uvtaper patch).
+    When the quiet disk was not detected, P-AIRCARS does not apply a
+    polarisation solution (it would not be reliable): a channel with the
+    "skipped" marker (patched P-AIRCARS) or, in older runs, the "disk not
+    detected" warning in its log passes, with a note (18 Dec 2024: applying the
+    solution anyway raised the flux of 88 MHz by a factor 5.5).
 
     Walkthrough: B5 (intensity self-calibration), B7 (polarisation)."""
     out = []
@@ -33,6 +38,14 @@ def selfcal_finished(run, lim):
         stem = f"selfcal_{run.sun_obsid}_ch_{ch}_t_"
         need = [".intselfcal_succeed_" + stem] + ([".polselfcal_succeed_intselfcal_" + stem] if _polarised(run) else [])
         missing = [n.strip("._").split("_")[0] for n in need if not run.work_glob(n + "*")]
+        how = _pol_skipped(run, stem) if "polselfcal" in missing else None
+        if how:
+            missing.remove("polselfcal")
+            if not missing:
+                out.append(Result(PASS, f"ch {ch}", True, "all markers present", "",
+                                  "polarisation self-calibration skipped: quiet disk not detected, "
+                                  f"no polarisation solution applied ({how})"))
+                continue
         exts = ["gcal"] + (["leakage"] if _polarised(run) else [])
         if missing and reused and all(run.selfcal_table(ch, e) for e in exts):
             out.append(Result(PASS, f"ch {ch}", True, "all markers present", "",
@@ -42,6 +55,31 @@ def selfcal_finished(run, lim):
         out.append(Result(FAIL if missing else PASS, f"ch {ch}", not missing, "all markers present", "",
                           ("missing: " + ", ".join(missing)) if missing else ""))
     return out
+
+
+def _pol_skipped(run, stem) -> str | None:
+    """How we know that P-AIRCARS skipped the polarisation self-calibration of
+    this channel because the quiet disk was not detected, or None: its
+    .polselfcal_skipped_ marker, or else (P-AIRCARS before the marker) the disk
+    warning in the self-calibration log of the run. That branch of P-AIRCARS
+    is taken for all channels of a run at once, so the log is enough."""
+    if run.work_glob(".polselfcal_skipped_intselfcal_" + stem + "*"):
+        return "P-AIRCARS marker"
+    if _disk_warning_logs(run)[1]:
+        return "P-AIRCARS log warning"
+    return None
+
+
+def _disk_warning_logs(run):
+    """(all P-AIRCARS logs of the run, those with the disk warning)."""
+    from pathlib import Path
+    dirs = [run.base / "out" / run.tag / "logs"]
+    try:
+        dirs += [d / "logs" for d in run.work_targets]
+    except Exception:  # noqa: BLE001  (work folder deleted)
+        pass
+    logs = [f for d in dirs if Path(d).is_dir() for f in Path(d).glob("*.log")]
+    return logs, [f.name for f in logs if DISK_WARNING in f.read_text(errors="replace")]
 
 
 def _selfcal_reused(run) -> bool:
@@ -145,7 +183,9 @@ def solved_leakage(run, lim):
     V maps are not reliable.
 
     Passes when: the largest of |Q|, |U|, |V| leakage in the last round is at
-    most polarisation.solved_leakage_fraction.
+    most polarisation.solved_leakage_fraction. Skipped for a channel whose
+    polarisation self-calibration P-AIRCARS skipped (quiet disk not detected;
+    see S01): there is no solution to judge.
 
     Walkthrough: B7.1, B7.4 (rounds of polarisation self-calibration)."""
     if not _polarised(run):
@@ -155,6 +195,11 @@ def solved_leakage(run, lim):
     for ch in run.channels:
         p = run.selfcal_table(ch, "leakage")
         if p is None:
+            how = _pol_skipped(run, f"selfcal_{run.sun_obsid}_ch_{ch}_t_")
+            if how:
+                out.append(Result(SKIP, f"ch {ch}", None, "", "",
+                                  f"polarisation self-calibration skipped: quiet disk not detected ({how})"))
+                continue
             out.append(Result(FAIL, f"ch {ch}", None, "", "", "no leakage table"))
             continue
         arr = np.load(p, allow_pickle=True)
@@ -190,17 +235,10 @@ def disk_seen(run, lim):
     polarisation and absolute position of that band are to be read with care.
 
     Walkthrough: B5 (intensity self-calibration), B7 (polarisation)."""
-    from pathlib import Path
     from solarburst.qa.core import WARN
-    dirs = [run.base / "out" / run.tag / "logs"]
-    try:
-        dirs += [d / "logs" for d in run.work_targets]
-    except Exception:
-        pass
-    logs = [f for d in dirs if Path(d).is_dir() for f in Path(d).glob("*.log")]
+    logs, hit = _disk_warning_logs(run)
     if not logs:
         raise Skip("no P-AIRCARS logs")
-    hit = [f.name for f in logs if DISK_WARNING in f.read_text(errors="replace")]
     if hit:
         return [Result(WARN, "run", False, "quiet disk detected", "",
                        "P-AIRCARS: quiet-Sun disk not detected; phase alignment and polarisation calibration "
