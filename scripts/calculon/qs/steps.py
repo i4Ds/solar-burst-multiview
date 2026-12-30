@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from qs.common import (  # noqa: E402
     accepted_resolutions, giant_squid, resolution_ok,
     load_catalogue, merge_metrics, pair_channels, pair_label, pair_mhz, provenance, read_json,
-    State, recipe, user, write_json,
+    State, recipe, tag_prefix, user, write_json,
 )
 
 BIN = Path(__file__).resolve().parents[1]          # ~/mwa/qs/bin
@@ -234,7 +234,7 @@ def derive(root: Path, obsid: str) -> int:
 
 def pc_tag(obsid: str, pair: str, label: str) -> str:
     v = recipe()["version"]
-    return f"qs{v}_{obsid}_ch{pair}"
+    return f"{tag_prefix()}{v}_{obsid}_ch{pair}"
 
 
 def pc_target_dir(obsid: str, pair: str, label: str, datedir: str) -> Path:
@@ -275,7 +275,7 @@ def pc_run(root: Path, obsid: str, pair: str, label: str) -> int:
                SILENT_MIN=str(r["silent_min"]))
     extra = []
     if day.cal:
-        caldir = P / "data" / f"qs_{day.cal}_ch{pair}"
+        caldir = P / "data" / f"{tag_prefix()}_{day.cal}_ch{pair}"
         cms = root / day.cal / "raw" / f"{day.cal}_ch{pair}.ms"
         if not (caldir / cms.name).exists():
             caldir.mkdir(parents=True, exist_ok=True)
@@ -736,6 +736,7 @@ def pc_qa(root: Path, obsid: str, pair: str) -> int:
 def cleanup(root: Path, obsid: str) -> int:
     """Delete scratch copies of the visibilities once every column is final. Tars stay on the NAS."""
     v = recipe()["version"]
+    tp = tag_prefix()
     freed = 0
     # solar activity from the final maps (maps stay; qs/activity.py), for the active-Sun hand-off
     try:
@@ -745,16 +746,16 @@ def cleanup(root: Path, obsid: str) -> int:
         print(f"ACTIVITY {obsid} error {e!r}")
     # the calibrated Sun MSs kept for the tests (--keep_calibrated_ms) go too; images stay
     paths = (list((root / obsid / "raw").glob("*.ms"))
-             + list((P / "data").glob(f"qs{v}_{obsid}_ch*")) + list((P / "work").glob(f"qs{v}_{obsid}_ch*"))
-             + list((P / "out").glob(f"qs{v}_{obsid}_ch*/*/{obsid}_target/calibrated_ms"))
+             + list((P / "data").glob(f"{tp}{v}_{obsid}_ch*")) + list((P / "work").glob(f"{tp}{v}_{obsid}_ch*"))
+             + list((P / "out").glob(f"{tp}{v}_{obsid}_ch*/*/{obsid}_target/calibrated_ms"))
              # runs before pc_xp (pass1) and before pc_xs (pass2)
-             + [w for k in ("pass1", "pass2") for w in (P / "work" / k).glob(f"qs{v}_{obsid}_ch*")]
+             + [w for k in ("pass1", "pass2") for w in (P / "work" / k).glob(f"{tp}{v}_{obsid}_ch*")]
              + [c for k in ("pass1", "pass2")
-                for c in (P / "out" / k).glob(f"qs{v}_{obsid}_ch*/*/{obsid}_target/calibrated_ms")])
+                for c in (P / "out" / k).glob(f"{tp}{v}_{obsid}_ch*/*/{obsid}_target/calibrated_ms")])
     # P-AIRCARS logs live in the work folder; keep them next to the images, so a failed run
     # can still be read after the clean-up (19 Dec 2026: the logs of 8 failed runs were lost)
-    for w in list((P / "work").glob(f"qs{v}_{obsid}_ch*")) \
-            + [w for k in ("pass1", "pass2") for w in (P / "work" / k).glob(f"qs{v}_{obsid}_ch*")]:
+    for w in list((P / "work").glob(f"{tp}{v}_{obsid}_ch*")) \
+            + [w for k in ("pass1", "pass2") for w in (P / "work" / k).glob(f"{tp}{v}_{obsid}_ch*")]:
         keep = (P / "out" / w.parent.name if w.parent.name in ("pass1", "pass2") else P / "out") / w.name / "logs"
         keep.mkdir(parents=True, exist_ok=True)
         for f in w.rglob("*.log"):

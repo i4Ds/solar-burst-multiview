@@ -1,0 +1,75 @@
+# Bursts pipeline controller limits (30 Dec 2026). The quiet-Sun controller run with
+# QS_PROFILE=active: its own list, state root, status, job names and limits
+# (docs/active-sun-pipeline.md).
+
+root: /scratch/{user}/active
+status_dir: ~/active
+logs: ~/active/logs
+tick_minutes: 10
+job_prefix: as             # Slurm jobs as-<stage>; the controller job is as-controller
+
+# Day list (paths under configs/), read instead of the quiet catalogue.
+catalogue:
+  - active/active_days.csv
+
+# The quiet pipeline's hand-off list (read only, every tick): its active days, once it
+# has finished them (cleanup_ok), join the list above.
+handoff: /scratch/{user}/qs/active_handoff.csv
+
+# Column modules (qs/columns).
+columns: [paircars]
+
+# First day (André, 29 Dec 2026: "26 Nov 2024 first").
+gate:
+  - 1416628816   # 26 Nov 2024 noise storm, calibrator 3C444 1416654416 (NAS, ASVO job 1157677)
+
+# The NAS copy of 26 Nov 2024 is 0.5 s (ASVO job 1157676); the recipe wants 0.25 s.
+# One new ASVO job (André's go, 30 Dec 2026). The 0.5 s tar is deleted only after André confirms.
+rerequest:
+  - 1416628816
+
+resolution_exceptions: {}
+
+done_elsewhere:
+  - 1133236216   # 4 December 2015 (CASA session)
+
+limits:
+  asvo_running: 3           # ASVO jobs on the account not yet finished, any origin (shared with the quiet pipeline)
+  asvo_outstanding: 1
+  downloads: 1
+  days_active: 1
+  days_ready_ahead: 1
+  cpus: 192                 # all as- jobs together
+  paircars_runs: 8          # all P-AIRCARS runs of both pipelines (one Prefect server)
+  paircars_own: 3           # of these, at most 3 bursts runs (André, 30 Dec 2026: 5 quiet, 3 bursts)
+  scratch_free_tb: 10
+  nas_free_tb: 10
+  retries: 1
+
+slurm:
+  cluster: calc-cpu
+  partition: cpu-daily
+  max_time: "23:59:00"     # cpu-daily allows 1 day
+  account: null
+
+# Resources per stage (sbatch -c / --mem / --time).
+resources:
+  locate:     {cpus: 1,  mem: 4G,   time: "03:00:00"}   # lists ~120 GB tars on the NAS
+  submit:     {cpus: 1,  mem: 2G,   time: "00:15:00"}
+  download:   {cpus: 2,  mem: 4G,   time: "23:59:00"}
+  extract:    {cpus: 2,  mem: 4G,   time: "06:00:00"}
+  derive:     {cpus: 2,  mem: 8G,   time: "01:00:00"}
+  pc_run:     {cpus: 1,  mem: 16G,   time: "23:59:00"}   # driver; P-AIRCARS submits its own workers. 8G for the interference flagging (sun_rfi_flag.py, 29 Dec 2026)
+  pc_xfit:    {cpus: 1,  mem: 4G,   time: "00:30:00"}   # cross-hand phase fit over the day (F23)
+  pc_check:   {cpus: 4,  mem: 16G,  time: "03:00:00"}
+  pc_qa:      {cpus: 4,  mem: 32G,  time: "02:00:00"}   # the tests read the calibrated MS (D04)
+  qa_ext:     {cpus: 4,  mem: 48G,  time: "02:00:00"}   # tests on a reference run (validate)
+  figs:       {cpus: 2,  mem: 16G,  time: "01:00:00"}
+  cleanup:    {cpus: 1,  mem: 2G,   time: "02:00:00"}
+
+order:
+  - on_disk
+  - no_cal
+skip_years: []
+pause: false
+validate: []

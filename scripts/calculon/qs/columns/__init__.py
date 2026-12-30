@@ -20,6 +20,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
+import importlib
+
 from . import paircars  # noqa: E402  (registered below)
 
 
@@ -36,8 +38,15 @@ class Stage:
 COLUMNS = [paircars]   # P-AIRCARS only (André, 10 December 2026); CASA and Rapthor are in git history
 
 
+def columns() -> list:
+    """controller.yaml columns: (module names in qs/columns), default COLUMNS."""
+    from qs.common import CONTROLLER_PATH, load_yaml
+    names = load_yaml(CONTROLLER_PATH).get("columns")
+    return [importlib.import_module(f"qs.columns.{n}") for n in names] if names else COLUMNS
+
+
 def all_stages() -> list[Stage]:
     out: list[Stage] = []
-    for mod in COLUMNS:
+    for mod in columns():
         out.extend(mod.stages(Stage))
     return out

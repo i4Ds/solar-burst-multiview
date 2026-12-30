@@ -37,7 +37,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from qs import common, fixes  # noqa: E402
 from qs.columns import all_stages  # noqa: E402
 from qs.common import (  # noqa: E402
-    FINAL, Day, State, asvo_options, asvo_params, controller_cfg, giant_squid, load_catalogue, pair_channels, read_json, recipe,
+    FINAL, Day, State, asvo_options, asvo_params, controller_cfg, giant_squid, job_prefix, load_catalogue, pair_channels,
+    read_json, recipe,
     recipe_hash, write_json,
 )
 
@@ -93,14 +94,20 @@ class Controller:
         out = subprocess.run(["squeue", "-M", self.cfg["slurm"]["cluster"], "-u", os.environ["USER"], "-h",
                               "-o", "%i %j %C"], capture_output=True, text=True).stdout
         ids, cpus = set(), 0
+        jp = job_prefix()
+        self.pc_own = 0         # of these, this pipeline's own (bursts pipeline, 30 Dec 2026)
         for line in out.splitlines():
             parts = line.split()
             if len(parts) == 3:
                 ids.add(parts[0].split("_")[0])
-                if parts[1].startswith("qs-"):
+                if parts[1].startswith(f"{jp}-"):
                     cpus += int(parts[2])
-                if parts[1] in ("qs-pc_self", "qs-pc_xp", "qs-pc_xs"):
+                # The Prefect server is shared by both pipelines (qs- and as- jobs): every
+                # P-AIRCARS run counts against limits.paircars_runs.
+                pre, _, stage = parts[1].partition("-")
+                if pre in ("qs", "as") and stage in ("pc_self", "pc_xp", "pc_xs"):
                     self.pc_running += 1
+                    self.pc_own += pre == jp
         return ids, cpus
 
     def prefect_ok(self) -> bool:
@@ -133,12 +140,15 @@ class Controller:
         # answered "500 Internal Server Error" and runs ended without a result (F3, F19).
         if res_key == "pc_run" and self.pc_running >= self.cfg["limits"].get("paircars_runs", 8):
             return None
+        own = self.cfg["limits"].get("paircars_own")      # bursts pipeline: at most 3 of the 8
+        if res_key == "pc_run" and own is not None and getattr(self, "pc_own", 0) >= own:
+            return None
         if res_key == "pc_run" and not self.prefect_ok():
             return None
         log = self.cfg["logs"] / f"{obsid}_{key.replace('@', '_')}_%j.log"
         argv = ["sbatch", "-M", self.cfg["slurm"]["cluster"], "-p", self.cfg["slurm"]["partition"],
                 "-n1", "-c", str(res["cpus"]), f"--mem={res['mem']}", f"--time={res['time']}",
-                "-J", f"qs-{key.split('@')[0]}", "-o", str(log), "--parsable",
+                "-J", f"{job_prefix()}-{key.split('@')[0]}", "-o", str(log), "--parsable",
                 f"--export=ALL,QS_LOG={log}", str(BIN / "qs" / "qs-stage.sbatch"),
                 str(self.root), obsid, key, "--", *cmd]
         st = State(self.root, obsid)
@@ -762,7 +772,7 @@ class Controller:
         write_json(sd / "status.json", {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "recipe": self.r["version"],
                                         "recipe_hash": recipe_hash(), "mode": self.r.get("status"),
                                         "cpus_used": self.cpus_used, "asvo_warn": getattr(self, "asvo_warn", []), "days": report})
-        rows = [f"# Quiet-Sun controller, {time.strftime('%Y-%m-%d %H:%M')} (recipe v{self.r['version']}, "
+        rows = [f"# {'Quiet-Sun' if common.PROFILE == 'quiet' else 'Bursts'} controller, {time.strftime('%Y-%m-%d %H:%M')} (recipe v{self.r['version']}, "
                 f"{self.r.get('status')}), {self.cpus_used} CPUs in qs jobs", "",
                 "| obsid | date | phase | detail |", "|---|---|---|---|"]
         for o, rep in report.items():

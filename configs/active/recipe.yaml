@@ -1,0 +1,141 @@
+# Bursts pipeline recipe (30 Dec 2026): the quiet-Sun recipe (configs/quiet/recipe.yaml,
+# version 2 as of 30 Dec 2026) with the changes marked "bursts:". Same controller, run
+# with QS_PROFILE=active (docs/active-sun-pipeline.md). André agreed on 30 Dec 2026.
+#
+# Quiet-Sun recipe: one set of parameters for every observation in
+# configs/quiet/quiet_noon_2013_2015.csv. Nothing here names an observation.
+# Values that differ between observations (time range, Sun position, P-angle,
+# reference tile, date directory) are derived from the data by
+# scripts/calculon/qs/derive.py.
+#
+# Any change to a value that affects the data needs a new `version`. Products
+# record the version and a hash of this file (provenance.json). The
+# controller marks products of an older version stale and does not mix
+# versions on a page.
+
+version: 1      # bursts: v1 (30 Dec 2026), from quiet v2
+tag_prefix: as  # bursts: P-AIRCARS runs as1_<obsid>_ch<n>, calibrator folders as_<cal>_ch<n>
+status: gate   # bursts: only the gate day (controller.yaml) runs
+
+data:
+  # MWA ASVO conversion (giant-squid submit-conv). AOFlagger off for every
+  # observation, target and calibrator alike.
+  asvo_params: output=ms,avg_time_res=0.5,avg_freq_res=40,flag_edge_width=80,no_rfi=true
+  time_res_s: 0.5
+  freq_res_khz: 40
+  # Where to look first for an existing conversion (tar named <obsid>_<job>_ms.tar
+  # or an extracted <obsid>_ch<a>-<b>.ms).
+  search:
+    - /mnt/nas05/data02/MWA_data/data/mwa_data2
+    - /mnt/nas05/data02/MWA_data/data/mwa_data
+  download_to: /mnt/nas05/data02/MWA_data/data/mwa_data2
+  # A conversion is accepted only if the MS HISTORY shows Birli with --no-rfi
+  # and the MS has this time and frequency resolution (tolerance 1 %).
+  require_no_rfi: true
+  # Phase III (MWAX, 2024-2026; 24 Dec 2026). The Sun is stored at 0.25 s / 160 kHz, so
+  # 40 kHz is not possible: 0.5 s / 160 kHz, the native channels (edge flag one 160 kHz
+  # channel, the finest step). Calibrators are stored at 2 s / 10 kHz: 2 s / 160 kHz,
+  # as the Phase III event runs of October 2026 (ASVO job 1115658). AOFlagger off for both.
+  mwax:
+    target:
+      # bursts: the native time step of Phase III Sun data (André, 29 Dec 2026: "always the best
+      # resolution available, including possible new asvo requests")
+      asvo_params: output=ms,avg_time_res=0.25,avg_freq_res=160,flag_edge_width=160,no_rfi=true
+      resolution: [0.25, 160]
+    calibrator:
+      asvo_params: output=ms,avg_time_res=2,avg_freq_res=160,flag_edge_width=80,no_rfi=true
+      resolution: [2.0, 160]
+  # Only time_res_s / freq_res_khz is accepted. Data already on the NAS at another
+  # resolution are used only for the observations André names, as exceptions
+  # (controller.yaml resolution_exceptions), so they are not downloaded again
+  # (André, 21 December 2026; before that 0.5 s and 4 s / 160 kHz were accepted for all).
+
+calibrators:
+  # J2000 positions used to centre calibrator images. Catalogue names as in
+  # cal_name of the catalogue CSV.
+  HydA: "J2000 09h18m05.65s -12d05m43.9s"
+  CenA: "J2000 13h25m27.62s -43d01m08.8s"
+  PicA: "J2000 05h19m49.73s -45d46m43.9s"
+  HerA: "J2000 16h51m08.15s +04d59m33.3s"
+  3C444: "J2000 22h14m25.75s -17d01m36.3s"
+  PKS2356: "J2000 23h59m04.36s -60d54m59.4s"
+  VirA: "J2000 12h30m49.42s +12d23m28.0s"     # M87 (SIMBAD)
+  max_dt_h: 24.0          # a calibrator further away than this is not used
+
+refant_order: [Tile011, Tile012, Tile013, Tile014, Tile015, Tile016]
+
+selfcheck:                # calibrator imaged with the P-AIRCARS bandpass (test C07)
+  weighting: briggs
+  robust: 0.0
+  cell_arcsec: 40
+  imsize: 1536
+  niter: 3000
+
+paircars:
+  enabled: true
+  # P-AIRCARS install (~/paircars/env.sh): new = calculon-new, upstream ddd88cb
+  # + 6 patches (calibrator flags kept, broken tiles on every baseline, ...).
+  # The stage jobs set PAIRCARS_VERSION from this; pc_run refuses any other.
+  version: new
+  # The 4 December 2015 recipe (runs *_full10s_iquv_kf): full Stokes with
+  # polarisation calibration, 10 s images over the interior scan. P-AIRCARS is
+  # the calculon default (calculon-new), which keeps the calibrator flags.
+  # --keep_calibrated_ms: the tests read the calibrated Sun data (D04); removed
+  # at clean-up. mem_frac 0.10 and wall 23:59 from F2.
+  # --do_forcereset_weightflag dropped 29 Dec 2026 (interference flagging below keeps its flags;
+  # it does the same weight/flag reset itself). Days run before then were made with it.
+  options: >-
+    --pol IQUV
+    --cpu_frac 0.05 --mem_frac 0.10 --cluster --partition cpu-daily
+    --max_worker 1 --walltime 23:59:00 --keep_calibrated_ms
+  # Interference flagging of the Sun MS before P-AIRCARS (sun_rfi_flag.py; 29 Dec 2026, André:
+  # "Yes, flag it"). Narrow fine-channel spikes only; bursts are MHz wide and are not flagged.
+  # Test: 12 Jul 2014 131.84 MHz frame peaks 0.07-1.6 MK -> steady 0.81 MK, |V/I| 0.31 -> 0.015.
+  # Results per pair: <day>/rfi/<pair>.json and .svg. Not a version change: finished days are
+  # not rerun.
+  rfi_flag:
+    enabled: true
+  image_timeres: 0.25     # bursts: one map per native time step (Phase III)
+  quack_s: 4.0            # P-AIRCARS drops 4 s at each end when it splits; TRANGE stays inside
+  trange_margin_s: 1.5    # measured: the 1 Dec 2015 split lost 5.25 s at each end
+  no_calibrator_extra: --no_basic_cal
+  # Cross-hand phase checked on the Sun (pc_xsun / pc_xs, fix library F25, 28 Dec 2026):
+  # where I is above half its peak, the angle between Stokes U and V of the scan mean.
+  # A pair with |V+iU|/I >= min_pol and an angle above max_deg is run again with the
+  # phase corrected by it. 1 Dec 2015: 196-241 MHz -34/-152/-146 deg -> -2 to -4 deg.
+  xsun:
+    min_pol: 0.02         # below this (no storm) the Sun cannot tell; the calibrator phase stays
+    max_deg: 10
+  silent_min: 120         # watchdog: cancel and retry once if the log is silent
+  cube:
+    half_arcsec: 2000
+    cell_arcsec: 20
+
+quality:
+  # The tests (python -m solarburst.qa; limits in configs/qa/limits.yaml) run
+  # after every pair. A band with a failed test is marked poor, with the test
+  # and its measured value on the page; it is never fixed by hand. Tests listed
+  # here are reported but do not mark a band poor on their own (known software
+  # issues that affect every day the same way, see the fix library).
+  not_poor: [I09, I10]   # D04 counts since 19 Dec 2026 (broken-tiles patch 8315e5a installed)
+
+activity:
+  # Solar activity on the final 10 s maps (qs/activity.py), run by the clean-up job.
+  # Active days go to the hand-off list for the active-Sun pipeline (André, 29 Dec 2026:
+  # "all solar activity should be kept"); the quiet-Sun list is not changed. Values set
+  # from the 17 finished days (29 Dec 2026): noise storms reach 3-280 x the disk level with
+  # |V/I| 0.3-1 in a few beams; quiet 3 and 8 Dec 2015 stay below 1.3 x and 0.03.
+  flux_radius_rsun: 2.0
+  disk_percentile: 95       # disk level, as the quiet-Sun tests
+  storm_contrast: 3.0       # brightest point / disk level, median over the frames
+  storm_v_over_i: 0.3       # |V/I| at the brightest point, median
+  compact_beams: 30         # area above half the brightest point
+  storm_min_channels: 2
+  burst_factor: 2.0         # frame brightest point / channel median
+  burst_contrast: 3.0       # and / disk level
+  burst_df_mhz: 5.0         # seen in another pair (TV/DAB fills both channels of one pair at 178 MHz)
+  burst_dt_s: 6.0
+  bright_mk: 10.0           # reported only; not a reason on its own
+
+figures:
+  dpi: 140

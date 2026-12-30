@@ -36,8 +36,11 @@ HERE = Path(__file__).resolve().parent
 # Installed layout (~/mwa/qs/bin/qs): configs are in ~/mwa/qs/configs.
 _CANDIDATES = [HERE.parents[2] / "configs", HERE.parents[1] / "configs", HERE.parent / "configs"]
 CONFIGS = next((c for c in _CANDIDATES if (c / "quiet" / "recipe.yaml").exists()), _CANDIDATES[0])
-RECIPE_PATH = CONFIGS / "quiet" / "recipe.yaml"
-CONTROLLER_PATH = CONFIGS / "quiet" / "controller.yaml"
+# Profile (30 Dec 2026): the bursts pipeline runs this same controller with
+# QS_PROFILE=active (configs/active). Unset = the quiet-Sun pipeline, unchanged.
+PROFILE = os.environ.get("QS_PROFILE", "quiet")
+RECIPE_PATH = CONFIGS / PROFILE / "recipe.yaml"
+CONTROLLER_PATH = CONFIGS / PROFILE / "controller.yaml"
 CATALOGUE_PATH = CONFIGS / "quiet" / "quiet_noon_2013_2015.csv"
 # Reference scans outside the noon list (the Figure 4 scan), same columns.
 REFERENCE_PATH = CONFIGS / "quiet" / "reference_days.csv"
@@ -156,11 +159,65 @@ def _obsid(v: str | None) -> str | None:
     return str(int(float(v))) if v and v.strip() else None
 
 
+def tag_prefix() -> str:
+    """Prefix of P-AIRCARS run names and calibrator folders: recipe tag_prefix, default qs."""
+    return str(recipe().get("tag_prefix", "qs"))
+
+
+def job_prefix() -> str:
+    """Prefix of Slurm job names: controller.yaml job_prefix, default qs."""
+    return str(load_yaml(CONTROLLER_PATH).get("job_prefix", "qs"))
+
+
+def _profile_rows() -> list[dict] | None:
+    """Day rows of a profile with its own list (controller.yaml catalogue:, paths under
+    configs/), or None for the quiet catalogue. Same columns as the quiet catalogue."""
+    cat = load_yaml(CONTROLLER_PATH).get("catalogue")
+    if not cat:
+        return None
+    rows: list[dict] = []
+    for p in cat:
+        rows += list(csv.DictReader(open(CONFIGS / p)))
+    # The quiet pipeline's hand-off list (qs/activity.py), read only: days it has finished
+    # (cleanup_ok) and found active. Their columns come from the quiet catalogue.
+    h = load_yaml(CONTROLLER_PATH).get("handoff")
+    hp = Path(str(h).format(user=user())).expanduser() if h else None
+    if hp and hp.exists():
+        quiet = {}
+        for q in (CATALOGUE_PATH, REFERENCE_PATH, PHASE3_PATH):
+            if q.exists():
+                quiet.update({_obsid(r["obs_id"]): r for r in csv.DictReader(open(q))})
+        for r in csv.DictReader(open(hp)):
+            if r.get("cleanup_ok") == "true" and _obsid(r["obsid"]) in quiet:
+                rows.append(quiet[_obsid(r["obsid"])])
+    return rows
+
+
 def load_catalogue(path: Path = CATALOGUE_PATH, max_dt_h: float | None = None) -> list[Day]:
-    """Noon catalogue, then the reference scans (reference_days.csv)."""
+    """Noon catalogue, then the reference scans (reference_days.csv). A profile with
+    controller.yaml catalogue: reads its own list instead, with no quiet cut."""
     if max_dt_h is None:
         max_dt_h = recipe()["calibrators"]["max_dt_h"]
     days = []
+    own = _profile_rows() if path == CATALOGUE_PATH else None
+    if own is not None:
+        seen: set[str] = set()
+        for r in own:
+            o = _obsid(r.get("obs_id"))
+            if not o or o in seen or not r.get("channel_numbers_csv") or not r.get("duration"):
+                continue      # rows without the observation's columns (not yet looked up) wait
+            seen.add(o)
+            ch = [int(x) for x in r["channel_numbers_csv"].split(",") if x.strip()]
+            cal = _obsid(r.get("cal_obs_id"))
+            dt = float(r["cal_dt_h"]) if r.get("cal_dt_h") else None
+            if cal and (dt is None or abs(dt) > max_dt_h):
+                cal = None
+            d = Day(obsid=o, start=r["starttime_utc"], duration=int(float(r["duration"])),
+                    channels=ch, cal=cal, cal_name=(r.get("cal_name") or None) if cal else None,
+                    cal_dt_h=dt if cal else None, sun_alt=float(r.get("sun_alt") or 0))
+            d.pairs = pairs_from_channels(ch, mwax=is_mwax(d.obsid))
+            days.append(d)
+        return days
     rows = list(csv.DictReader(open(path)))
     if path == CATALOGUE_PATH and REFERENCE_PATH.exists():
         rows += list(csv.DictReader(open(REFERENCE_PATH)))

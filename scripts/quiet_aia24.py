@@ -48,9 +48,9 @@ DAYS = {   # title and calibrator per day (the figure says which calibrator was 
 }
 
 
-def load(cubes: Path, obsid: str) -> list[dict]:
+def load(cubes: Path, obsid: str, run_prefix: str = "qs2") -> list[dict]:
     recs = []
-    for f in cubes.glob(f"qs2_{obsid}_ch*_qs.npz"):
+    for f in cubes.glob(f"{run_prefix}_{obsid}_ch*_qs.npz"):
         z = np.load(f)
         if not len(z["freqs"]):
             continue
@@ -161,6 +161,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("obsid")
     p.add_argument("--cubes", type=Path)
+    p.add_argument("--run-prefix", default="qs2", help="run names <prefix>_<obsid>_ch*; the bursts pipeline: as1")
     p.add_argument("--out", type=Path, default=REPO_ROOT / "figures" / "quiet2015")
     p.add_argument("--aia", type=Path, help="AIA 193 Å level-1 FITS (default: fetch near the scan midpoint)")
     p.add_argument("--movie", metavar="STEM",
@@ -170,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
     a = p.parse_args(argv)
     tag, date, cal = DAYS.get(a.obsid, (f"{a.obsid}_qs", a.obsid, "calibrator"))
     cubes = a.cubes or REPO_ROOT / "data" / "quiet2015" / "cubes" / a.obsid
-    recs = load(cubes, a.obsid)
+    recs = load(cubes, a.obsid, a.run_prefix)
     t0, t1 = ts(recs[0]["times"][0]), ts(recs[0]["times"][-1])
     mid = t0 + (t1 - t0) / 2
     nfr = len(recs[0]["times"])

@@ -54,7 +54,40 @@ def mark(root, obsid, key, s="ok"):
     (st.dir / f"{key}.jobid").unlink(missing_ok=True)
 
 
+def default_identity() -> None:
+    """Without QS_PROFILE the quiet pipeline is exactly as before the bursts profile
+    (30 Dec 2026): config paths, run names, calibrator folders, job names, columns, list."""
+    import csv
+    import subprocess
+    import sys
+    from qs import common
+    from qs.columns import COLUMNS, columns, paircars
+    from qs.steps import pc_tag
+    assert "QS_PROFILE" not in os.environ
+    assert common.PROFILE == "quiet"
+    assert common.RECIPE_PATH == common.CONFIGS / "quiet" / "recipe.yaml"
+    assert common.CONTROLLER_PATH == common.CONFIGS / "quiet" / "controller.yaml"
+    v = common.recipe()["version"]
+    assert common.tag_prefix() == "qs" and common.job_prefix() == "qs"
+    assert pc_tag("1132976944", "84-85", "self") == f"qs{v}_1132976944_ch84-85"
+    assert f"{common.tag_prefix()}_1132966928_ch84-85" == "qs_1132966928_ch84-85"     # CALDIR
+    assert columns() == COLUMNS == [paircars]
+    n = sum(1 for p in (common.CATALOGUE_PATH, common.REFERENCE_PATH, common.PHASE3_PATH)
+            for _ in csv.DictReader(open(p)))
+    assert len(common.load_catalogue()) == n, (len(common.load_catalogue()), n)
+    # the bursts profile, in its own process (the profile is read at import)
+    code = ("from qs import common; from qs.columns import columns; from qs.steps import pc_tag; "
+            "print(common.PROFILE, common.tag_prefix(), common.job_prefix(), pc_tag('1416628816','101','self'), "
+            "[m.__name__ for m in columns()], len(common.load_catalogue()))")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
+                         env=dict(os.environ, QS_PROFILE="active"), cwd=Path(__file__).resolve().parents[1]).stdout.split()
+    assert out[:4] == ["active", "as", "as", "as1_1416628816_ch101"], out
+    assert int(out[-1]) > 0, out
+    print("default identity OK; bursts profile:", " ".join(out))
+
+
 def main() -> int:
+    default_identity()
     tmp = Path(tempfile.mkdtemp(prefix="qs-test-"))
     root = tmp / "root"
     os.environ.update(QS_ROOT=str(root), QS_STATUS_DIR=str(tmp / "status"), QS_LOGS=str(tmp / "logs"),
@@ -78,6 +111,7 @@ def main() -> int:
     # 1. fresh: locate for target and calibrator
     c, rep = run(tmp, only=[sun])
     keys = [s[s.index("--") - 1] for s in c.submitted]
+    assert all(a[a.index("-J") + 1].startswith("qs-") for a in c.submitted), "job names must stay qs-"
     assert keys == ["locate", "locate"], keys
 
     # 2. locate found a tar for both -> extract (jobs from step 1 have ended)

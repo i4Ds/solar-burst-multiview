@@ -75,9 +75,9 @@ def main(argv: list[str] | None = None) -> int:
         # the calibrator's raw MSs go once no unfinished day uses it (cal_cleanup); a day
         # opened again later (pc_xp, 22 Dec 2026) then uses the copy P-AIRCARS calibrated on
         import os
-        from qs.common import user
+        from qs.common import tag_prefix, user
         base = Path(os.environ.get("QS_PAIRCARS_BASE", f"/scratch/{user()}/paircars"))
-        alt = base / "data" / f"qs_{cal}_ch{pair}" / src.name
+        alt = base / "data" / f"{tag_prefix()}_{cal}_ch{pair}" / src.name
         if alt.exists():
             print(f"calibrator MS: {alt} (raw copy removed)")
             src = alt

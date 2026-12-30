@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from qs.common import load_catalogue, pair_mhz, read_json, recipe, user, write_json  # noqa: E402
+from qs.common import load_catalogue, pair_mhz, read_json, recipe, tag_prefix, user, write_json  # noqa: E402
 from qs.steps import P, pc_tag, pc_target_dir, rj_tb  # noqa: E402
 from solarburst import figstyle as fs  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
@@ -268,12 +268,13 @@ def fig_aia24(root, day, d, out):
     import os
     import subprocess
     cubes = Path(f"/scratch/{user()}/overnight/analysis")
-    if not list(cubes.glob(f"qs2_{day.obsid}_ch*_qs.npz")):
+    if not list(cubes.glob(f"{tag_prefix()}{recipe()['version']}_{day.obsid}_ch*_qs.npz")):
         return None
     aia = Path(os.environ.get("QS_AIA_DIR") or f"/scratch/{user()}/qs/aia")
     aia.mkdir(parents=True, exist_ok=True)
     bin_ = Path(__file__).resolve().parents[1]
     subprocess.run(["python", str(bin_ / "quiet_aia24.py"), day.obsid, "--cubes", str(cubes), "--out", str(out.parent),
+                    "--run-prefix", f"{tag_prefix()}{recipe()['version']}",
                     "--names", "25_pc_aia24_maps", "26_pc_aia24_overlay"],
                    env=dict(os.environ, QS_AIA_DIR=str(aia), MPLBACKEND="Agg"), check=True)
     return ("P-AIRCARS", "All channels with AIA 193 Å",
@@ -307,11 +308,12 @@ def fig_movie(root, day, d, out):
     import os
     import subprocess
     cubes = Path(f"/scratch/{user()}/overnight/analysis")
-    if not list(cubes.glob(f"qs2_{day.obsid}_ch*_qs.npz")):
+    if not list(cubes.glob(f"{tag_prefix()}{recipe()['version']}_{day.obsid}_ch*_qs.npz")):
         return None
     aia = Path(os.environ.get("QS_AIA_DIR") or f"/scratch/{user()}/qs/aia")
     bin_ = Path(__file__).resolve().parents[1]
     subprocess.run(["python", str(bin_ / "quiet_aia24.py"), day.obsid, "--cubes", str(cubes), "--out", str(out.parent),
+                    "--run-prefix", f"{tag_prefix()}{recipe()['version']}",
                     "--movie", out.stem], env=dict(os.environ, QS_AIA_DIR=str(aia), MPLBACKEND="Agg"), check=True)
     return ("P-AIRCARS", "All channels, 10 s movie",
             "Stokes I of every coarse channel, one frame per 10 s image over the scan (jet 0–1.6 MK); "
