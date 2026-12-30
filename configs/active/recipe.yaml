@@ -145,8 +145,11 @@ bursts:
   flux_radius_rsun: 2.0   # brightest point searched within this radius
   off_sun_rsun: 2.5       # noise = rms beyond this radius
   background_s: 15.0      # running median
-  sigma: 5.0              # a burst frame is above the background by > sigma x noise
+  sigma: 5.0              # a burst frame is above the background by > sigma x max(off-Sun noise, scatter)
+  min_rise: 0.2           # ... and by > 20 % of the background (a storm varies far more than the noise)
   gap_frames: 1           # gaps of up to this many frames are closed
+  first_frame_s: 12.0     # frames within this of the scan's first frame: "first frame (F12)", origin instrumental
+  low_dr_frac: 0.2        # frames below this x the channel's median peak/off-disk rms: noted "low dynamic range"
   min_frames: 1
   confirm_df_mhz: 5.0     # solar when also seen in a channel this far away ...
   confirm_dt_s: 1.0       # ... within this time

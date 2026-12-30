@@ -65,11 +65,11 @@ def main() -> int:
     ax.set_ylabel("MHz")
     for r in rows:
         i = mhz.index(f"{float(r['freq_mhz']):.2f}")
-        ax.plot([sec(r["t_start"]), sec(r["t_end"]) + step], [i, i], color="white" if r["origin"] == "solar" else "grey",
-                lw=3, solid_capstyle="butt")
+        col = {"solar": "white", "instrumental": "magenta"}.get(r["origin"], "grey")
+        ax.plot([sec(r["t_start"]), sec(r["t_end"]) + step], [i, i], color=col, lw=3, solid_capstyle="butt")
     ax.set_xlim(tsec[0], tsec[-1])
     ax.set_title(f"{a.title}  MWA dynamic spectrum from the maps, {step:g} s; "
-                 f"bars: bursts (white solar, grey one channel only)", fontsize=10)
+                 f"bars: bursts (white solar, grey one channel only, magenta instrumental)", fontsize=10)
     ax2 = fig.add_axes([0.07, 0.07, 0.78, 0.32], sharex=ax)
     cols = plt.cm.viridis(np.linspace(0, 0.9, max(len(with_b), 1)))
     for c, m in zip(cols, with_b[:12]):

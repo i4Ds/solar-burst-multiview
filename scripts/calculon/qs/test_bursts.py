@@ -66,7 +66,7 @@ def main() -> int:
         return [r for r in B.day(root, ob) if r["status"] == "ok"], B.day.__globals__
 
     # 1-3: a burst at 129.28 and 162.56 MHz (10-12 s), one at 192.0 MHz only (20-21 s)
-    rows, _ = run(0.5, {129.28: [(10, 12, 60)], 162.56: [(10.5, 12, 60)], 192.0: [(20, 21, 60)]}, "a")
+    rows, _ = run(0.5, {129.28: [(15, 17, 60)], 162.56: [(15.5, 17, 60)], 192.0: [(24, 25, 60)]}, "a")
     by = {r["freq_mhz"]: [x for x in rows if x["freq_mhz"] == r["freq_mhz"]] for r in rows}
     assert set(by) == {"129.28", "162.56", "192.00"}, rows
     a, b, c = by["129.28"][0], by["162.56"][0], by["192.00"][0]
@@ -77,19 +77,25 @@ def main() -> int:
     old_a = a["burst_id"]
 
     # 4a: rerun at 0.25 s, same bursts: IDs stay
-    rows2, _ = run(0.25, {129.28: [(10, 12, 60)], 162.56: [(10.5, 12, 60)], 192.0: [(20, 21, 60)]}, "b")
+    rows2, _ = run(0.25, {129.28: [(15, 17, 60)], 162.56: [(15.5, 17, 60)], 192.0: [(24, 25, 60)]}, "b")
     assert old_a in {r["burst_id"] for r in rows2}, [r["burst_id"] for r in rows2]
     assert all(r["dt_s"] in ("0.25", 0.25) for r in rows2), rows2
 
     # 4b: rerun where the 129.28 MHz burst comes out as two pieces: split_from = old ID, event = old ID
-    rows3, _ = run(0.25, {129.28: [(10, 10.75, 60), (11.5, 12, 60)], 162.56: [(10.5, 12, 60)],
-                          192.0: [(20, 21, 60)]}, "c")
+    rows3, _ = run(0.25, {129.28: [(15, 15.75, 60), (16.5, 17, 60)], 162.56: [(15.5, 17, 60)],
+                          192.0: [(24, 25, 60)]}, "c")
     pieces = [r for r in rows3 if r["freq_mhz"] == "129.28"]
     assert len(pieces) == 2 and all(r["split_from"] == old_a and r["event_id"] == old_a for r in pieces), pieces
     import csv
     allrows = list(csv.DictReader(open(root / ob / "bursts" / "bursts.csv")))
     assert any(r["burst_id"] == old_a and r["status"] == "split" for r in allrows), allrows
     assert (root / "bursts.csv").exists()
+
+    # 5. a burst in the first frame of the scan in every channel: instrumental (first frame, F12), kept
+    rows5, _ = run(0.5, {129.28: [(0, 0.5, 60)], 162.56: [(0, 0.5, 60)], 192.0: [(0, 0.5, 60)]}, "d")
+    first = [r for r in rows5 if r["t_start"].endswith("04:00:04.00")]
+    assert len(first) == 3 and all(r["origin"] == "instrumental" and r["origin_test"] == "first frame (F12)"
+                                   for r in first), rows5
     print(f"ALL BURSTS TESTS PASSED ({tmp})")
     return 0
 

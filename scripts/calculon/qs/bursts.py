@@ -12,7 +12,8 @@ Per channel (frequency as written in the map's file name, from P-AIRCARS):
                 and the off-Sun noise (rms beyond off_sun_rsun) as T_B.
   background    running median over background_s.
   burst         consecutive frames above the background by more than sigma x the
-                median off-Sun noise (gaps of up to gap_frames frames closed), at
+                larger of the median off-Sun noise and the channel's scatter about the
+                background (1.4826 x MAD), and by more than min_rise x the background (gaps of up to gap_frames frames closed), at
                 least min_frames frames.
 
 ID (docs/active-sun-pipeline.md "Burst IDs"): <obsid>_<YYYYMMDDThhmmss.s>_<MHz>,
@@ -22,6 +23,14 @@ An ID never changes: on a rerun a burst whose start-end interval overlaps an old
 one in the same channel keeps the old ID; several new bursts inside one old one
 each get an ID with split_from = the old ID; old bursts not found again stay,
 status gone.
+
+Frame marks (the frame test K7 of fix F12 is not written yet; 26 Nov 2024 deep dive,
+30 Dec 2026): frames that start within first_frame_s of the scan's first frame are
+marked "first frame (F12)". On 26 Nov 2024 that frame was twice as bright as the next
+in every channel at once, with V/I near 0 where the storm is about 100 % circular: a
+burst whose peak is in such a frame gets origin "instrumental", origin_test
+"first frame (F12)", and stays in the list. Frames whose peak/off-disk rms is below
+low_dr_frac x the channel's median are noted "low dynamic range" (origin unchanged).
 
 origin: "solar" when the burst is seen within confirm_dt_s in a channel at least
 confirm_df_mhz away (bursts are MHz wide); otherwise "unclassified". A single-frame
@@ -45,7 +54,8 @@ import numpy as np
 
 from qs.common import git_commit, read_json, recipe, write_json
 
-DEFAULTS = {"flux_radius_rsun": 2.0, "off_sun_rsun": 2.5, "background_s": 15.0, "sigma": 5.0,
+DEFAULTS = {"flux_radius_rsun": 2.0, "off_sun_rsun": 2.5, "background_s": 15.0, "sigma": 5.0, "min_rise": 0.2,
+            "first_frame_s": 12.0, "low_dr_frac": 0.2,
             "gap_frames": 1, "min_frames": 1, "confirm_df_mhz": 5.0, "confirm_dt_s": 1.0}
 FIELDS = ["burst_id", "event_id", "obsid", "t_start", "t_peak", "t_end", "duration_s", "n_frames",
           "freq_mhz", "pair", "tb_peak_mk", "flux_sfu", "snr", "vi", "qi", "ui", "x_arcsec", "y_arcsec",
@@ -97,6 +107,7 @@ def frame(path: Path, c: dict) -> dict | None:
     region = on & (I >= 0.5 * peak) if peak > 0 else np.zeros_like(on)
     return {"t": _time(hd, path.name), "mhz": mhz, "tb_mk": peak * to_mk,
             "noise_mk": float(np.nanstd(I[off])) * to_mk if off.any() else np.nan,
+            "dr": peak / float(np.nanstd(I[off])) if off.any() and np.nanstd(I[off]) > 0 else np.nan,
             "flux_sfu": float(I[region].sum() / beam_pix) / 1e4,
             "vi": float(d[3][k] / peak) if peak > 0 else np.nan,
             "qi": float(d[1][k] / peak) if peak > 0 else np.nan,
@@ -117,7 +128,14 @@ def detect(fr: list[dict], c: dict) -> tuple[list[dict], dict]:
     n = int(round(c["background_s"] / step)) if step > 0 else 1
     bg = running_median(tb, n)
     noise = float(np.nanmedian([f["noise_mk"] for f in fr]))
-    above = (tb - bg) > c["sigma"] * noise
+    # A noise storm varies far more than the off-Sun noise (26 Nov 2024 test, 30 Dec 2026: with
+    # the off-Sun noise alone nearly every rise was a burst). The scale is the larger of the
+    # off-Sun noise and the channel's own scatter about the background (1.4826 x MAD), and a
+    # burst must also be min_rise above the background.
+    res = tb - bg
+    mad = 1.4826 * float(np.nanmedian(np.abs(res - np.nanmedian(res))))
+    scale = max(noise, mad)
+    above = (res > c["sigma"] * scale) & (res > c["min_rise"] * bg)
     # close gaps of up to gap_frames frames between frames above
     idx = np.flatnonzero(above)
     for p, q in zip(idx[:-1], idx[1:]):
@@ -133,6 +151,8 @@ def detect(fr: list[dict], c: dict) -> tuple[list[dict], dict]:
             i = j + 1
         else:
             i += 1
+    dr = np.array([f.get("dr", np.nan) for f in fr])
+    low = dr < c["low_dr_frac"] * np.nanmedian(dr)
     out = []
     for a, b in runs:
         if b - a + 1 < c["min_frames"]:
@@ -142,11 +162,12 @@ def detect(fr: list[dict], c: dict) -> tuple[list[dict], dict]:
         out.append({"i0": a, "i1": b, "ipk": k, "t_start": fr[a]["t"], "t_end": fr[b]["t"], "t_peak": f["t"],
                     "n_frames": b - a + 1, "duration_s": round((b - a + 1) * step, 2),
                     "freq_mhz": f["mhz"], "tb_peak_mk": round(f["tb_mk"], 3), "flux_sfu": round(f["flux_sfu"], 2),
-                    "snr": round(float((f["tb_mk"] - bg[k]) / noise), 1) if noise > 0 else None,
+                    "snr": round(float((f["tb_mk"] - bg[k]) / scale), 1) if scale > 0 else None,
                     "vi": round(f["vi"], 3), "qi": round(f["qi"], 3), "ui": round(f["ui"], 3),
                     "x_arcsec": round(f["x"]), "y_arcsec": round(f["y"]), "dt_s": step,
-                    "products": f["file"]})
-    return out, {"t": t, "tb": tb, "bg": bg, "noise_mk": noise, "step": step, "t0": fr[0]["t"].isoformat()}
+                    "products": f["file"], "_first": bool(t[k] < c["first_frame_s"]), "_low_dr": bool(low[k])})
+    return out, {"t": t, "tb": tb, "bg": bg, "noise_mk": noise, "scale_mk": scale, "step": step,
+                 "t0": fr[0]["t"].isoformat()}
 
 
 def _ts(t: dt.datetime) -> str:
@@ -190,7 +211,11 @@ def assign_ids(obsid: str, new: list[dict], old: list[dict], run: str) -> list[d
 def classify(bursts: list[dict], c: dict) -> None:
     """origin and event_id across channels."""
     for b in bursts:
-        others = sorted({o["freq_mhz"] for o in bursts if abs(o["freq_mhz"] - b["freq_mhz"]) >= c["confirm_df_mhz"]
+        if b.get("_first"):
+            b["origin"], b["origin_test"] = "instrumental", "first frame (F12)"
+            b["note"] = "peak in the first frame of the scan"
+            continue
+        others = sorted({o["freq_mhz"] for o in bursts if not o.get("_first") and abs(o["freq_mhz"] - b["freq_mhz"]) >= c["confirm_df_mhz"]
                          and o["t_start"] - dt.timedelta(seconds=c["confirm_dt_s"]) <= b["t_end"]
                          and b["t_start"] - dt.timedelta(seconds=c["confirm_dt_s"]) <= o["t_end"]})
         if others:
@@ -198,6 +223,11 @@ def classify(bursts: list[dict], c: dict) -> None:
             b["note"] = f"also at {', '.join(f'{m:.2f}' for m in others[:6])}{' ...' if len(others) > 6 else ''} MHz"
         else:
             b["origin"], b["origin_test"], b["note"] = "unclassified", "multi-channel", "one channel only"
+    for b in bursts:
+        if abs(b.get("vi") or 0) > 1.05:      # |V| > I cannot be: polarisation calibration suspect
+            b["note"] = (b["note"] + "; " if b.get("note") else "") + "|V/I| > 1, polarisation not trusted"
+        if b.get("_low_dr"):
+            b["note"] = (b["note"] + "; " if b.get("note") else "") + "low dynamic range frame"
     # events: bursts linked by time overlap, any channel
     bs = sorted(bursts, key=lambda b: b["t_start"])
     end, ev = None, None
@@ -248,7 +278,7 @@ def day(root: Path, obsid: str) -> list[dict]:
     (out / "bursts.csv.tmp").rename(out / "bursts.csv")
     np.savez_compressed(out / "lightcurves.npz", **{f"{k}_{n}": np.asarray(v[n]) for k, v in curves.items()
                                                     for n in ("t", "tb", "bg")},
-                        meta=np.array([str({k: {"noise_mk": v["noise_mk"], "step": v["step"], "t0": v["t0"]}
+                        meta=np.array([str({k: {"noise_mk": v["noise_mk"], "scale_mk": v["scale_mk"], "step": v["step"], "t0": v["t0"]}
                                             for k, v in curves.items()})]))
     ok = [r for r in rows if r["status"] == "ok"]
     write_json(out / "bursts.json", {"obsid": obsid, "made": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
