@@ -28,6 +28,13 @@ GH = "https://github.com/i4Ds/solar-burst-multiview/blob/main/docs/"
 
 # slug, doc, title, observation pages it belongs to, one-line finding
 DIVES = [
+    ("phase3-paircars-test", "p3test-walkthrough.md",
+     "Does P-AIRCARS work on Phase III data? (21 Nov 2024, 7 Oct 2025)", ["1416196816", "1443844816"],
+     "Calibrated with the calibrator alone, 7 October 2025 shows the quiet disk plus one limb source. "
+     "P-AIRCARS applies calibrator solutions by antenna number, and the Sun scan (184 tiles) and calibrator "
+     "(256) are numbered differently: 56 tiles get another tile's solution. Its self-calibration then keeps "
+     "only the limb source. Whether the first causes the second is not confirmed. 21 November 2024, same "
+     "tiles in both scans, works."),
     ("dec1-2015-3c444", "dec1-3c444-walkthrough.md", "1 December 2015: calibrating with 3C444",
      ["1132976944"],
      "3C444 instead of Cen A works at 79-125 and 160 MHz, fails at 131-146 MHz and above 175 MHz. "
