@@ -17,7 +17,7 @@ catalogue:
 handoff: /scratch/{user}/qs/active_handoff.csv
 
 # Column modules (qs/columns).
-columns: [paircars]
+columns: [paircars, bursts]
 
 # First day (André, 29 Dec 2026: "26 Nov 2024 first").
 gate:
@@ -64,7 +64,8 @@ resources:
   pc_check:   {cpus: 4,  mem: 16G,  time: "03:00:00"}
   pc_qa:      {cpus: 4,  mem: 32G,  time: "02:00:00"}   # the tests read the calibrated MS (D04)
   qa_ext:     {cpus: 4,  mem: 48G,  time: "02:00:00"}   # tests on a reference run (validate)
-  figs:       {cpus: 2,  mem: 16G,  time: "01:00:00"}
+  bursts:     {cpus: 2,  mem: 16G,  time: "04:00:00"}   # reads every native-step map of the day
+  figs:       {cpus: 2,  mem: 32G,  time: "06:00:00"}   # 0.25 s movie
   cleanup:    {cpus: 1,  mem: 2G,   time: "02:00:00"}
 
 order:

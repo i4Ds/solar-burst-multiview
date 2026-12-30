@@ -139,3 +139,14 @@ activity:
 
 figures:
   dpi: 140
+
+# bursts: burst detection at the native time step (qs/bursts.py; docs/active-sun-pipeline.md)
+bursts:
+  flux_radius_rsun: 2.0   # brightest point searched within this radius
+  off_sun_rsun: 2.5       # noise = rms beyond this radius
+  background_s: 15.0      # running median
+  sigma: 5.0              # a burst frame is above the background by > sigma x noise
+  gap_frames: 1           # gaps of up to this many frames are closed
+  min_frames: 1
+  confirm_df_mhz: 5.0     # solar when also seen in a channel this far away ...
+  confirm_dt_s: 1.0       # ... within this time

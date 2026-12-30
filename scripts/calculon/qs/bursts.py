@@ -1,0 +1,282 @@
+"""Bursts of one day at the native time step, with IDs, and the burst catalogue (30 Dec 2026).
+
+    python -m qs.bursts <root> <obsid>          one day, then the catalogue
+    python -m qs.bursts <root> --catalogue      only rebuild <root>/bursts.csv
+
+Input: the helioprojective full-Stokes maps of each pair's final P-AIRCARS run
+(steps._hpc_maps), one map per native time step (bursts recipe image_timeres).
+
+Per channel (frequency as written in the map's file name, from P-AIRCARS):
+  light curve   brightest point on the Sun (within flux_radius_rsun), Stokes I as T_B
+                (Rayleigh-Jeans with the map's beam), V/I Q/I U/I there, its position,
+                and the off-Sun noise (rms beyond off_sun_rsun) as T_B.
+  background    running median over background_s.
+  burst         consecutive frames above the background by more than sigma x the
+                median off-Sun noise (gaps of up to gap_frames frames closed), at
+                least min_frames frames.
+
+ID (docs/active-sun-pipeline.md "Burst IDs"): <obsid>_<YYYYMMDDThhmmss.s>_<MHz>,
+UTC of the peak frame to 0.1 s, MHz to 2 decimals. Bursts of different channels
+that overlap in time share event_id <obsid>_<YYYYMMDDThhmmss.s> (earliest start).
+An ID never changes: on a rerun a burst whose start-end interval overlaps an old
+one in the same channel keeps the old ID; several new bursts inside one old one
+each get an ID with split_from = the old ID; old bursts not found again stay,
+status gone.
+
+origin: "solar" when the burst is seen within confirm_dt_s in a channel at least
+confirm_df_mhz away (bursts are MHz wide); otherwise "unclassified". A single-frame
+test never sets "instrumental"; the only instrumental case with evidence so far is
+narrowband interference (< 0.2 MHz, one fine channel), which these 1.28 MHz maps
+cannot see (it is flagged before P-AIRCARS, recipe paircars.rfi_flag).
+
+Writes <root>/<obsid>/bursts/{bursts.csv,lightcurves.npz,bursts.json} and rebuilds
+<root>/bursts.csv from every day's file.
+"""
+from __future__ import annotations
+
+import csv
+import datetime as dt
+import math
+import re
+import sys
+from pathlib import Path
+
+import numpy as np
+
+from qs.common import git_commit, read_json, recipe, write_json
+
+DEFAULTS = {"flux_radius_rsun": 2.0, "off_sun_rsun": 2.5, "background_s": 15.0, "sigma": 5.0,
+            "gap_frames": 1, "min_frames": 1, "confirm_df_mhz": 5.0, "confirm_dt_s": 1.0}
+FIELDS = ["burst_id", "event_id", "obsid", "t_start", "t_peak", "t_end", "duration_s", "n_frames",
+          "freq_mhz", "pair", "tb_peak_mk", "flux_sfu", "snr", "vi", "qi", "ui", "x_arcsec", "y_arcsec",
+          "dt_s", "origin", "origin_test", "note", "stix_flare", "ecallisto", "goes_class",
+          "split_from", "products", "run", "status"]
+
+
+def cfg() -> dict:
+    return {**DEFAULTS, **(recipe().get("bursts") or {})}
+
+
+def _time(hd, name: str) -> dt.datetime:
+    s = hd.get("DATE-OBS")
+    if s:
+        return dt.datetime.fromisoformat(str(s).replace("Z", ""))
+    t = re.search(r"time_(\d{14}(?:\.\d+)?)", name).group(1)
+    return dt.datetime.strptime(t[:14], "%Y%m%d%H%M%S") + dt.timedelta(seconds=float("0" + t[14:]))
+
+
+def frame(path: Path, c: dict) -> dict | None:
+    from astropy.io import fits
+    with fits.open(path) as h:
+        hd = h[0].header
+        d = np.squeeze(np.asarray(h[0].data, dtype=float))
+    if d.ndim != 3 or d.shape[0] != 4:
+        return None
+    mhz = float(re.search(r"_freq_([\d.]+)_", path.name).group(1))
+    ny, nx = d.shape[1:]
+    x = (np.arange(nx) + 1 - hd["CRPIX1"]) * hd["CDELT1"] + hd.get("CRVAL1", 0.0)
+    y = (np.arange(ny) + 1 - hd["CRPIX2"]) * hd["CDELT2"] + hd.get("CRVAL2", 0.0)
+    rsun = float(hd.get("RSUN_OBS") or 960.0)
+    r = np.hypot(*np.meshgrid(x, y))
+    I = np.nan_to_num(d[0])
+    on, off = r <= c["flux_radius_rsun"] * rsun, r >= c["off_sun_rsun"] * rsun
+    Id = np.where(on, I, -np.inf)
+    k = np.unravel_index(np.argmax(Id), I.shape)
+    lam = 299792458.0 / (mhz * 1e6)
+    om = math.pi * math.radians(hd["BMAJ"]) * math.radians(hd["BMIN"]) / (4 * math.log(2))
+    to_mk = 1e-26 * lam ** 2 / (2 * 1.380649e-23 * om) / 1e6
+    beam_pix = om / math.radians(abs(hd["CDELT1"]) / 3600) ** 2
+    peak = float(I[k])
+    region = on & (I >= 0.5 * peak) if peak > 0 else np.zeros_like(on)
+    return {"t": _time(hd, path.name), "mhz": mhz, "tb_mk": peak * to_mk,
+            "noise_mk": float(np.nanstd(I[off])) * to_mk if off.any() else np.nan,
+            "flux_sfu": float(I[region].sum() / beam_pix) / 1e4,
+            "vi": float(d[3][k] / peak) if peak > 0 else np.nan,
+            "qi": float(d[1][k] / peak) if peak > 0 else np.nan,
+            "ui": float(d[2][k] / peak) if peak > 0 else np.nan,
+            "x": float(x[k[1]]), "y": float(y[k[0]]), "file": str(path)}
+
+
+def running_median(v: np.ndarray, n: int) -> np.ndarray:
+    h = max(n // 2, 1)
+    return np.array([np.nanmedian(v[max(0, i - h):i + h + 1]) for i in range(len(v))])
+
+
+def detect(fr: list[dict], c: dict) -> tuple[list[dict], dict]:
+    """Bursts of one channel from its frames (sorted by time)."""
+    t = np.array([(f["t"] - fr[0]["t"]).total_seconds() for f in fr])
+    tb = np.array([f["tb_mk"] for f in fr])
+    step = float(np.median(np.diff(t))) if len(t) > 1 else 0.0
+    n = int(round(c["background_s"] / step)) if step > 0 else 1
+    bg = running_median(tb, n)
+    noise = float(np.nanmedian([f["noise_mk"] for f in fr]))
+    above = (tb - bg) > c["sigma"] * noise
+    # close gaps of up to gap_frames frames between frames above
+    idx = np.flatnonzero(above)
+    for p, q in zip(idx[:-1], idx[1:]):
+        if 1 < q - p <= c["gap_frames"] + 1:
+            above[p:q] = True
+    runs, i = [], 0
+    while i < len(above):
+        if above[i]:
+            j = i
+            while j + 1 < len(above) and above[j + 1]:
+                j += 1
+            runs.append((i, j))
+            i = j + 1
+        else:
+            i += 1
+    out = []
+    for a, b in runs:
+        if b - a + 1 < c["min_frames"]:
+            continue
+        k = a + int(np.argmax(tb[a:b + 1]))
+        f = fr[k]
+        out.append({"i0": a, "i1": b, "ipk": k, "t_start": fr[a]["t"], "t_end": fr[b]["t"], "t_peak": f["t"],
+                    "n_frames": b - a + 1, "duration_s": round((b - a + 1) * step, 2),
+                    "freq_mhz": f["mhz"], "tb_peak_mk": round(f["tb_mk"], 3), "flux_sfu": round(f["flux_sfu"], 2),
+                    "snr": round(float((f["tb_mk"] - bg[k]) / noise), 1) if noise > 0 else None,
+                    "vi": round(f["vi"], 3), "qi": round(f["qi"], 3), "ui": round(f["ui"], 3),
+                    "x_arcsec": round(f["x"]), "y_arcsec": round(f["y"]), "dt_s": step,
+                    "products": f["file"]})
+    return out, {"t": t, "tb": tb, "bg": bg, "noise_mk": noise, "step": step, "t0": fr[0]["t"].isoformat()}
+
+
+def _ts(t: dt.datetime) -> str:
+    return t.strftime("%Y%m%dT%H%M%S") + f".{int(t.microsecond / 1e5)}"
+
+
+def _iso(t: dt.datetime) -> str:
+    return t.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-4]
+
+
+def assign_ids(obsid: str, new: list[dict], old: list[dict], run: str) -> list[dict]:
+    """IDs that never change (rerun matching by interval overlap in the same channel)."""
+    def ov(a, b):
+        return a["t_start"] <= b["t_end"] and b["t_start"] <= a["t_end"]
+    oldp = [dict(o, t_start=dt.datetime.fromisoformat(o["t_start"]), t_end=dt.datetime.fromisoformat(o["t_end"]))
+            for o in old if not o.get("split_from")]
+    used: dict[str, list[dict]] = {}
+    for b in new:
+        m = [o for o in oldp if abs(float(o["freq_mhz"]) - b["freq_mhz"]) < 0.005 and ov(o, b)]
+        b["burst_id"] = f"{obsid}_{_ts(b['t_peak'])}_{b['freq_mhz']:.2f}"
+        b["split_from"] = ""
+        if m:
+            used.setdefault(m[0]["burst_id"], []).append(b)
+    for oid, bs in used.items():
+        if len(bs) == 1:
+            bs[0]["burst_id"] = oid
+        else:
+            for b in bs:
+                b["split_from"] = oid
+                b["event_override"] = oid      # the old ID becomes the pieces' event
+    found = {b["burst_id"] for b in new} | {b["split_from"] for b in new if b["split_from"]}
+    gone = [dict(o, status="gone", note=(o.get("note") or "") + f" not found by run {run}")
+            for o in old if o["burst_id"] not in found and o.get("status") != "gone"]
+    gone += [o for o in old if o.get("status") == "gone" and o["burst_id"] not in found]
+    # an old burst found again in pieces keeps its row, status split
+    gone += [dict(o, status="split", note=(o.get("note") or "") + f" split by run {run}")
+             for o in old if o["burst_id"] in used and len(used[o["burst_id"]]) > 1]
+    return gone
+
+
+def classify(bursts: list[dict], c: dict) -> None:
+    """origin and event_id across channels."""
+    for b in bursts:
+        others = sorted({o["freq_mhz"] for o in bursts if abs(o["freq_mhz"] - b["freq_mhz"]) >= c["confirm_df_mhz"]
+                         and o["t_start"] - dt.timedelta(seconds=c["confirm_dt_s"]) <= b["t_end"]
+                         and b["t_start"] - dt.timedelta(seconds=c["confirm_dt_s"]) <= o["t_end"]})
+        if others:
+            b["origin"], b["origin_test"] = "solar", "multi-channel"
+            b["note"] = f"also at {', '.join(f'{m:.2f}' for m in others[:6])}{' ...' if len(others) > 6 else ''} MHz"
+        else:
+            b["origin"], b["origin_test"], b["note"] = "unclassified", "multi-channel", "one channel only"
+    # events: bursts linked by time overlap, any channel
+    bs = sorted(bursts, key=lambda b: b["t_start"])
+    end, ev = None, None
+    for b in bs:
+        if end is None or b["t_start"] > end:
+            ev, end = b["t_start"], b["t_end"]
+        else:
+            end = max(end, b["t_end"])
+        b["_ev"] = ev
+
+
+def day(root: Path, obsid: str) -> list[dict]:
+    from qs.steps import _hpc_maps
+    c = cfg()
+    d = read_json(root / obsid / "derive.json")
+    out = root / obsid / "bursts"
+    out.mkdir(parents=True, exist_ok=True)
+    run = f"{recipe().get('tag_prefix', 'qs')}{recipe()['version']} {git_commit()}"
+    new, curves = [], {}
+    for pair in sorted(d.get("pairs") or {}, key=lambda s: int(s.split("-")[0])):
+        per: dict[float, list] = {}
+        for f in _hpc_maps(obsid, pair, d["datedir"]):
+            r = frame(f, c)
+            if r:
+                per.setdefault(r["mhz"], []).append(r)
+        for mhz, fr in per.items():
+            fr.sort(key=lambda x: x["t"])
+            bs, lc = detect(fr, c)
+            for b in bs:
+                b["pair"] = pair
+            new += bs
+            curves[f"{mhz:.2f}"] = lc
+    classify(new, c)
+    old = list(csv.DictReader(open(out / "bursts.csv"))) if (out / "bursts.csv").exists() else []
+    gone = assign_ids(obsid, new, old, run)
+    rows = []
+    for b in new:
+        rows.append({**{k: b.get(k, "") for k in FIELDS}, "obsid": obsid,
+                     "event_id": b.get("event_override") or f"{obsid}_{_ts(b['_ev'])}", "t_start": _iso(b["t_start"]),
+                     "t_peak": _iso(b["t_peak"]), "t_end": _iso(b["t_end"]), "freq_mhz": f"{b['freq_mhz']:.2f}",
+                     "run": run, "status": "ok"})
+    rows += [{k: g.get(k, "") for k in FIELDS} for g in gone]
+    rows.sort(key=lambda r: (r["t_peak"], float(r["freq_mhz"])))
+    with open(out / "bursts.csv.tmp", "w", newline="") as f:
+        w = csv.DictWriter(f, FIELDS)
+        w.writeheader()
+        w.writerows(rows)
+    (out / "bursts.csv.tmp").rename(out / "bursts.csv")
+    np.savez_compressed(out / "lightcurves.npz", **{f"{k}_{n}": np.asarray(v[n]) for k, v in curves.items()
+                                                    for n in ("t", "tb", "bg")},
+                        meta=np.array([str({k: {"noise_mk": v["noise_mk"], "step": v["step"], "t0": v["t0"]}
+                                            for k, v in curves.items()})]))
+    ok = [r for r in rows if r["status"] == "ok"]
+    write_json(out / "bursts.json", {"obsid": obsid, "made": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
+                                     "code_commit": git_commit(), "settings": c, "channels": len(curves),
+                                     "bursts": len(ok), "solar": sum(r["origin"] == "solar" for r in ok),
+                                     "events": len({r["event_id"] for r in ok}), "gone": len(rows) - len(ok)})
+    print(f"BURSTS {obsid}: {len(ok)} bursts in {len(curves)} channels, "
+          f"{sum(r['origin'] == 'solar' for r in ok)} solar, {len({r['event_id'] for r in ok})} events")
+    catalogue(root)
+    return rows
+
+
+def catalogue(root: Path) -> Path:
+    rows = []
+    for p in sorted(root.glob("*/bursts/bursts.csv")):
+        rows += list(csv.DictReader(open(p)))
+    out = root / "bursts.csv"
+    with open(out.with_suffix(".csv.tmp"), "w", newline="") as f:
+        w = csv.DictWriter(f, FIELDS, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rows)
+    out.with_suffix(".csv.tmp").rename(out)
+    print(f"CATALOGUE {out} {len(rows)} rows")
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    a = argv or sys.argv[1:]
+    root = Path(a[0])
+    if a[1] == "--catalogue":
+        catalogue(root)
+        return 0
+    rows = day(root, a[1])
+    return 0 if rows is not None else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
