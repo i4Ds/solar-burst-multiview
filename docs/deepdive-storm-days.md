@@ -1,7 +1,7 @@
 # Noise-storm days: which test failures are solar, which are instrumental
 
 Started 30 December 2026. Days: 18 Dec 2024 (1418529616), 26 Mar 2015 (1111376776),
-26 Nov 2024 (1416628816). Last update: 30 December 2026 (parts 2 and 3: 18 Dec 2024 and 26 Mar 2015).
+26 Nov 2024 (1416628816). Last update: 30 December 2026 (part 2 step 4: frame 1 and the first seconds).
 
 **Question (André, "Yes, check it").** On the noise-storm days, which test failures
 come from the Sun and which from the instrument or the software? A test that fails
@@ -248,9 +248,43 @@ burst. Top panel: the quiet disk over the off-disk noise, where I04 found it bel
 | S04 leakage table | 19 of 24 runs: "no leakage table" | Software (P-AIRCARS) | No polarisation self-calibration. S05: P-AIRCARS did not see the quiet disk in 12 runs (74–88, 123, 171, 192–226, 269, 289 MHz). |
 | C03, C04, C05, C07 calibrator | 269 and 289 MHz only | Instrument | Hydra A: interference at 288.7 and 289.8 MHz; its image peak 18 000″ from Hydra A at 269 MHz. |
 
-- **Link to the first frame:** I08 says the first frame starts 0.6 s before the
-  requested start. The active-Sun session found the first frame twice as bright in every
-  channel on 26 Nov 2024 (fix F12). Whether the two are linked is not confirmed.
+### Step 4. Does frame 1 contain the first seconds of the scan?
+
+Question from the "MWA imaging pipelines" session: the first frame is stamped 0.6 s before
+the requested start. Does it hold data from the first seconds, while the instrument
+settles? If so, that could explain the first frame being twice as bright (fix F12).
+
+![](../figures/quiet2024/storm_days/frame1_start.svg)
+
+`frame1_start.svg`: median amplitude over all baselines in each 0.5 s integration, for the
+first 30 s of two Sun data sets. They are copies kept on calculon: 18 Dec 2024 at
+88.24 MHz and 8 Dec 2015 at 107.52 MHz. No Sun data set of 26 Nov 2024 is left on
+calculon.
+
+| | 18 Dec 2024 (same times as 26 Nov 2024) | 8 Dec 2015 |
+|---|---|---|
+| First data (integration centre) | 03:59:58.25 | 03:36:41.25 |
+| Requested start (TRANGE, from F1: data start + 4 s + 1.5 s) | 04:00:04 | 03:36:47 |
+| Data P-AIRCARS cuts for imaging | 04:00:02 – 04:02:49 | 03:36:45 – 03:41:29 |
+| Frames | 13 over 167 s: **12.8 s each** | 28 over 284 s: 10.1 s each |
+| Frame 1 data | 04:00:02 – about 04:00:15 | 03:36:45 – 03:36:55 |
+| Frame 1 time stamp | 04:00:03.4 | 03:36:46.5 |
+| Instrument settled | from 04:00:01.25 (amplitudes 10 times too high at first, then steady after 3 s) | from 03:36:41.75 (first integration 2 times too high) |
+
+- **TRANGE is right.** The scan starts at 03:59:58, not at 04:00:04. TRANGE is the data
+  start plus 4 s quack plus 1.5 s margin, as F1 says.
+- **P-AIRCARS cuts 2 s earlier.** It cuts the data for imaging from 2 s before TRANGE
+  and to 1 s after it, on both days. So frame 1 starts at 04:00:02, exactly where the 4 s
+  quack ends.
+- **No settling data in frame 1.** The settling data are inside the quack on both days
+  (grey band), so frame 1 does not contain them.
+- **F12 stays open.** The first-frame jump on 26 Nov 2024 does not come from the first
+  seconds of the scan. Its cause is not confirmed.
+- **The flags of these copies** are all zero. P-AIRCARS resets the flags of every input
+  data set, so they do not show the original ones.
+- **New: frames are 12.8 s on 2024–2026 days.** P-AIRCARS makes 13 frames over the
+  167 s, not 16. In 2015 they are 10.1 s. The pages and movies call them "10 s frames".
+  Why P-AIRCARS picks 13 is not confirmed.
 
 ## Part 3. 26 March 2015 (1111376776)
 
@@ -297,9 +331,11 @@ Run again with the current tests as in part 2 (12 pairs, 24 channels).
    one channel of the pair has a burst or the storm brightens. 26 Mar 2015, 160–161 MHz.
    The constant ratio from the first frames would still be judged, so a calibration
    error stays visible (0.80 here).
-4. **I08: allow one data integration plus 0.1 s before the requested start** (now
-   0.5 s). Every 2024–2026 day fails by 0.6 s. Whether P-AIRCARS or the test should
-   change is not confirmed.
+4. **I08 (on hold; changed after step 4 of part 2).** The 0.6 s is not data outside the
+   safe range: frame 1 starts at the end of the 4 s quack. Rather than a larger
+   allowance, I08 could check that no frame holds data from the quack, so from before
+   the data start plus 4 s. It would then pass on these days and still catch a frame
+   that reaches into the settling seconds.
 
 What stays a failure (instrumental, no test change):
 - the broken maps at 239–289 MHz on 18 Dec 2024;
