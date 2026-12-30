@@ -29,6 +29,32 @@ import matplotlib.pyplot as plt  # noqa: E402
 RSUN_COLOR = "#7a4a1a"
 
 
+def frame_seconds(times) -> float | None:
+    """Length of the image frames (s): the mean step between the frame times
+    ("YYYYmmddHHMMSS.s"), (last - first) / (n - 1), rounded to 0.1 s. P-AIRCARS asks
+    for 10 s but splits the scan into whole frames: 10.0 s in 2015, 12.5 s on
+    2024-2026 days (13 frames; the single steps scatter from 11.9 to 14 s). None
+    for a single map."""
+    from datetime import datetime
+    t = sorted(datetime.strptime(str(x)[:14], "%Y%m%d%H%M%S").timestamp() + float("0" + str(x)[14:])
+               for x in times)
+    if len(t) < 2:
+        return None
+    return round((t[-1] - t[0]) / (len(t) - 1), 1)
+
+
+def _frame_label(npzs) -> str:
+    """"12.5 s" from the frame times of the day's cubes (10 s when unknown)."""
+    for f in npzs:
+        try:
+            v = frame_seconds(np.load(f)["times"])
+        except Exception:  # noqa: BLE001
+            v = None
+        if v:
+            return f"{v:g} s"
+    return "10 s"
+
+
 def _pairs(d):
     return sorted(d["pairs"], key=lambda p: int(p.split("-")[0]))
 
@@ -253,11 +279,12 @@ def fig_pc_maps(root, day, d, out, label):
         tb = rj_tb(np.nanmean(z["data"][:, j], axis=0), float(z["freqs"][j]), b[0], b[1])
         _tb_panel(ax, tb, list(z["extent"]), f"{float(z['freqs'][j]):.2f} MHz", d["sun"]["radius_arcsec"])
     what = "with self-calibration"
-    fs.suptitle(fig, f"{_heading(day, d)}: P-AIRCARS, mean of the 10 s maps, Rayleigh–Jeans brightness temperature")
+    fl = _frame_label([npz for _, npz in pairs])
+    fs.suptitle(fig, f"{_heading(day, d)}: P-AIRCARS, mean of the {fl} maps, Rayleigh–Jeans brightness temperature")
     _save(fig, out)
     plt.close(fig)
     return ("P-AIRCARS", "Maps " + what,
-            "P-AIRCARS Stokes I (full-Stokes run), Briggs 0, mean of the 10 s maps over the interior scan, "
+            f"P-AIRCARS Stokes I (full-Stokes run), Briggs 0, mean of the {fl} maps over the interior scan, "
             "primary-beam corrected, helioprojective; "
             "Rayleigh–Jeans T_B with each map's restoring beam.")
 
@@ -268,8 +295,10 @@ def fig_aia24(root, day, d, out):
     import os
     import subprocess
     cubes = Path(f"/scratch/{user()}/overnight/analysis")
-    if not list(cubes.glob(f"{tag_prefix()}{recipe()['version']}_{day.obsid}_ch*_qs.npz")):
+    npzs = sorted(cubes.glob(f"{tag_prefix()}{recipe()['version']}_{day.obsid}_ch*_qs.npz"))
+    if not npzs:
         return None
+    fl = _frame_label(npzs)
     aia = Path(os.environ.get("QS_AIA_DIR") or f"/scratch/{user()}/qs/aia")
     aia.mkdir(parents=True, exist_ok=True)
     bin_ = Path(__file__).resolve().parents[1]
@@ -304,19 +333,21 @@ def fig_goes_dynspec(root, day, d, out):
 
 
 def fig_movie(root, day, d, out):
-    """The 10 s movie of all channels (quiet_aia24.py --movie): 27_pc_movie.gif, first frame as .png."""
+    """The movie of all channels, one frame per image (quiet_aia24.py --movie): 27_pc_movie.gif, first frame as .png."""
     import os
     import subprocess
     cubes = Path(f"/scratch/{user()}/overnight/analysis")
-    if not list(cubes.glob(f"{tag_prefix()}{recipe()['version']}_{day.obsid}_ch*_qs.npz")):
+    npzs = sorted(cubes.glob(f"{tag_prefix()}{recipe()['version']}_{day.obsid}_ch*_qs.npz"))
+    if not npzs:
         return None
+    fl = _frame_label(npzs)
     aia = Path(os.environ.get("QS_AIA_DIR") or f"/scratch/{user()}/qs/aia")
     bin_ = Path(__file__).resolve().parents[1]
     subprocess.run(["python", str(bin_ / "quiet_aia24.py"), day.obsid, "--cubes", str(cubes), "--out", str(out.parent),
                     "--run-prefix", f"{tag_prefix()}{recipe()['version']}",
                     "--movie", out.stem], env=dict(os.environ, QS_AIA_DIR=str(aia), MPLBACKEND="Agg"), check=True)
-    return ("P-AIRCARS", "All channels, 10 s movie",
-            "Stokes I of every coarse channel, one frame per 10 s image over the scan (jet 0–1.6 MK); "
+    return ("P-AIRCARS", f"All channels, {fl} frames, movie",
+            f"Stokes I of every coarse channel, one movie frame per {fl} image over the scan (jet 0–1.6 MK); "
             "first panel AIA 193 Å with each channel's 50 % contour of that frame.")
 
 

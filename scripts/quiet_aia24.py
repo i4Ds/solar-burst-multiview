@@ -64,7 +64,7 @@ def load(cubes: Path, obsid: str, run_prefix: str = "qs2") -> list[dict]:
             tb = img * k
             recs.append({"f": float(fmhz), "tb": tb, "ext": np.asarray(z["extent"], dtype=float),
                          "beam": (bmaj, bmin, bpa), "times": times,
-                         "frames": (z["data"][:, j], k)})   # 10 s frames, converted when drawn
+                         "frames": (z["data"][:, j], k)})   # the frames, converted when drawn
     if not recs:
         raise SystemExit(f"no cubes for {obsid} in {cubes}")
     return sorted(recs, key=lambda r: r["f"])
@@ -72,6 +72,20 @@ def load(cubes: Path, obsid: str, run_prefix: str = "qs2") -> list[dict]:
 
 def ts(t: str) -> Time:
     return Time(f"{t[0:4]}-{t[4:6]}-{t[6:8]}T{t[8:10]}:{t[10:12]}:{t[12:]}")
+
+
+def frame_seconds(times) -> float | None:
+    """Length of the image frames (s): the mean step between the frame times
+    ("YYYYmmddHHMMSS.s"), (last - first) / (n - 1), rounded to 0.1 s. P-AIRCARS asks
+    for 10 s but splits the scan into whole frames: 10.0 s in 2015, 12.5 s on
+    2024-2026 days (13 frames; the single steps scatter from 11.9 to 14 s). None
+    for a single map."""
+    from datetime import datetime
+    t = sorted(datetime.strptime(str(x)[:14], "%Y%m%d%H%M%S").timestamp() + float("0" + str(x)[14:])
+               for x in times)
+    if len(t) < 2:
+        return None
+    return round((t[-1] - t[0]) / (len(t) - 1), 1)
 
 
 def radio_axes(ax, r) -> None:
@@ -103,13 +117,14 @@ MOVIE_VMAX = 1.6   # MK, fixed for every day and frame (gallery maps: jet 0-1.6 
 
 
 def movie(recs, aia, aext, lo, hi, aia_lbl, date, cal, stem: Path) -> int:
-    """The 10 s movie (29 Dec 2026, André: "should we not have 10s movies?"): one GIF frame per
+    """The frame movie (29 Dec 2026, André: "should we not have 10s movies?"): one GIF frame per
     10 s image, same layout as the scan-mean figure (one AIA 193 Å panel top left with every
     channel's 50 % contour of that frame, then the channels in jet 0-1.6 MK), 2 frames a second.
     Channels with fewer frames show their last one; the time printed is the frame's own."""
     import io
     from PIL import Image
     nfr = max(len(r["times"]) for r in recs)
+    fsec = frame_seconds(recs[0]["times"]) or 10.0
     cmap = plt.get_cmap("viridis")
     fs = np.array([r["f"] for r in recs])
     norm = matplotlib.colors.Normalize(fs.min(), fs.max())
@@ -142,7 +157,7 @@ def movie(recs, aia, aext, lo, hi, aia_lbl, date, cal, stem: Path) -> int:
         cb.set_label("Stokes I T_B (MK)", fontsize=7)
         cb.ax.tick_params(labelsize=6)
         t = recs[0]["times"][min(i, len(recs[0]["times"]) - 1)]
-        fig.suptitle(f"{date}, {ts(t).isot[11:21]} UT (10 s frame {i + 1} of {nfr}). P-AIRCARS quiet-Sun pipeline, {cal}; "
+        fig.suptitle(f"{date}, {ts(t).isot[11:21]} UT ({fsec:g} s frame {i + 1} of {nfr}). P-AIRCARS quiet-Sun pipeline, {cal}; "
                      f"Stokes I, jet 0–{MOVIE_VMAX:g} MK (brighter saturates); AIA with each channel's 50 % contour",
                      fontsize=8)
         buf = io.BytesIO()
@@ -186,8 +201,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"AIA 193 Å not available: {e}")
         aia = aext = lo = hi = None
         aia_lbl = "AIA 193 Å not available"
-    head = (f"{date}, {t0.isot[11:19]}–{(t1 + 10 * u.s).isot[11:19]} UT. P-AIRCARS (quiet-Sun pipeline): {cal}, "
-            f"then intensity self-calibration; Stokes I, mean of {nfr} × 10 s, Briggs 0, beam corrected")
+    fsec = frame_seconds(recs[0]["times"]) or 10.0
+    head = (f"{date}, {t0.isot[11:19]}–{(t1 + fsec * u.s).isot[11:19]} UT. P-AIRCARS (quiet-Sun pipeline): {cal}, "
+            f"then intensity self-calibration; Stokes I, mean of {nfr} × {fsec:g} s, Briggs 0, beam corrected")
     a.out.mkdir(parents=True, exist_ok=True)
     if a.movie:
         return movie(recs, aia, aext, lo, hi, aia_lbl, date, cal, a.out / a.movie)

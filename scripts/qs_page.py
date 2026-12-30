@@ -81,7 +81,7 @@ def copy_media(media_dir: Path, keep=lambda obsid: True) -> dict[str, str]:
             else:
                 out[f"qs/{d.name}/{png.name}"] = f"media/qs/{d.name}/{png.name}"
         gif = d / "figs" / "27_pc_movie.gif"
-        if gif.exists():          # the 10 s movie (29 Dec 2026)
+        if gif.exists():          # the movie of the frames (29 Dec 2026)
             shutil.copy2(gif, dest / gif.name)
             out[f"qs/{d.name}/27_pc_movie.png"] = f"media/qs/{d.name}/{gif.name}"
         _stage_graph(d.name, dest)
@@ -117,6 +117,33 @@ def _pair_mhz(p: str) -> str:
     return "/".join(f"{int(c) * 1.28:.2f}" for c in p.split("-"))
 
 
+def frame_seconds(times) -> float | None:
+    """Length of the image frames (s): the mean step between the frame times
+    ("YYYYmmddHHMMSS.s"), (last - first) / (n - 1), rounded to 0.1 s. P-AIRCARS asks
+    for 10 s but splits the scan into whole frames: 10.0 s in 2015, 12.5 s on
+    2024-2026 days (13 frames; the single steps scatter from 11.9 to 14 s). None
+    for a single map."""
+    from datetime import datetime
+    t = sorted(datetime.strptime(str(x)[:14], "%Y%m%d%H%M%S").timestamp() + float("0" + str(x)[14:])
+               for x in times)
+    if len(t) < 2:
+        return None
+    return round((t[-1] - t[0]) / (len(t) - 1), 1)
+
+
+def _frame_label(obsid: str) -> str:
+    """Frame length of a day from its cubes' frame times, e.g. "12.5 s"; "10 s" if unknown."""
+    import numpy as np
+    for f in sorted((DATA / obsid / "paircars").glob("*_qs.npz")):
+        try:
+            v = frame_seconds(np.load(f)["times"])
+        except Exception:  # noqa: BLE001
+            v = None
+        if v:
+            return f"{v:g} s"
+    return "10 s"
+
+
 def facts_extra(obsid: str) -> list[tuple[str, str]]:
     """Fact rows for a day with pipeline products (replaces the hand-written rows)."""
     base = DATA / obsid
@@ -146,7 +173,8 @@ def facts_extra(obsid: str) -> list[tuple[str, str]]:
     if nd:
         rows.append(("Quiet disk", f"Not detected by P-AIRCARS at {mhz(nd)} MHz "
                      f"({len(nd)} of {len(ran)} pairs): no polarisation self-calibration there"))
-    return rows + [("Images", f"P-AIRCARS from the quiet-Sun pipeline, full Stokes, 10 s frames{res}, AOFlagger off"),
+    return rows + [("Images", f"P-AIRCARS from the quiet-Sun pipeline, full Stokes, {_frame_label(obsid)} frames{res}, "
+                              "AOFlagger off"),
             ("Flux", "From the calibrator (P-AIRCARS with its GGSM sky model)" if has_cal
              else "Self-calibration only, no calibrator")]
 
@@ -236,7 +264,7 @@ def body(d: dict, head_block: str, media: dict[str, str], pointing_html: str, pr
         out.append(_fig(media, f"qs/{o}/{top}", figs[top]["step"], cap, prefix, made(top)))
     mv = "27_pc_movie.png"
     if mv in figs and not figs[mv].get("error"):
-        out.append('<h2 class="section">P-AIRCARS, all channels, 10 s movie</h2>\n')
+        out.append(f'<h2 class="section">P-AIRCARS, all channels, movie of the {_frame_label(o)} frames</h2>\n')
         out.append(_fig(media, f"qs/{o}/{mv}", figs[mv]["step"], _e(figs[mv]["lede"]), prefix, made(mv)))
 
     # context: GOES and the MWA dynamic spectrum (pipeline figure 01_goes_dynspec)
