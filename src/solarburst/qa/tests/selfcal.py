@@ -168,3 +168,41 @@ def solved_leakage(run, lim):
                                       f"round {max(rounds)}: Q {last[0]:+.4f} U {last[1]:+.4f} V {last[2]:+.4f}"
                                       f" (round {min(rounds)}: {max(abs(x) for x in first[:3]):.4f})"))
     return out
+
+
+DISK_WARNING = "Quiet sun disk is not detected"
+
+
+@check("S05", "Quiet disk seen by the self-calibration", step="B5", kind="calibration")
+def disk_seen(run, lim):
+    """What: whether P-AIRCARS logged "Quiet sun disk is not detected in any of
+    the measurement set. Phase alignment and polarisation calibration may not be
+    reliable." during the self-calibration of the run.
+
+    Why: P-AIRCARS aligns the phases and solves the polarisation on the quiet
+    disk. When a noise storm is hundreds of times brighter than the disk, the
+    disk is lost in the noise; P-AIRCARS then skips the polarisation
+    self-calibration and the run still ends "Successful" (26 Nov 2024, every
+    channel). The warning was in the log only; it is now on the page.
+
+    Passes when: the warning is not in the logs. Otherwise a warning: the band is
+    not marked poor for it alone (the Sun, not a fault, can hide the disk), but
+    polarisation and absolute position of that band are to be read with care.
+
+    Walkthrough: B5 (intensity self-calibration), B7 (polarisation)."""
+    from pathlib import Path
+    from solarburst.qa.core import WARN
+    dirs = [run.base / "out" / run.tag / "logs"]
+    try:
+        dirs += [d / "logs" for d in run.work_targets]
+    except Exception:
+        pass
+    logs = [f for d in dirs if Path(d).is_dir() for f in Path(d).glob("*.log")]
+    if not logs:
+        raise Skip("no P-AIRCARS logs")
+    hit = [f.name for f in logs if DISK_WARNING in f.read_text(errors="replace")]
+    if hit:
+        return [Result(WARN, "run", False, "quiet disk detected", "",
+                       "P-AIRCARS: quiet-Sun disk not detected; phase alignment and polarisation calibration "
+                       "may not be reliable", {"logs": hit[:3]})]
+    return [Result(PASS, "run", True, "quiet disk detected", "", "", {"logs_read": len(logs)})]

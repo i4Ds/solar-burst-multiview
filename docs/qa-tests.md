@@ -31,6 +31,7 @@ python -m solarburst.qa run <TAG>
 | [S02](#s02) | calibration | B9 | Pair flux ratio through the self-calibration | F11 |
 | [S03](#s03) | calibration | B7.2 | Flux change in the polarisation self-calibration | F11 |
 | [S04](#s04) | calibration | B7.4 | Solved leakage small and converged |  |
+| [S05](#s05) | calibration | B5 | Quiet disk seen by the self-calibration |  |
 | [I01](#i01) | calibration | B8.4 | Quiet-Sun brightness temperature |  |
 | [I02](#i02) | calibration | B8.5 | Total flux against a quiet-Sun disk |  |
 | [I03](#i03) | calibration | B8.4 | Dynamic range |  |
@@ -42,6 +43,7 @@ python -m solarburst.qa run <TAG>
 | [I09](#i09) | software | B8.4 | Image size as requested |  |
 | [I10](#i10) | software | B8.5 | Beam-corrected map aligned with the map |  |
 | [I11](#i11) | software | B8.6 | Solar radius in the solar-coordinate maps |  |
+| [I12](#i12) | calibration | B8.4 | Circular polarisation not above intensity at the brightest point |  |
 
 ## B2. The input data
 
@@ -356,6 +358,29 @@ most polarisation.solved_leakage_fraction.
 
 Code: [src/solarburst/qa/tests/selfcal.py:138](../src/solarburst/qa/tests/selfcal.py#L138)
 
+### S05
+
+**Quiet disk seen by the self-calibration**  
+calibration test · walkthrough B5
+
+**What.** whether P-AIRCARS logged "Quiet sun disk is not detected in any of
+the measurement set. Phase alignment and polarisation calibration may not be
+reliable." during the self-calibration of the run.
+
+**Why.** P-AIRCARS aligns the phases and solves the polarisation on the quiet
+disk. When a noise storm is hundreds of times brighter than the disk, the
+disk is lost in the noise; P-AIRCARS then skips the polarisation
+self-calibration and the run still ends "Successful" (26 Nov 2024, every
+channel). The warning was in the log only; it is now on the page.
+
+**Passes when.** the warning is not in the logs. Otherwise a warning: the band is
+not marked poor for it alone (the Sun, not a fault, can hide the disk), but
+polarisation and absolute position of that band are to be read with care.
+
+**Walkthrough.** B5 (intensity self-calibration), B7 (polarisation).
+
+Code: [src/solarburst/qa/tests/selfcal.py:176](../src/solarburst/qa/tests/selfcal.py#L176)
+
 ## B8. The final images
 
 ### I01
@@ -450,6 +475,14 @@ its V at about 30 degrees.)
 **Passes when.** the disk medians are at most polarisation.leakage_fraction and
 the angle is at most polarisation.v_to_linear_deg.
 
+Not measurable: when the quiet disk is lost in the noise (disk median of I
+below polarisation.disk_detect_min times the off-disk rms), the disk
+medians are noise over almost zero and the slopes are unstable; the frame
+gets "info: disk not detected, leakage not measurable" and no value.
+(Since 30 Dec 2026, André: 26 Nov 2024 202-239 MHz failed with "I to V"
+0.48-357 from a disk at 0.09-0.22 times the noise. The fault there is
+|V| > I at the storm itself, which test I12 checks.)
+
 **Walkthrough.** A5 (polarisation), B7.
 
 Code: [src/solarburst/qa/tests/image.py:158](../src/solarburst/qa/tests/image.py#L158)
@@ -481,7 +514,7 @@ maps, because the noise storm there varies by more than the burst limit.)
 
 **Walkthrough.** B9.
 
-Code: [src/solarburst/qa/tests/image.py:220](../src/solarburst/qa/tests/image.py#L220)
+Code: [src/solarburst/qa/tests/image.py:279](../src/solarburst/qa/tests/image.py#L279)
 
 ### I06
 
@@ -501,7 +534,7 @@ different 1.28 MHz apart) does not decide the value.
 
 **Walkthrough.** B9.
 
-Code: [src/solarburst/qa/tests/image.py:264](../src/solarburst/qa/tests/image.py#L264)
+Code: [src/solarburst/qa/tests/image.py:323](../src/solarburst/qa/tests/image.py#L323)
 
 ### I07
 
@@ -526,7 +559,7 @@ for that frame only, while a calibration error moves every frame.
 
 **Walkthrough.** B5.2 (position of the Sun), B8.6 (solar coordinates).
 
-Code: [src/solarburst/qa/tests/image.py:291](../src/solarburst/qa/tests/image.py#L291)
+Code: [src/solarburst/qa/tests/image.py:350](../src/solarburst/qa/tests/image.py#L350)
 
 ### I08
 
@@ -545,7 +578,7 @@ most images.time_before_start_s before its start (one integration).
 
 **Walkthrough.** B8.4, open questions.
 
-Code: [src/solarburst/qa/tests/image.py:322](../src/solarburst/qa/tests/image.py#L322)
+Code: [src/solarburst/qa/tests/image.py:381](../src/solarburst/qa/tests/image.py#L381)
 
 ### I09
 
@@ -569,7 +602,7 @@ P-AIRCARS cutout of it (software.cutout_rsun).
 
 **Walkthrough.** B8.4, open questions.
 
-Code: [src/solarburst/qa/tests/image.py:363](../src/solarburst/qa/tests/image.py#L363)
+Code: [src/solarburst/qa/tests/image.py:422](../src/solarburst/qa/tests/image.py#L422)
 
 ### I10
 
@@ -590,7 +623,7 @@ the centroids differ by at most software.pixel_shift pixels.
 
 **Walkthrough.** B8.5 (correct for the primary beam), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:400](../src/solarburst/qa/tests/image.py#L400)
+Code: [src/solarburst/qa/tests/image.py:459](../src/solarburst/qa/tests/image.py#L459)
 
 ### I11
 
@@ -608,4 +641,29 @@ and every radius-based measurement.
 
 **Walkthrough.** B8.6 (convert to solar coordinates), open questions.
 
-Code: [src/solarburst/qa/tests/image.py:440](../src/solarburst/qa/tests/image.py#L440)
+Code: [src/solarburst/qa/tests/image.py:499](../src/solarburst/qa/tests/image.py#L499)
+
+### I12
+
+**Circular polarisation not above intensity at the brightest point**  
+calibration test · walkthrough B8.4
+
+**What.** per frame, V/I at the brightest Stokes I pixel on the Sun (within
+quiet_sun.flux_radius_rsun), where that pixel is at least
+polarisation.peak_min_snr times the off-disk rms.
+
+**Why.** |V| can never be larger than I. A larger value is a fault in the
+calibration or the software, whatever the Sun does: a fully polarised noise
+storm gives |V/I| = 1 at most. 26 Nov 2024: -1.1 to -2.4 at 202-239 MHz at a
+storm 80-230 times above the noise; the same on 10 of 11 days from 2024-2026
+above 180 MHz and on none of 8 days from 2014-2015 (cause not confirmed;
+docs/deepdive-storm-days.md). I04 cannot see it there, because the quiet disk
+is below the noise.
+
+**Passes when.** |V/I| is at most the warn limit of polarisation.peak_v_over_i
+(1.0); fails above its fail limit (1.05). A frame whose brightest point is
+below polarisation.peak_min_snr times the noise is not judged (info).
+
+**Walkthrough.** A5 (polarisation), B7.
+
+Code: [src/solarburst/qa/tests/image.py:228](../src/solarburst/qa/tests/image.py#L228)

@@ -11,7 +11,7 @@ import re
 
 import numpy as np
 
-from solarburst.qa.core import ERROR, FAIL, PASS, WARN, Result, Skip, check
+from solarburst.qa.core import ERROR, FAIL, INFO, PASS, WARN, Result, Skip, check
 from solarburst.qa.measure import (quiet_flux_within, centroid_offset_rsun, correlation_on_disk, disk_flux_jy, dynamic_range,
                                    flux_within, read_map, sun_at, tb_kelvin)
 from solarburst.qa.run import requested_times
@@ -182,8 +182,16 @@ def map_leakage(run, lim):
     Passes when: the disk medians are at most polarisation.leakage_fraction and
     the angle is at most polarisation.v_to_linear_deg.
 
+    Not measurable: when the quiet disk is lost in the noise (disk median of I
+    below polarisation.disk_detect_min times the off-disk rms), the disk
+    medians are noise over almost zero and the slopes are unstable; the frame
+    gets "info: disk not detected, leakage not measurable" and no value.
+    (Since 30 Dec 2026, André: 26 Nov 2024 202-239 MHz failed with "I to V"
+    0.48-357 from a disk at 0.09-0.22 times the noise. The fault there is
+    |V| > I at the storm itself, which test I12 checks.)
+
     Walkthrough: A5 (polarisation), B7."""
-    from solarburst.qa.measure import disk_leakage, v_to_linear_angle
+    from solarburst.qa.measure import disk_detection, disk_leakage, v_to_linear_angle
     if "Q" not in str(run.option("--pol", "I")).upper():
         raise Skip("Stokes I run")
     pol = lim["polarisation"]
@@ -194,6 +202,12 @@ def map_leakage(run, lim):
         for p in frames:
             w = _where(ch, p, len(frames))
             mi = read_map(p, "I")
+            det = disk_detection(mi, lim)
+            if not det >= pol["disk_detect_min"]:
+                out.append(Result(INFO, w, None, f"disk median of I ≥ {pol['disk_detect_min']:g} x the off-disk "
+                                  "noise", "", f"disk not detected (disk median of I = {det:.2f} x the off-disk "
+                                  "noise); leakage not measurable", {"disk_over_noise": det}))
+                continue
             m = {s: read_map(p, s).data for s in "QUV"}
             res = {s: disk_leakage(mi, m[s], lim) for s in "QUV"}
             out.append(Result.compare_max(res["V"][0], c["warn"], c["fail"], w + " I to V", "", "{:.3f}",
@@ -208,6 +222,51 @@ def map_leakage(run, lim):
                 out.append(Result.compare_max(res[k][0], c["warn"], c["fail"], w + " I to Q/U", "", "{:.3f}",
                                               f"no polarised source; disk median Q {res['Q'][0]:.2%}, "
                                               f"U {res['U'][0]:.2%}"))
+    return out
+
+
+@check("I12", "Circular polarisation not above intensity at the brightest point", step="B8.4",
+       kind="calibration")
+def peak_polarisation(run, lim):
+    """What: per frame, V/I at the brightest Stokes I pixel on the Sun (within
+    quiet_sun.flux_radius_rsun), where that pixel is at least
+    polarisation.peak_min_snr times the off-disk rms.
+
+    Why: |V| can never be larger than I. A larger value is a fault in the
+    calibration or the software, whatever the Sun does: a fully polarised noise
+    storm gives |V/I| = 1 at most. 26 Nov 2024: -1.1 to -2.4 at 202-239 MHz at a
+    storm 80-230 times above the noise; the same on 10 of 11 days from 2024-2026
+    above 180 MHz and on none of 8 days from 2014-2015 (cause not confirmed;
+    docs/deepdive-storm-days.md). I04 cannot see it there, because the quiet disk
+    is below the noise.
+
+    Passes when: |V/I| is at most the warn limit of polarisation.peak_v_over_i
+    (1.0); fails above its fail limit (1.05). A frame whose brightest point is
+    below polarisation.peak_min_snr times the noise is not judged (info).
+
+    Walkthrough: A5 (polarisation), B7."""
+    from solarburst.qa.measure import peak_v_over_i
+    if "V" not in str(run.option("--pol", "I")).upper():
+        raise Skip("no Stokes V in this run")
+    pol = lim["polarisation"]
+    c = pol["peak_v_over_i"]
+    out = []
+    for ch in run.channels:
+        frames = _frames(run, ch)
+        for p in frames:
+            w = _where(ch, p, len(frames))
+            vi, snr = peak_v_over_i(read_map(p, "I"), read_map(p, "V").data, lim)
+            if not snr >= pol["peak_min_snr"]:
+                out.append(Result(INFO, w, None, f"brightest point ≥ {pol['peak_min_snr']:g} x the noise", "",
+                                  f"brightest point only {snr:.1f} x the off-disk noise; not judged",
+                                  {"snr": snr, "v_over_i": vi}))
+                continue
+            r = Result.compare_max(abs(vi), c["warn"], c["fail"], w, "", "{:.2f}",
+                                   f"V/I = {vi:+.2f} at the brightest point ({snr:.0f} x the off-disk noise)",
+                                   {"snr": snr, "v_over_i": vi})
+            if r.status == FAIL:
+                r.message = "polarisation broken (|V| > I): " + r.message
+            out.append(r)
     return out
 
 

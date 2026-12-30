@@ -726,6 +726,8 @@ def pc_qa(root: Path, obsid: str, pair: str) -> int:
          "poor_reasons": [f"{r['id']} {r['title']}: {r['where']} {r['value']} {r['unit']} (expected {r['expected']})"
                           .replace("  ", " ") for r in bad],
          "verdict": "poor" if bad else "good", "datedir": d["datedir"],
+         # P-AIRCARS's "Quiet sun disk is not detected" (test S05, 30 Dec 2026)
+         "disk_not_detected": any(r["id"] == "S05" and r["status"] == "warn" for r in rows),
          "fixes": [{"id": h["id"], "title": h["title"], "why": h["why"]} for h in hits]}
     merge_metrics(root, obsid, ["qa", pair], m)
     provenance(root, obsid, f"pc_qa@{pair}", {"tag": tag})

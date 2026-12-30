@@ -140,6 +140,12 @@ def facts_extra(obsid: str) -> list[tuple[str, str]]:
                      "with the same method; do not compare them as one."))
     elif on:
         rows.append(("Interference flagging", "Narrowband interference flagged before P-AIRCARS (all channels)"))
+    # P-AIRCARS's "Quiet sun disk is not detected" (test S05, 30 Dec 2026): its polarisation
+    # self-calibration is skipped there.
+    nd = [p for p in ran if ((m.get("qa") or {}).get(p) or {}).get("disk_not_detected")]
+    if nd:
+        rows.append(("Quiet disk", f"Not detected by P-AIRCARS at {mhz(nd)} MHz "
+                     f"({len(nd)} of {len(ran)} pairs): no polarisation self-calibration there"))
     return rows + [("Images", f"P-AIRCARS from the quiet-Sun pipeline, full Stokes, 10 s frames{res}, AOFlagger off"),
             ("Flux", "From the calibrator (P-AIRCARS with its GGSM sky model)" if has_cal
              else "Self-calibration only, no calibrator")]
@@ -190,7 +196,7 @@ def tests_table(base: Path, qa: dict) -> str:
             cells.append(f'<td class="qa-{r["status"]}" title="{_e(tip)}">{STATUS_MARK.get(r["status"], "?")}</td>')
         h.append(f'<tr><td>{_e(tid)} {_e(titles[tid])}</td>' + "".join(cells) + "</tr>")
     h.append("</table>\n")
-    cap = ('<p class="caption">✓ pass, ! warning, ✗ fail, – not applicable. Hover a cell for the value and '
+    cap = ('<p class="caption">✓ pass, ! warning, ✗ fail, · not measurable, – not applicable. Hover a cell for the value and '
            'the limit. The tests are described in docs/qa-tests.md.</p>\n')
     # The per-channel reasons stay in data/qs/<obsid>/qa/*.json, not on the page (André, 29 Dec 2026).
     return "".join(h) + cap

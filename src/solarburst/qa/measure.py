@@ -317,3 +317,39 @@ def metafits_flagged_tiles(path: Path) -> list[str]:
         names = td["TileName"]
         flag = td["Flag"]
     return sorted({str(n) for n, f in zip(names, flag) if f})
+
+
+def off_disk_rms(m: Map, lim: dict) -> float:
+    """rms of the map in the ring polarisation.noise_ring_rsun = [inner, outer]
+    solar radii around the Sun's centre (Jy/beam). Far enough from the disk to
+    hold no solar emission at these frequencies, close enough to be inside every
+    map. nan when the ring is outside the map."""
+    x0, y0, rpix = sun_pixels(m, lim)
+    a, b = lim["polarisation"]["noise_ring_rsun"]
+    yy, xx = np.indices(m.data.shape)
+    r = np.hypot(xx - x0, yy - y0) / rpix
+    d = m.data[(r >= a) & (r <= b)]
+    d = d[np.isfinite(d)]
+    return float(np.sqrt(np.mean(d ** 2))) if d.size else float("nan")
+
+
+def disk_detection(m: Map, lim: dict) -> float:
+    """The quiet disk against the noise: the median of Stokes I within
+    polarisation.leakage_disk_rsun over off_disk_rms. Below
+    polarisation.disk_detect_min the disk is lost in the noise (26 Nov 2024,
+    202-289 MHz: 0.01-0.22, 41-49 % of the disk pixels negative)."""
+    msk = disk_mask(m, lim, lim["polarisation"]["leakage_disk_rsun"])
+    d = m.data[msk]
+    d = d[np.isfinite(d)]
+    rms = off_disk_rms(m, lim)
+    return float(np.median(d) / rms) if d.size and rms > 0 else float("nan")
+
+
+def peak_v_over_i(mi: Map, mv: np.ndarray, lim: dict) -> tuple[float, float]:
+    """(V/I, I/noise) at the brightest Stokes I pixel within
+    quiet_sun.flux_radius_rsun. noise is off_disk_rms."""
+    msk = disk_mask(mi, lim, lim["quiet_sun"]["flux_radius_rsun"])
+    i = np.where(msk, np.nan_to_num(mi.data, nan=-np.inf), -np.inf)
+    k = np.unravel_index(np.argmax(i), i.shape)
+    rms = off_disk_rms(mi, lim)
+    return float(mv[k] / mi.data[k]), float(mi.data[k] / rms) if rms > 0 else float("nan")
