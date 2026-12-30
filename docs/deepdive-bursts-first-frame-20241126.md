@@ -15,8 +15,16 @@ first-frame test labels 13 of the 14 first-frame bursts "instrumental (first fra
 F12)"; they stay in the list. The 14th (268.72 MHz) passes and stays "unclassified",
 noted "scan start".
 
-Data: the quiet run's 10 s full-Stokes maps of 26 Nov 2024 (`qs2_1416628816_ch*`,
-final helioprojective maps, P-AIRCARS). The burst step (`scripts/calculon/qs/bursts.py`)
+Data: the quiet run's full-Stokes maps of 26 Nov 2024 (folder name "t_10.0", but 13
+frames over 167 s, about 12.8 s each; called "10 s maps" in the figure titles) (`qs2_1416628816_ch*`, final helioprojective maps, P-AIRCARS). The burst step takes the
+time step from the frames, not from the folder name.
+
+**What frame 1 covers** (from the quiet-Sun session, `docs/deepdive-storm-days.md`
+part 2 step 4): the data start at 03:59:58.25, and the instrument settles by
+04:00:01.25. P-AIRCARS drops the first 4 s and images from 04:00:02, so frame 1 is
+04:00:02 to about 04:00:15. The settling seconds are therefore not in frame 1. The
+2× jump in frame 1 has another cause, not confirmed. The label "instrumental (first
+frame, F12)" rests on the measured test, not on that cause. The burst step (`scripts/calculon/qs/bursts.py`)
 was run on them read-only, output in `/scratch/andre_csillaghy/active-test`. The
 native 0.25 s run comes later (ASVO job 1158666).
 
@@ -121,7 +129,7 @@ Tests (`qs/test_bursts.py`):
   - 144.56 MHz at 04:00:53.5;
   - 289.20 MHz at 04:01:05.5.
 - None is left at 04:01:17.5 or 04:02:33.4.
-- At 10 s the storm has few frames, so this is a test of the method. The burst list
+- At 12.8 s the storm has few frames, so this is a test of the method. The burst list
   that counts is the native 0.25 s one.
 
 ![](../figures/active/deepdive_first_frame/05_counts_per_frame.png)
@@ -131,7 +139,7 @@ Tests (`qs/test_bursts.py`):
 - **Before:** the old threshold marked 1 to 11 channels in nearly every frame of the
   storm.
 - **After:** at most one channel per frame after the first frame.
-- **Why so few is expected:** at 10 s, type I bursts (about a second long) are
+- **Why so few is expected:** at 12.8 s, type I bursts (about a second long) are
   averaged away, so few should remain. Whether the threshold hides the storm's bursts
   can only be judged at 0.25 s. The same counts will be shown for the native run.
 
@@ -191,7 +199,7 @@ Ratios against the neighbouring frames, per channel (from all 24 channels' maps)
 
 1. **Robust background:** background and scatter are measured without the burst
    frames themselves, in up to three passes. At the ends the window keeps its
-   length and moves inward. The window has at least 5 frames (at 10 s a 15 s
+   length and moves inward. The window has at least 5 frames (at 12.8 s a 15 s
    window held 2).
 2. **Two light curves:** a burst is found in the brightest point or in the source's
    total flux. "Found in the source flux only" is noted.
@@ -222,7 +230,7 @@ first threshold (80). Orange: second (18). Red: now (30).
 - **150 s:** 6 solar at 74–137 MHz, noted "scan end".
 - **Others:** 4 elsewhere, two of them in one channel only.
 
-These are still 10 s maps, where type I bursts are averaged away. The 0.25 s run will
+These are still 12.8 s maps, where type I bursts are averaged away. The 0.25 s run will
 get the same figures.
 
 ## Open
