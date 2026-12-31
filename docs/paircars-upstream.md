@@ -7,7 +7,7 @@ has read it. The numbers in the first column are ours; GitHub's own numbers are
 in the status column.
 
 Upstream master is `0073f19` (25 Dec 2026). Last checked on 31 Dec 2026.
-Order for the ones not sent: 2, 4, 7, 8.
+Order for the ones not sent: 2, 4, 7, 8, 9.
 
 | # | Branch on i4Ds | Status |
 |---|---|---|
@@ -18,7 +18,8 @@ Order for the ones not sent: 2, 4, 7, 8.
 | 5 | `badants-both-antennas` | GitHub PR 12, opened by André on 31 Dec 2026 |
 | 6 | `fix-indentation` | GitHub PR 11, opened by André on 31 Dec 2026 |
 | 7 | none (calculon only) | Not sent. Calibrator matched by tile name; needs a test on a second day |
-| 8 | none (calculon only) | Not sent. Skipped polarisation self-calibration reported in the log |
+| 8 | none (calculon only) | Not sent. Skipped polarisation self-calibration reported in the log. André's, 30 Dec 2026, always on |
+| 9 | none (calculon only) | Not sent. Frames of exactly the requested length (`9af4148`, switch `PAIRCARS_EXACT_FRAMES`) |
 
 Not needed any more: the CPU-time plugin on Slurm workers (calculon patch
 `8323c74`) is registered by upstream since `cb89ca6`.
@@ -33,7 +34,15 @@ Calculon runs upstream `ddd88cb` (6 Nov 2026) plus 11 patches of ours, not the
   Upstream no longer calls that function, so it probably needs no pull request.
 * `9af4148`: frames of exactly the requested length (`PAIRCARS_EXACT_FRAMES=1`,
   off by default). Without it some 2024–2026 scans get 12–14 s frames instead
-  of 10 s.
+  of 10 s. Same change as `38ae5f83f` (tested on 18 Dec 2024, 88 MHz: 16 frames of
+  9.9–10.1 s instead of 13 of 11.9–14.0 s), put on top of `c4a781cbc`. In production
+  since 31 Dec 2026 about 11:08 (André: "OK the 10 s change, start the reruns"). The
+  quiet-Sun recipe sets the switch; the bursts pipeline does not. Cause and test:
+  [deepdive-storm-days.md](deepdive-storm-days.md), part 4.
+
+**Production P-AIRCARS on calculon** (`~/paircars/P-AIRCARS-upstream`, branch
+`calculon-upstream`) is `9af414803` since 31 Dec 2026: `9af414803` (exact frames, 9 below
+in the table) on `c4a781cbc` (patch 8) on `9c7890c5c` (patch 7).
 
 Copy one title and one body into GitHub when you open that pull request.
 
@@ -211,7 +220,8 @@ Calculon clone `~/paircars/P-AIRCARS-upstream`, branch `calculon-upstream`, comm
 ## 8. Polarisation self-calibration marked "skipped" when no disk is detected (calculon only, not sent)
 
 Calculon clone `~/paircars/P-AIRCARS-upstream`, branch `calculon-upstream`, commit
-`c4a781cbc` (31 Dec 2026), on top of `9c7890c5c`. Not on i4Ds, no pull request. Patch file:
+`c4a781cbc` (30 Dec 2026, André's own change), on top of `9c7890c5c`. **Always on: no
+switch.** Not on i4Ds, no pull request. Patch file:
 `scripts/calculon/polfix/0001-polselfcal-skip-nodisk.patch`.
 **Needs André's review before anything goes upstream.**
 
@@ -227,9 +237,13 @@ Calculon clone `~/paircars/P-AIRCARS-upstream`, branch `calculon-upstream`, comm
   table was all zeros.
 - **Tested:** 18 Dec 2024, obs 1418529616, coarse channel 69, as the 28 Dec run
   (job 446964): skipped marker written, no `.dcal`/`.leakage`, the 13 maps identical
-  to 28 Dec bit for bit. Our QA (S01, S04) reads the marker.
+  to 28 Dec bit for bit. Our QA (S01, S04) reads the marker. S05 ("Quiet disk seen by
+  the self-calibration") still finds P-AIRCARS's own warning "Quiet sun disk is not
+  detected in any of the measurement set", which the patch keeps; the patch adds its
+  own warning and a count of skipped measurement sets after it.
 - **Provenance:** runs started after 31 Dec 2026 11:08 record `c4a781cbc` instead of
-  `9c7890c5c`. Maps are the same; only the log and the marker differ.
+  `9c7890c5c`. Maps are the same; only the log and the marker differ. Since the 10 s
+  patch went on top (31 Dec 2026, about 11:08), new runs record `9af414803`.
 
 ## Left out
 
