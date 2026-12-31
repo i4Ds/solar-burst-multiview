@@ -6,26 +6,26 @@ ACsillaghy/P-AIRCARS on 24 Dec 2026). Its `master` follows upstream
 has read it. The numbers in the first column are ours; GitHub's own numbers are
 in the status column.
 
-Upstream master is `0073f19` (25 Dec 2026). Last checked on 31 Dec 2026.
-Order for the ones not sent: 4, 7, 8, 9.
+Upstream master is `908fa5a` (31 Dec 2026, with our PR 11 and PR 12 merged). Last checked on 31 Dec 2026.
+Order for the ones not sent: 7, 8, 9.
 
 | # | Branch on i4Ds | Status |
 |---|---|---|
 | 1 | `calibration-fixes` | GitHub PR 8, open since 17 Dec 2026, no reply. Merges cleanly into `0073f19` |
 | 2 | `cli-docs` | GitHub PR 13, opened by André on 31 Dec 2026 |
 | 3 | `keep-calibrator-flags` | GitHub PR 9, merged (`e95a2c0`, 19 Dec 2026) |
-| 4 | `timeranges-once` | Not sent. Redone on `0073f19` and tested on 31 Dec 2026, ready |
-| 5 | `badants-both-antennas` | GitHub PR 12, opened by André on 31 Dec 2026 |
-| 6 | `fix-indentation` | GitHub PR 11, opened by André on 31 Dec 2026 |
-| 7 | none (calculon only) | Not sent. Calibrator matched by tile name; needs a test on a second day |
+| 4 | `timeranges-once` | GitHub PR 14, opened by André on 31 Dec 2026 |
+| 5 | `badants-both-antennas` | GitHub PR 12, merged 31 Dec 2026 |
+| 6 | `fix-indentation` | GitHub PR 11, merged 31 Dec 2026 |
+| 7 | `match-tile-names` | Not sent. Calibrator matched by tile name; tested on two days on 31 Dec 2026, ready |
 | 8 | none (calculon only) | Not sent. Skipped polarisation self-calibration reported in the log. André's, 30 Dec 2026, always on |
 | 9 | none (calculon only) | Not sent. Frames of exactly the requested length (`9af4148`, switch `PAIRCARS_EXACT_FRAMES`) |
 
 Not needed any more: the CPU-time plugin on Slurm workers (calculon patch
 `8323c74`) is registered by upstream since `cb89ca6`.
 
-Branches 1, 2, 4, 5 and 6 merge together into `0073f19` without conflict, and all
-modules then parse. That combination has not been run on data.
+Branches 1, 2, 4 and 7 each merge into `908fa5a` without conflict. The combination
+has not been run on data.
 
 Calculon runs upstream `ddd88cb` (6 Nov 2026) plus 11 patches of ours, not the
 25 Dec version. Two of those patches have no section below:
@@ -135,7 +135,8 @@ radii). It was 1.27.
 
 ## 4. Time ranges built once
 
-Branch `timeranges-once`, based on `0073f19`. Commit `e604f52`.
+Branch `timeranges-once`, based on `0073f19`. Commit `e604f52`. Open as GitHub
+[PR 14](https://github.com/devojyoti96/P-AIRCARS/pull/14).
 
 **Title:** Build the snapshot time list once, not once per time step
 
@@ -190,11 +191,47 @@ imported. This PR just replaces the tab with spaces.
 (`cb89ca6` had also broken `utils/imaging.py`; upstream repaired that file in
 `0073f19`.)
 
-## 7. Calibrator tables matched by tile name (calculon only, not sent)
+## 7. Calibrator tables matched by tile name
+
+Branch `match-tile-names`, based on `908fa5a`. Commit `aec6bbe`.
+
+**Title:** Match calibrator solutions to the Sun data by tile name
+
+**Body:**
+
+CASA `applycal` matches antennas by number. If the calibrator and the Sun were observed with different sets of tiles, the same number can be a different tile, and that tile then gets the solution of another one. No warning is given.
+
+This happens on Phase III days. On 7 Oct 2025 (Sun 1443844816, calibrator 1443868424) and 27 Dec 2025 (Sun 1450843216, calibrator 1450817864) the Sun scan has 184 tiles and the calibrator scan 256. 56 of the 184 tiles have a different number in the calibrator table.
+
+With this change, `run_all_applysol` (`pipeline/do_apply_basiccal.py`) compares the tile names first. If they match, nothing changes. If not, it applies a copy of the bandpass and crosshand phase tables, renumbered by tile name. The original tables are not modified. Sun tiles that are not in the calibrator table are listed in the log, and it stops with an error if no name matches.
+
+Test on 10 s of each day, calibrator solutions only, no self-calibration:
+
+| | 27 Dec 2025, 98.56 MHz | 7 Oct 2025, 153.52 MHz |
+|---|---|---|
+| Baselines with the right gain, before | 57 % | 58 % |
+| Baselines with the right gain, after | 99 % | 99 % |
+| Noise outside the Sun, before | 9 Jy/beam | 88 Jy/beam |
+| Noise outside the Sun, after | 3 Jy/beam | 36 Jy/beam |
+
+More data is flagged after the change (19 and 14 tiles are newly flagged). These tiles have no valid calibrator solution of their own; before, they were given the one of another tile.
+
+On 7 Oct 2025 we also ran the full pipeline with an earlier version of this change. Without it, the final maps show one or two bright spots and no disk. With it, the quiet disk is back at 88, 154 and 226 MHz.
+
+A unit test is included.
+
+![](../figures/quiet2015/p3test/tilenames_two_days.png)
+
+Test: calculon, `/scratch/andre_csillaghy/paircars/pr_tests/tilenames_20261231`. Differences
+from the calculon patch below: always on, keeps the file ending of the tables, lists Sun
+tiles missing from the calibrator table, stops when no name matches. The calculon copies end in `.byname`, so
+P-AIRCARS logs "No crosshand phase solutions applied" although the table is applied; only
+the log line is wrong.
+
+### The calculon patch
 
 Calculon clone `~/paircars/P-AIRCARS-upstream`, branch `calculon-upstream`, commits
-`7c6e67db4` and `9c7890c5c` (30 Dec 2026), on top of `48a858694`. Not on i4Ds, no pull request.
-**Needs André's review before anything goes upstream.**
+`7c6e67db4` and `9c7890c5c` (30 Dec 2026), on top of `48a858694`.
 
 - **What:** `match_caltable_antennas()` in `pipeline/do_apply_basiccal.py` copies the
   calibrator bandpass and cross-hand phase tables and renumbers their antennas by tile name
