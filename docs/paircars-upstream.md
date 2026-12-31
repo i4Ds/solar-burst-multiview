@@ -7,14 +7,14 @@ has read it. The numbers in the first column are ours; GitHub's own numbers are
 in the status column.
 
 Upstream master is `0073f19` (25 Dec 2026). Last checked on 31 Dec 2026.
-Order for the ones not sent: 2, 4, 7, 8, 9.
+Order for the ones not sent: 4, 7, 8, 9.
 
 | # | Branch on i4Ds | Status |
 |---|---|---|
 | 1 | `calibration-fixes` | GitHub PR 8, open since 17 Dec 2026, no reply. Merges cleanly into `0073f19` |
-| 2 | `cli-docs` | Not sent. Rebased on `0073f19` on 31 Dec 2026, two manual corrections added |
+| 2 | `cli-docs` | GitHub PR 13, opened by André on 31 Dec 2026 |
 | 3 | `keep-calibrator-flags` | GitHub PR 9, merged (`e95a2c0`, 19 Dec 2026) |
-| 4 | `timeranges-once` | Not sent. Conflicts with `0073f19`, must be redone; the bug is still there |
+| 4 | `timeranges-once` | Not sent. Redone on `0073f19` and tested on 31 Dec 2026, ready |
 | 5 | `badants-both-antennas` | GitHub PR 12, opened by André on 31 Dec 2026 |
 | 6 | `fix-indentation` | GitHub PR 11, opened by André on 31 Dec 2026 |
 | 7 | none (calculon only) | Not sent. Calibrator matched by tile name; needs a test on a second day |
@@ -24,7 +24,7 @@ Order for the ones not sent: 2, 4, 7, 8, 9.
 Not needed any more: the CPU-time plugin on Slurm workers (calculon patch
 `8323c74`) is registered by upstream since `cb89ca6`.
 
-Branches 1, 2, 5 and 6 merge together into `0073f19` without conflict, and all
+Branches 1, 2, 4, 5 and 6 merge together into `0073f19` without conflict, and all
 modules then parse. That combination has not been run on data.
 
 Calculon runs upstream `ddd88cb` (6 Nov 2026) plus 11 patches of ours, not the
@@ -80,7 +80,8 @@ continues without using the bandpass tables that are already on disk.
 
 ## 2. Commands and the manual
 
-Branch `cli-docs`, based on `0073f19`. Commits `b46f3a0`, `79507d1`, `c44d913`, `d39fb6a`.
+Branch `cli-docs`, based on `0073f19`. Commits `b46f3a0`, `79507d1`, `c44d913`, `d39fb6a`. Open as GitHub
+[PR 13](https://github.com/devojyoti96/P-AIRCARS/pull/13).
 
 **Title:** Make the commands and the manual match
 
@@ -134,26 +135,21 @@ radii). It was 1.27.
 
 ## 4. Time ranges built once
 
-Branch `timeranges-once`, based on `19827d8`. Commit `dafef17`.
+Branch `timeranges-once`, based on `0073f19`. Commit `e604f52`.
 
-**Title:** Build the snapshot time ranges once, not once per time step
+**Title:** Build the snapshot time list once, not once per time step
 
 **Body:**
 
-`get_timeranges` (`utils/ms_metadata.py`) builds the list of snapshot time
-ranges inside a second loop, `for j in range(len(all_times))`. `j` is never
-used, so the same list is built once for every time step of the scan.
+`get_timeranges` (`utils/ms_metadata.py`) builds the list of snapshot times inside a second loop, `for j in range(len(all_times))`. `j` is never used, so the same list is added once for every time step of the scan.
 
-For an MWA scan of 580 time steps with 5 snapshots (Sun 1133236216,
-4 Dec 2015) the function returns 2900 ranges instead of 5. The data
-selected are the same, so results do not change. The cost is about 6000
-extra time conversions: seconds on a normal Linux machine, but about 40
-minutes on a Mac running the x86 container under emulation.
+On an MWA Sun scan of 582 time steps (1133236216, 4 Dec 2015), with a 10 s snapshot every 60 s, the function returns 2910 time ranges instead of 5. This change removes the extra loop.
 
-The change removes the unused loop. On that scan the function now returns
-the 5 ranges in 2.3 s in the Mac container. A test with a simulated
-580-step scan and five sets of arguments gives the same distinct ranges as
-before, in the same order.
+The selected data do not change. We compared the old and the new list for six settings: CASA selects the same rows every time. The benefit is a short list in the log and in the CASA selection, and about one second less per call on a Linux machine.
+
+(Test: calculon, `/scratch/andre_csillaghy/paircars/pr_tests/timelist_20261231`, on one
+baseline of the scan with all 582 time steps. 1.2 s before, 0.05 s after. The earlier
+figure of 40 minutes was for the Mac container under emulation; it was not measured again.)
 
 ## 5. Broken tiles flagged on every baseline
 
