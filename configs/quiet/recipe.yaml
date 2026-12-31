@@ -92,8 +92,14 @@ paircars:
   # change. PAIRCARS_MATCH_ANT_NAMES (7c6e67db4 + 9c7890c5c, 31 Dec 2026, André: "Rerun both
   # days"): calibrator tables renumbered by tile name when the calibrator and Sun scans have
   # different tile sets (Phase III); where the names match the table is used unchanged.
+  # PAIRCARS_EXACT_FRAMES (38ae5f83f, production 9af414803, 31 Dec 2026, André: "OK the 10 s
+  # change, start the reruns"): frames of exactly image_timeres. Without it P-AIRCARS divides
+  # by the shortest averaged step, 1.5 s when the last 2 s bin is partial, and makes 12-14 s
+  # frames (docs/deepdive-storm-days.md part 4). Days run before it keep their frames until
+  # rerun.
   env:
     PAIRCARS_MATCH_ANT_NAMES: "1"
+    PAIRCARS_EXACT_FRAMES: "1"
   image_timeres: 10       # seconds; "scan" would give one map over the interior time range
   quack_s: 4.0            # P-AIRCARS drops 4 s at each end when it splits; TRANGE stays inside
   trange_margin_s: 1.5    # measured: the 1 Dec 2015 split lost 5.25 s at each end

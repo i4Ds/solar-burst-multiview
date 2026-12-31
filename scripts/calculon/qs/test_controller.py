@@ -40,6 +40,7 @@ def run(tmp: Path, only=None, squeue=(), gate=None, ready_ahead=6, pause=False):
     c.cfg["limits"]["days_ready_ahead"] = ready_ahead
     c.cfg["pause"] = pause                      # live config may be paused
     c.cfg["skip_years"] = []
+    c.cfg["rerun"] = []                         # live config may list rerun days
     if gate is not None:
         c.cfg["gate"] = gate
         c.cfg["done_elsewhere"] = []
@@ -480,6 +481,7 @@ def main() -> int:
     # Pause: only days with P-AIRCARS work begun stay in the queue.
     from qs.controller import Controller
     cp = Controller(dry=True)
+    cp.cfg["rerun"] = []
     q0 = cp.queue()
     cp.cfg["pause"] = True
     begun = {d.obsid for d in q0 if cp.in_progress(d.obsid)}
@@ -578,6 +580,7 @@ def review_tests(tmp: Path) -> None:
     c2 = Controller(dry=True, only=[ob])        # the day forced into the queue, pause or not
     c2.cfg["pause"] = False
     c2.cfg["skip_years"] = []
+    c2.cfg["rerun"] = []
     c2.tick()
     assert ob in [d.obsid for d in c2.queue()]
     after = {p.name: p.read_text() for p in st.dir.iterdir()} | {"asvo": (root / ob / "asvo.json").read_text()}

@@ -112,7 +112,10 @@ pause: true
 # Days rerun from the start, first in the queue and through the pause (31 Dec 2026, André:
 # "rerun the 2024 days at 10 s once fixed"). Their old products are moved to
 # /scratch/<user>/qs-cmp/old_12p5s/<obsid> before they are listed here. Empty: none.
-rerun: []
+# 31 Dec 2026 11:12: the five 2024 days (old products in qs-cmp/old_12p5s) and the Phase III
+# days 27 Dec 2025 and 13 Jun 2026 (calibrator matched by tile name; old products in
+# qs-cmp/old_unmatched).
+rerun: [1416196816, 1416628816, 1417406416, 1418184016, 1418529616, 1450843216, 1465358416]
 
 # Tests on finished P-AIRCARS runs that the pipeline did not make: the reference
 # days, to set and check the test limits (phase 2). Read-only, nothing is rerun.
