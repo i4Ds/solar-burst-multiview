@@ -3,9 +3,11 @@
 
 Writes into a checkout of the gallery:
 
-  index.html            the bursts list (configs/active/active_days.csv), one row per observation,
-                        with the day's burst counts once the bursts pipeline has processed it
-  o/<obsid>.html        one page per processed day: burst maps, dynamic spectrum, burst table
+  index.html            the bursts list (configs/active/active_days.csv), one row per observation:
+                        time span, native time step, why it is on the list, joint observations
+                        (configs/active/active_joint.json, scripts/bursts_joint.py), what is imaged already
+  o/<obsid>.html        one page per observation: facts, reasons, joint observations per instrument,
+                        what is imaged already, and the bursts pipeline's results once processed
   october.html          the burst work of October 2026 (Perth), shown as it was made
   deepdives.html, dd/   the bursts deep dives (docs/deepdive-bursts-*.md)
   media/                figures
@@ -37,6 +39,9 @@ FIGS = REPO / "figures" / "active"
 BOARD = Path.home() / "mwa-board"                       # October 2026 board (Perth)
 FLARES = Path.home() / "Projects" / "mwa-flares"         # 30 Sep 2022 flare gallery
 STIXMWA = Path.home() / "Projects" / "STIX-MWA" / "_results"   # STIX-MWA results (code stays there)
+JOINT = REPO / "configs" / "active" / "active_joint.json"    # scripts/bursts_joint.py
+QS_GALLERY = Path.home() / "Projects" / "mwa-quiet-sun"     # quiet-Sun gallery checkout
+QS_URL = "https://jubilant-dollop-5y88y7y.pages.github.io/"
 
 GROUPS = {"storm_imaged": "noise storm in quiet maps", "storm_partial": "noise storm, partly imaged",
           "frames_bright": "bright single frames", "quiet_handoff": "handed over by the quiet pipeline",
@@ -54,7 +59,7 @@ DIVES = [
 ]
 
 
-def page(title: str, body: str, root: str, current: str = "") -> str:
+def page(title: str, body: str, root: str, current: str = "", wide: bool = True) -> str:
     src = (REPO / "scripts" / "quiet_sun_site.py").read_text()
     font = "".join(re.findall(r'"([^"]*)"', re.search(r'FONT = \((.*?)\)\n', src, re.S).group(1)))
 
@@ -71,7 +76,7 @@ def page(title: str, body: str, root: str, current: str = "") -> str:
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="{font}" rel="stylesheet">
 <link rel="stylesheet" href="{root}/css/site.css">
-<style>main table{{border-collapse:collapse;font-size:0.88em;margin:0.8em 0}}main td,main th{{border:1px solid #ccc;padding:3px 7px;vertical-align:top}}main img{{max-width:100%}}main code{{font-size:0.9em}}tr.done td{{background:#eef6ee}}.toolbar select{{font:inherit}}</style>
+<style>main table:not(.days){{border-collapse:collapse;font-size:0.88em;margin:0.8em 0}}main table:not(.days) td,main table:not(.days) th{{border:1px solid #ccc;padding:3px 7px;vertical-align:top}}table.days td{{font-size:0.86rem}}main img{{max-width:100%}}main code{{font-size:0.9em}}tr.done td{{background:#eef6ee}}.toolbar select{{font:inherit}}</style>
 </head>
 <body>
 <nav class="top wrap-wide">
@@ -85,7 +90,7 @@ def page(title: str, body: str, root: str, current: str = "") -> str:
     &ensp;{nav("deepdives.html", "Deep dives")}
   </div>
 </nav>
-<main class="wrap-wide">
+<main class="{"wrap-wide" if wide else "wrap"}">
 {body}
 </main>
 <footer class="wrap-wide">
@@ -103,78 +108,393 @@ def bursts_of(obsid: str) -> list[dict]:
     return [r for r in csv.DictReader(open(f)) if r.get("status") == "ok"] if f.exists() else []
 
 
-def day_page(gallery: Path, obsid: str, row: dict) -> bool:
-    rows = bursts_of(obsid)
-    figs = sorted((FIGS / obsid).glob("*.png")) if (FIGS / obsid).exists() else []
-    if not rows and not figs:
-        return False
-    med = gallery / "media" / obsid
-    med.mkdir(parents=True, exist_ok=True)
-    blocks = []
-    for f in figs:
-        shutil.copy2(f, med / f.name)
-        cap = (FIGS / obsid / (f.stem + ".txt"))
-        cap = cap.read_text().strip() if cap.exists() else ""
-        blocks.append(f'<figure><img src="../media/{obsid}/{f.name}" alt="{html.escape(f.stem)}">'
-                      f'<figcaption>{html.escape(cap)}</figcaption></figure>')
-    n = {k: sum(r["origin"] == k for r in rows) for k in ("solar", "instrumental", "unclassified")}
-    ev = len({r["event_id"] for r in rows if r["origin"] == "solar"})
-    head = ["burst_id", "t_peak", "duration_s", "freq_mhz", "tb_peak_mk", "flux_sfu", "vi", "origin", "note"]
-    names = ["burst", "peak (UTC)", "duration (s)", "MHz", "T_B (MK)", "flux (SFU)", "V/I", "origin", "note"]
-    trs = "".join("<tr>" + "".join(f"<td>{html.escape(str(r.get(h, '')))}</td>" for h in head) + "</tr>"
-                  for r in sorted(rows, key=lambda r: (r["t_peak"], float(r["freq_mhz"]))))
-    dives = [f'<a href="../dd/{s}.html">{html.escape(t)}</a>' for s, _, t, obs, _ in DIVES if obsid in obs]
-    body = (f'<p class="kicker">{row["starttime_utc"][:10]} · obsid {obsid}</p>\n'
-            f'<h1>{row["starttime_utc"][:16].replace("T", " ")} UTC</h1>\n'
-            f'<dl><dt>On the list because</dt><dd>{html.escape(GROUPS.get(row["group"], row["group"]))}: '
-            f'{html.escape(row["evidence"] or "")}</dd>'
-            f'<dt>Calibrator</dt><dd>{row["cal_name"]} ({row["cal_obs_id"]})</dd>'
-            f'<dt>GOES (1 h)</dt><dd>{row["goes_max_class_1h"] or "–"}</dd>'
-            f'<dt>Bursts</dt><dd>{n["solar"]} solar in {ev} events, {n["unclassified"]} unclassified, '
-            f'{n["instrumental"]} instrumental</dd></dl>\n'
-            + (f'<p class="note">Deep dive: {" · ".join(dives)}.</p>\n' if dives else "")
-            + "\n".join(blocks)
-            + (f"<h2>Burst catalogue</h2><table><tr>{''.join(f'<th>{x}</th>' for x in names)}</tr>{trs}</table>"
-               if rows else ""))
+# ---------------------------------------------------------------- list facts
+
+def _t(s: str) -> str:
+    """'2024-11-26T03:59:58.000Z' or '2024-11-26 03:59:58' -> '03:59:58'."""
+    return (s or "").replace("T", " ")[11:19]
+
+
+def _date(s: str) -> str:
+    return dt.datetime.fromisoformat(s[:10]).strftime("%-d %b %Y")
+
+
+def _date_long(s: str) -> str:
+    return dt.datetime.fromisoformat(s[:10]).strftime("%-d %B %Y")
+
+
+def _mhz(m: dict) -> list[float]:
+    return [float(x) for x in str(m.get("channel_center_frequencies_mhz_csv") or "").split(",") if x.strip()]
+
+
+def _step(m: dict) -> str:
+    it, fr = m.get("int_time"), m.get("freq_res")
+    if it in (None, ""):
+        return "—"
+    s = f"{float(it):g} s"
+    return s + (f" · {float(fr):g} kHz" if fr not in (None, "") else "")
+
+
+def _chans(m: dict) -> str:
+    f = _mhz(m)
+    return f"{len(f)} · {min(f):.0f}–{max(f):.0f} MHz" if f else "—"
+
+
+def _flare_runs() -> list[list[str]]:
+    """Rows of the 30 Sep 2022 flare runs table (time, observation, what, result)."""
+    f = FLARES / "runs.html"
+    if not f.exists():
+        return []
+    t = f.read_text()
+    out = []
+    for tr in re.findall(r"<tr.*?</tr>", t, re.S):
+        c = [html.unescape(re.sub(r"<[^>]+>|\s+", " ", x)).strip() for x in re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)]
+        if len(c) >= 4 and c[1].isdigit():
+            out.append(c)
+    return out
+
+
+def imaged(o: str, row: dict, j: dict, board: list[dict], runs: list[list[str]], gallery: Path) -> list[dict]:
+    """What of this observation has been imaged already, anywhere: the October 2026 board,
+    the 30 Sep 2022 flare work, the STIX-MWA movies, the quiet-Sun pipeline and this pipeline."""
+    out = []
+    for pr in board:
+        if pr["sun"] != o:
+            continue
+        ch = int(pr["ch"]) if str(pr.get("ch", "")).isdigit() else None
+        thumb = ""
+        f = BOARD / "img" / f"{pr['product']}_euv.png"
+        if f.exists():
+            thumb = f"media/october/{f.name}"
+        tr = pr.get("trange", "")
+        span = " – ".join(x.split("/")[-1] for x in tr.split("~")) if tr else ""
+        out.append({"what": "October 2026 board (Perth), P-AIRCARS, Stokes I", "span": span,
+                    "step": f'{pr.get("tres", "")} s', "chans": f"ch {ch} ({ch * 1.28:.1f} MHz)" if ch else "",
+                    "n": pr.get("n_images", ""), "href": f"october.html#{pr['product']}", "thumb": thumb,
+                    "result": pr.get("state", "")})
+    for c in runs:
+        if c[1] == o:
+            out.append({"what": "30 Sep 2022 flare work: " + c[2], "span": c[0], "step": "", "chans": "",
+                        "n": "", "href": "flares/runs.html", "thumb": "", "result": c[3]})
+    stix_ids = {s["flare_id"] for s in j.get("stix", [])}
+    vids = sorted((STIXMWA / "mwa_vids").rglob("*.mp4")) if (STIXMWA / "mwa_vids").exists() else []
+    mine = [v for v in vids if o in v.name or any(i in v.name for i in stix_ids)]
+    if mine:
+        out.append({"what": f"STIX-MWA movies ({len(mine)}): " + ", ".join(v.stem for v in mine[:4])
+                    + (" …" if len(mine) > 4 else ""), "span": "", "step": "", "chans": "", "n": str(len(mine)),
+                    "href": "stix.html#movies", "thumb": "", "result": ""})
+    q = QS_GALLERY / "o" / f"{o}.html"
+    if q.exists() and "25_pc_aia24_maps" in q.read_text():
+        t = re.sub(r"<[^>]+>", " ", q.read_text())
+        m = re.search(r"(\d+(?:\.\d+)?) s frames", t)
+        png = QS_GALLERY / "media" / "qs" / o / "25_pc_aia24_maps.png"
+        thumb = ""
+        if png.exists():
+            (gallery / "media" / "qs").mkdir(parents=True, exist_ok=True)
+            shutil.copy2(png, gallery / "media" / "qs" / f"{o}.png")
+            thumb = f"media/qs/{o}.png"
+        out.append({"what": "Quiet-Sun pipeline, P-AIRCARS, all channels, Stokes I", "span": "whole scan",
+                    "step": f"{m.group(1)} s" if m else "", "chans": f"{len(_mhz(j.get('mwa', {})))} channels",
+                    "n": "", "href": f"{QS_URL}o/{o}.html", "thumb": thumb, "result": ""})
+    rows = bursts_of(o)
+    if rows:
+        out.append({"what": "Bursts pipeline, P-AIRCARS, Stokes I, Q, U, V", "span": "whole scan",
+                    "step": "", "chans": "", "n": "", "href": f"o/{o}.html", "thumb": "",
+                    "result": f'{sum(r["origin"] == "solar" for r in rows)} solar of {len(rows)} bursts'})
+    return out
+
+
+def joint_short(j: dict) -> list[str]:
+    """One short item per instrument with an event during (or near) the observation."""
+    out = []
+    g = [x for x in j.get("goes", []) if x["class"]]
+    if g:
+        during = [x for x in g if x.get("during")]
+        best = max(during or g, key=lambda x: (x["class"][:1] in "BCMX" and "ABCMX".index(x["class"][0]),
+                                                float(x["class"][1:] or 0)))
+        out.append(f'GOES {best["class"]}' + ("" if during else " (±1 h)"))
+    if j.get("stix"):
+        best = max(j["stix"], key=lambda x: x["cts_25_50keV"] and float(x["cts_25_50keV"]) or 0)
+        out.append(f'STIX {best["est_class"] or ""}'.strip() + (f' ×{len(j["stix"])}' if len(j["stix"]) > 1 else ""))
+    if j.get("ecal"):
+        n = max(int(x["n_stations"] or 0) for x in j["ecal"])
+        types = sorted({x["type"] for x in j["ecal"] if x["type"]})
+        out.append(f'e-Callisto {"/".join(types)} ({n} st.)')
+    r = j.get("radio")
+    if r:
+        lm = r.get("lm_bursts_scan")
+        if r.get("lm_have") == "True" and lm not in ("", None) and float(lm) > 0:
+            out.append(f"Learmonth {float(lm):g}")
+        aa = r.get("assa_bursts_scan")
+        if r.get("assa_have") == "True" and aa not in ("", None) and float(aa) > 0:
+            out.append(f"ASSA {float(aa):g}")
+    return out
+
+
+def why(row: dict) -> str:
+    """Why the observation is on the list: the measured numbers, not just the group."""
+    g = GROUPS.get(row["group"], row["group"])
+    ev = (row.get("evidence") or "").strip()
+    return f"{g[:1].upper() + g[1:]}: {ev}" if ev else g
+
+
+def facts_html(items: list[tuple[str, str]]) -> str:
+    return '<dl class="facts">' + "".join(f"<div><dt>{html.escape(k)}</dt><dd>{v}</dd></div>" for k, v in items) + "</dl>\n"
+
+
+def _tbl(head: list[str], rows: list[list[str]]) -> str:
+    th = "".join(f"<th>{html.escape(h)}</th>" for h in head)
+    tr = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows)
+    return f'<div style="overflow-x:auto"><table class="plain"><tr>{th}</tr>{tr}</table></div>'
+
+
+def day_page(gallery: Path, o: str, row: dict, j: dict, im: list[dict], prev: dict | None, nxt: dict | None) -> None:
+    m = j.get("mwa") or {}
+    start = m.get("starttime_utc") or row["starttime_utc"]
+    stop = m.get("stoptime_utc") or ""
+    e = html.escape
+    f = _mhz(m)
+    data = {"qs": "on calculon (tar the quiet run used)", "nas": "on the NAS (tar)", "asvo": "ASVO request needed",
+            "embargoed": "embargoed in the archive", "submitted": "ASVO job submitted"}.get(row["data"], row["data"])
+    items = [("Start", f"{_t(start)} UT"), ("End", f"{_t(stop)} UT" if stop else "—"),
+             ("Duration", f'{m.get("duration") or row["duration"] or "—"} s'),
+             ("Time step", f'{float(m["int_time"]):g} s' if m.get("int_time") not in (None, "") else "—"),
+             ("Frequency step", f'{float(m["freq_res"]):g} kHz' if m.get("freq_res") not in (None, "") else "—"),
+             ("Channels", e(_chans(m))), ("Observation", o),
+             ("Array", e(str(m.get("mwa_array_configuration") or "—"))),
+             ("Project", e(f'{m.get("projectid", "")} {m.get("obsname", "")}'.strip() or "—")),
+             ("Tiles", f'{m.get("good_tiles", "—")} good of {m.get("total_tiles", "—")}'),
+             ("Data quality", e(str(m.get("dataqualityname") or "—"))),
+             ("Sun elevation", f'{float(m["sun_elevation"]):.1f}°' if m.get("sun_elevation") not in (None, "") else "—"),
+             ("Calibrator", e(f'{row["cal_name"]} {row["cal_obs_id"]} ({float(row["cal_dt_h"]):+.1f} h)')
+              if row.get("cal_obs_id") else "none listed"),
+             ("Visibilities", e(data))]
+    parts = [f'<p class="kicker">Solar radio bursts · MWA</p>\n<h1>{_date_long(start)}, {_t(start)[:5]}–{_t(stop)[:5]} UT</h1>\n',
+             facts_html(items)]
+    parts.append('<h2 class="section">Why it is on the list</h2>\n<ul>'
+                 f'<li>{e(why(row))}</li>'
+                 + (f'<li>Quiet-Sun pipeline activity step: {e(row["quiet_handoff"])}</li>' if row.get("quiet_handoff") else "")
+                 + "".join(f"<li>{e(x)}</li>" for x in joint_short(j)) + "</ul>")
+    # joint observations, one table per instrument
+    js = ['<h2 class="section">Joint observations</h2>']
+    g = j.get("goes", [])
+    js.append("<h3>GOES X-ray flares (NOAA SWPC), during or within 1 h</h3>" + (_tbl(
+        ["Class", "Start", "Peak", "End", "NOAA AR", "During the observation"],
+        [[e(x["class"]), _t(x["start"]), _t(x["peak"]), _t(x["end"]), e(x["ar"]), "yes" if x.get("during") else "no"]
+         for x in g]) if g else '<p class="note">None.</p>'))
+    s = j.get("stix", [])
+    js.append("<h3>STIX flares (Solar Orbiter), times at Earth</h3>" + (_tbl(
+        ["Flare", "Start", "Peak", "End", "Est. GOES class", "GOES at flare", "Seen from Earth", "25–50 keV counts",
+         "Position (arcsec)"],
+        [[e(x["flare_id"]), _t(x["start"]), _t(x["peak"]), _t(x["end"]), e(x["est_class"]), e(x["goes_class"]),
+          e(x["visible_from_earth"] or "—"), e(x["cts_25_50keV"]),
+          (f'({float(x["hpc_x"]):.0f}, {float(x["hpc_y"]):.0f})' if x["hpc_x"] else "—")] for x in s])
+        if s else ('<p class="note">None.</p>' if start[:4] >= "2021" else
+                   '<p class="note">No STIX data (Solar Orbiter science from 2021).</p>')))
+    c = j.get("ecal", [])
+    js.append("<h3>e-Callisto radio bursts</h3>" + (_tbl(
+        ["Type", "Start", "End", "Overlap (s)", "Stations"],
+        [[e(x["type"]), _t(x["start"]), _t(x["end"]), e(x["overlap_s"]), f'{e(x["n_stations"])}: {e(x["stations"])}']
+         for x in c]) if c else '<p class="note">None in the e-Callisto burst list.</p>'))
+    r = j.get("radio")
+    if r:
+        js.append("<h3>Learmonth and ASSA spectrographs, bursts in the scan</h3>" + _tbl(
+            ["Learmonth", "ASSA"],
+            [[(f'{float(r["lm_bursts_scan"] or 0):g}' if r["lm_have"] == "True" else "no data"),
+              (f'{float(r["assa_bursts_scan"] or 0):g}' if r["assa_have"] == "True" else "no data")]]))
+    parts.append("\n".join(js))
+    # imaged already
+    if im:
+        ims = ['<h2 class="section">Imaged already</h2>']
+        for x in im:
+            href = x["href"] if x["href"].startswith("http") else "../" + x["href"]
+            if x["href"] == f"o/{o}.html":
+                continue
+            line = " · ".join(v for v in (x["span"], x["step"], x["chans"],
+                                          (f'{x["n"]} image' + ('' if str(x['n']) == '1' else 's')) if str(x["n"]).isdigit() and "movies" not in x["what"] else "",
+                                          x["result"]) if v)
+            if x["thumb"]:
+                ims.append(f'<div class="figure"><a href="{href}"><img loading="lazy" src="../{x["thumb"]}" alt=""></a></div>')
+            ims.append(f'<p class="caption"><a href="{href}">{e(x["what"])}</a>{(". " + e(line)) if line else ""}.</p>')
+        parts.append("\n".join(ims))
+    # results of this pipeline
+    rows = bursts_of(o)
+    figs = sorted((FIGS / o).glob("*.png")) if (FIGS / o).exists() else []
+    if rows or figs:
+        med = gallery / "media" / o
+        med.mkdir(parents=True, exist_ok=True)
+        blocks = ['<h2 class="section">Bursts pipeline</h2>']
+        for fg in figs:
+            shutil.copy2(fg, med / fg.name)
+            cap = FIGS / o / (fg.stem + ".txt")
+            cap = cap.read_text().strip() if cap.exists() else ""
+            blocks.append(f'<div class="figure"><img src="../media/{o}/{fg.name}" alt="{e(fg.stem)}"></div>'
+                          f'<p class="caption">{e(cap)}</p>')
+        if rows:
+            n = {k: sum(r["origin"] == k for r in rows) for k in ("solar", "instrumental", "unclassified")}
+            ev = len({r["event_id"] for r in rows if r["origin"] == "solar"})
+            blocks.append(f'<p>{n["solar"]} solar bursts in {ev} events, {n["unclassified"]} unclassified, '
+                          f'{n["instrumental"]} instrumental.</p>')
+            hd = ["burst_id", "t_peak", "duration_s", "freq_mhz", "tb_peak_mk", "flux_sfu", "vi", "origin", "note"]
+            nm = ["Burst", "Peak (UT)", "Duration (s)", "MHz", "T_B (MK)", "Flux (SFU)", "V/I", "Origin", "Note"]
+            blocks.append(_tbl(nm, [[e(str(r.get(h, ""))) for h in hd]
+                                    for r in sorted(rows, key=lambda r: (r["t_peak"], float(r["freq_mhz"])))]))
+        parts.append("\n".join(blocks))
+    dives = [f'<a href="../dd/{sl}.html">{e(t)}</a>' for sl, _, t, obs, _ in DIVES if o in obs]
+    if dives:
+        parts.append(f'<p class="note">Deep dive: {" · ".join(dives)}.</p>')
+
+    def lab(d):
+        return f'{_date_long(d["starttime_utc"])}, {_t(d["starttime_utc"])[:5]} UT'
+    parts.append('<div class="pager">'
+                 + (f'<a href="{prev["obs_id"]}.html">← {lab(prev)}</a>' if prev else "<span></span>")
+                 + (f'<a href="{nxt["obs_id"]}.html">{lab(nxt)} →</a>' if nxt else "<span></span>") + "</div>")
     (gallery / "o").mkdir(exist_ok=True)
-    (gallery / "o" / f"{obsid}.html").write_text(page(f"Bursts {row['starttime_utc'][:10]}", body, ".."))
-    return True
+    (gallery / "o" / f"{o}.html").write_text(page(f"{_date_long(start)} · Solar radio bursts", "\n".join(parts), "..",
+                                                  wide=False))
+
+
+LIST_JS = """(function () {
+  const q = document.getElementById("q");
+  const chips = [...document.querySelectorAll(".chip")];
+  let year = "all";
+  const on = new Set();
+  function apply() {
+    const needle = (q.value || "").trim().toLowerCase();
+    document.querySelectorAll("table.days tbody tr").forEach((tr) => {
+      let ok = year === "all" || tr.dataset.year === year;
+      on.forEach((f) => { if (tr.dataset[f] !== "1") ok = false; });
+      if (needle && !(tr.dataset.text || "").includes(needle)) ok = false;
+      tr.classList.toggle("hidden", !ok);
+    });
+    document.querySelectorAll(".year-head").forEach((h) => {
+      const t = document.querySelector("table.days[data-year='" + h.dataset.year + "']");
+      const any = [...t.querySelectorAll("tbody tr")].some((tr) => !tr.classList.contains("hidden"));
+      h.classList.toggle("hidden", !any); t.classList.toggle("hidden", !any);
+    });
+  }
+  chips.forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.year) {
+      year = b.dataset.year;
+      chips.filter((c) => c.dataset.year).forEach((c) => c.setAttribute("aria-pressed", c === b ? "true" : "false"));
+    } else {
+      const f = b.dataset.filter;
+      on.has(f) ? on.delete(f) : on.add(f);
+      b.setAttribute("aria-pressed", on.has(f) ? "true" : "false");
+    }
+    apply();
+  }));
+  q.addEventListener("input", apply);
+})();
+"""
+
+
+def list_page(gallery: Path, days: list[dict], J: dict, IM: dict) -> None:
+    e = html.escape
+    days = sorted(days, key=lambda d: d["starttime_utc"])
+    flags = {}
+    for d in days:
+        o, j = d["obs_id"], J.get(d["obs_id"], {})
+        flags[o] = {"goes": any(x.get("during") and x["class"][:1] in "CMX" for x in j.get("goes", [])),
+                    "stix": bool(j.get("stix")), "ecal": bool(j.get("ecal")),
+                    "storm": d["group"] in ("storm_imaged", "storm_partial", "frames_bright", "quiet_handoff")
+                    or bool(d.get("quiet_handoff")),
+                    "october": d["group"] == "burst_event", "imaged": bool(IM[o]), "done": bool(bursts_of(o))}
+    n = len(days)
+    cnt = {k: sum(f[k] for f in flags.values()) for k in ("goes", "stix", "ecal", "imaged", "done")}
+    years = sorted({d["starttime_utc"][:4] for d in days})
+    chips = ['<button type="button" class="chip" data-year="all" aria-pressed="true">All years</button>']
+    chips += [f'<button type="button" class="chip" data-year="{y}" aria-pressed="false">{y}</button>' for y in years]
+    for k, lab in (("goes", "GOES C or above during"), ("stix", "STIX flare"), ("ecal", "e-Callisto burst"),
+                   ("storm", "Noise storm in quiet maps"), ("october", "October 2026 candidate"),
+                   ("imaged", "Imaged already"), ("done", "Bursts pipeline done")):
+        chips.append(f'<button type="button" class="chip" data-filter="{k}" aria-pressed="false">{lab}</button>')
+    blocks = []
+    for y in years:
+        yd = [d for d in days if d["starttime_utc"][:4] == y]
+        trs = []
+        for d in yd:
+            o, j = d["obs_id"], J.get(d["obs_id"], {})
+            m = j.get("mwa") or {}
+            start, stop = m.get("starttime_utc") or d["starttime_utc"], m.get("stoptime_utc") or ""
+            jt = joint_short(j)
+            im = IM[o]
+            if flags[o]["done"]:
+                rows = bursts_of(o)
+                st = f'<a class="status mapped" href="o/{o}.html">{sum(r["origin"] == "solar" for r in rows)} solar / {len(rows)}</a>'
+            elif im:
+                st = ('<span class="status waiting">' + "<br>".join(
+                    e(x["what"].split(",")[0].split(":")[0]) + (f' · {e(x["step"])}' if x["step"] else "")
+                    for x in im) + "</span>")
+            else:
+                st = '<span class="status none">Not yet</span>'
+            text = " ".join([d["starttime_utc"][:10], _date_long(start), o, why(d), " ".join(jt)]).lower()
+            trs.append(
+                f'<tr data-year="{y}" ' + " ".join(f'data-{k}="{int(v)}"' for k, v in flags[o].items())
+                + f' data-text="{e(text)}">'
+                f'<td><a class="date" href="o/{o}.html">{_date(start)}</a></td>'
+                f'<td class="mono">{_t(start)[:8]}–{_t(stop)[:8]}</td>'
+                f'<td class="hide-sm mono">{o}</td>'
+                f'<td class="mono">{e(_step(m))}</td>'
+                f'<td class="hide-sm">{e(_chans(m))}</td>'
+                f'<td>{e(why(d))}</td>'
+                f'<td>{"<br>".join(e(x) for x in jt) or "—"}</td>'
+                f"<td>{st}</td></tr>")
+        blocks.append(
+            f'<h2 class="year-head" data-year="{y}">{y}<span class="year-n"> · {len(yd)} observations</span></h2>\n'
+            f'<table class="days" data-year="{y}"><thead><tr><th>Date</th><th>Time (UT)</th>'
+            f"<th class='hide-sm'>Observation</th><th>Time step</th><th class='hide-sm'>Channels</th>"
+            f"<th>On the list because</th><th>Joint observations</th><th>Imaged</th></tr></thead>"
+            f"<tbody>{''.join(trs)}</tbody></table>")
+    (gallery / "js").mkdir(exist_ok=True)
+    (gallery / "js" / "list.js").write_text(LIST_JS)
+    shutil.copy2(FIGS / "bursts_list_overview.png", gallery / "media" / "bursts_list_overview.png")
+    body = (f'<p class="kicker">Murchison Widefield Array</p>\n<h1>Solar radio bursts</h1>\n'
+            f'<p class="lede">MWA Sun observations with signs of activity, 2014–2026: noise storms in the quiet-Sun '
+            f'maps, bursts seen by e-Callisto, Learmonth and ASSA, STIX flares, GOES flares, and the events of the '
+            f'October 2026 burst work. Each row gives the observation\'s time span and native time step, why it is '
+            f'on the list, the other instruments that saw something at the time, and what of it has been imaged '
+            f'already. The bursts pipeline images each day at the native time step in Stokes I, Q, U, V and gives '
+            f'every burst an ID and a label: solar, instrumental or unclassified.</p>\n'
+            f'<div class="stats"><div><b>{n}</b><span>observations</span></div>'
+            f'<div><b>{cnt["goes"]}</b><span>GOES C or above during</span></div>'
+            f'<div><b>{cnt["stix"]}</b><span>with a STIX flare</span></div>'
+            f'<div><b>{cnt["ecal"]}</b><span>with an e-Callisto burst</span></div>'
+            f'<div><b>{cnt["imaged"]}</b><span>imaged already</span></div>'
+            f'<div><b>{cnt["done"]}</b><span>bursts pipeline done</span></div></div>\n'
+            f'<div class="figure"><img src="media/bursts_list_overview.png" alt="The list by year and reason"></div>\n'
+            f'<p class="caption">The list by year and by the reason it is on the list.</p>\n'
+            f'<div class="toolbar"><input type="search" id="q" placeholder="Search date, observation, instrument, reason" '
+            f'autocomplete="off">{"".join(chips)}</div>\n' + "\n".join(blocks)
+            + '\n<p class="note">Time step and channels: the archive\'s native values (MWA TAP). GOES: NOAA SWPC flare '
+              'list via HEK; "(±1 h)" means within an hour of the observation, not during it. STIX and e-Callisto: '
+              'the STIX-MWA overlap tables (October 2026). Learmonth and ASSA: counted for the noon scans only.</p>'
+              '<script src="js/list.js"></script>')
+    (gallery / "index.html").write_text(page("Solar radio bursts", body, ".", "index.html"))
 
 
 def main(gallery: Path) -> None:
+    import json
     days = list(csv.DictReader(open(LIST)))
-    done = {d["obs_id"] for d in days if day_page(gallery, d["obs_id"], d)}
-    for p in (gallery / "o").glob("*.html") if (gallery / "o").exists() else []:
-        if p.stem not in done:          # current results only
+    J = json.load(open(JOINT))
+    board_products = json.load(open(BOARD / "board.json"))["products"] if (BOARD / "board.json").exists() else []
+    runs = _flare_runs()
+    (gallery / "media" / "october").mkdir(parents=True, exist_ok=True)
+    for pr in board_products:                       # thumbnails used on the list and day pages
+        f = BOARD / "img" / f"{pr['product']}_euv.png"
+        if f.exists():
+            shutil.copy2(f, gallery / "media" / "october" / f.name)
+    IM = {d["obs_id"]: imaged(d["obs_id"], d, J.get(d["obs_id"], {}), board_products, runs, gallery) for d in days}
+    srt = sorted(days, key=lambda d: d["starttime_utc"])
+    ids = {d["obs_id"] for d in days}
+    for i, d in enumerate(srt):
+        day_page(gallery, d["obs_id"], d, J.get(d["obs_id"], {}), IM[d["obs_id"]],
+                 srt[i - 1] if i else None, srt[i + 1] if i + 1 < len(srt) else None)
+    for p in (gallery / "o").glob("*.html"):
+        if p.stem not in ids:
             p.unlink()
-    # list page
-    shutil.copy2(FIGS / "bursts_list_overview.png", (gallery / "media").mkdir(exist_ok=True) or gallery / "media")
-    trs = []
-    for d in sorted(days, key=lambda d: d["starttime_utc"]):
-        o = d["obs_id"]
-        rows = bursts_of(o)
-        b = (f'{sum(r["origin"] == "solar" for r in rows)} solar / {len(rows)}' if o in done else "")
-        link = f'<a href="o/{o}.html">{o}</a>' if o in done else o
-        trs.append(f'<tr class="{"done" if o in done else ""}" data-g="{d["group"]}"><td>{link}</td>'
-                   f'<td>{d["starttime_utc"][:16].replace("T", " ")}</td><td>{GROUPS.get(d["group"], d["group"])}</td>'
-                   f'<td>{d["goes_max_class_1h"]}</td><td>{d["cal_name"]}</td><td>{b}</td></tr>')
-    opts = "".join(f'<option value="{k}">{v}</option>' for k, v in GROUPS.items())
-    nproc = len(done)
-    body = (f'<p class="kicker">Murchison Widefield Array</p><h1>Solar radio bursts</h1>\n'
-            f'<p class="lede">MWA Sun observations with signs of activity: noise storms in the quiet-Sun maps, '
-            f'bursts in radio catalogues and e-Callisto, STIX flares, GOES activity, and the events of the '
-            f'October 2026 burst work. Each processed day is imaged at the native time step (0.25 s on '
-            f'Phase III) in Stokes I, Q, U, V; every burst gets an ID and is labelled solar, instrumental '
-            f'or unclassified with the test that decided it.</p>\n'
-            f'<div class="stats"><div><b>{len(days)}</b><span>observations</span></div>'
-            f'<div><b>{nproc}</b><span>processed</span></div></div>\n'
-            f'<figure><img src="media/bursts_list_overview.png" alt="list overview"></figure>\n'
-            f'<div class="toolbar">Show: <select onchange="for(const r of document.querySelectorAll(\'tr[data-g]\'))'
-            f'r.style.display=(!this.value||r.dataset.g==this.value)?\'\':\'none\'"><option value="">all</option>'
-            f'{opts}</select></div>\n'
-            f'<table><tr><th>obsid</th><th>start (UTC)</th><th>on the list because</th><th>GOES (1 h)</th>'
-            f'<th>calibrator</th><th>bursts</th></tr>{"".join(trs)}</table>')
-    (gallery / "index.html").write_text(page("Solar radio bursts", body, ".", "index.html"))
+    list_page(gallery, days, J, IM)
+    done = {o for o in ids if bursts_of(o)}
     october(gallery, days)
     board(gallery)
     flares(gallery)
@@ -186,7 +506,7 @@ def main(gallery: Path) -> None:
     items = []
     for slug, doc, title, obsids, finding in DIVES:
         md = (REPO / "docs" / doc).read_text()
-        pages = " · ".join(f'<a href="../o/{o}.html">{o}</a>' if o in done else o for o in obsids)
+        pages = " · ".join(f'<a href="../o/{o}.html">{o}</a>' for o in obsids)
         body = (f'<p class="note">Deep dive. Observation: {pages}. Source: <a href="{GH}{doc}">docs/{doc}</a>.</p>\n'
                 + dds.convert(md, media, slug))
         (gallery / "dd" / f"{slug}.html").write_text(page(f"Deep dive: {title}", body, ".."))
@@ -196,7 +516,8 @@ def main(gallery: Path) -> None:
             f'know whether it is the Sun or the instrument (<a href="{GH}deep-dive-template.md">method</a>).</p>\n'
             "<ul>" + "".join(items) + "</ul>")
     (gallery / "deepdives.html").write_text(page("Deep dives", body, ".", "deepdives.html"))
-    print("wrote", gallery, len(days), "observations,", len(done), "day pages,", len(DIVES), "deep dives")
+    print("wrote", gallery, len(days), "observations,", len(done), "processed,",
+          sum(bool(v) for v in IM.values()), "imaged already,", len(DIVES), "deep dives")
 
 
 def october(gallery: Path, days: list[dict]) -> None:
@@ -335,7 +656,7 @@ def stix(gallery: Path) -> None:
             f'style="width:24%;margin:0.3%" title="{html.escape(f.stem)}" '
             f'src="media/stix/plots/{f.relative_to(STIXMWA / "plots").as_posix()}"></a>' for f in fs) + "</div>")
     vids = sorted((STIXMWA / "mwa_vids").rglob("*.mp4"))
-    parts.append(f"<h2>MWA movies ({len(vids)})</h2>" + "".join(
+    parts.append(f'<h2 id="movies">MWA movies ({len(vids)})</h2>' + "".join(
         f'<figure><video controls preload="none" style="max-width:100%" '
         f'src="media/stix/mwa_vids/{v.relative_to(STIXMWA / "mwa_vids").as_posix()}"></video>'
         f'<figcaption>{html.escape(v.stem)}</figcaption></figure>' for v in vids))
