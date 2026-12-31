@@ -7,15 +7,15 @@ has read it. The numbers in the first column are ours; GitHub's own numbers are
 in the status column.
 
 Upstream master is `0073f19` (25 Dec 2026). Last checked on 31 Dec 2026.
-Order for the ones not sent: 5, 2, 4, 7, 8.
+Order for the ones not sent: 2, 4, 7, 8.
 
 | # | Branch on i4Ds | Status |
 |---|---|---|
 | 1 | `calibration-fixes` | GitHub PR 8, open since 17 Dec 2026, no reply. Merges cleanly into `0073f19` |
-| 2 | `cli-docs` | Not sent. Based on `19827d8`, merges cleanly into `0073f19` |
+| 2 | `cli-docs` | Not sent. Rebased on `0073f19` on 31 Dec 2026, two manual corrections added |
 | 3 | `keep-calibrator-flags` | GitHub PR 9, merged (`e95a2c0`, 19 Dec 2026) |
 | 4 | `timeranges-once` | Not sent. Conflicts with `0073f19`, must be redone; the bug is still there |
-| 5 | `badants-both-antennas` | Not sent. Rebased on `0073f19` on 31 Dec 2026; the bug is still there |
+| 5 | `badants-both-antennas` | GitHub PR 12, opened by André on 31 Dec 2026 |
 | 6 | `fix-indentation` | GitHub PR 11, opened by André on 31 Dec 2026 |
 | 7 | none (calculon only) | Not sent. Calibrator matched by tile name; needs a test on a second day |
 | 8 | none (calculon only) | Not sent. Skipped polarisation self-calibration reported in the log |
@@ -71,27 +71,21 @@ continues without using the bandpass tables that are already on disk.
 
 ## 2. Commands and the manual
 
-Branch `cli-docs`, based on `19827d8`. Commits `017b35f`, `b472fe3`, `205f186`.
+Branch `cli-docs`, based on `0073f19`. Commits `b46f3a0`, `79507d1`, `c44d913`, `d39fb6a`.
 
-**Title:** Make the commands match the manual
+**Title:** Make the commands and the manual match
 
 **Body:**
 
-The manual and the installed commands disagree. The manual is the one
-users follow.
+The manual and the installed commands disagree in five places. This makes them match.
 
-`init-paircars-setup` is documented as `--datadir`. The program only
-accepts `--configdir` (commit `a53635e`, 13 Sep 2026). This branch accepts
-`--datadir` again and keeps `--configdir` as a second name for the same
-option.
+- `init-paircars-setup --datadir`, as in the manual, works again. The program only accepted `--configdir`, which still works.
+- `init-paircars-prefect`, as in the manual, is now installed. `setup-paircars-prefect` stays.
+- The Slurm example gave the metafits file without `--target_metafits`. It is corrected, with a note that each worker asks for 80 % of a node unless `--cpu_frac` and `--mem_frac` are lowered.
+- The calibration example used `--solint` and `--uvrange`. The options are `--int_solint` and `--cal_uvrange`.
+- `init-paircars-data` is now called `init-paircars-setup`.
 
-The manual says to run `init-paircars-prefect status`. That command is not
-installed. This branch installs it, next to `setup-paircars-prefect`.
-
-The Slurm example passes the metafits file as a second positional argument.
-The program and the other manual page use `--target_metafits`. The example
-is corrected. It also notes that a worker asks for 80% of a whole node
-unless `--cpu_frac` and `--mem_frac` are set lower.
+Not changed: `run-mwa-movetosun` is in the manual and in `pyproject.toml`, but `pipeline/move_solarcenter.py` is not in the repository.
 
 ## 3. Calibrator flags
 
@@ -154,7 +148,8 @@ before, in the same order.
 
 ## 5. Broken tiles flagged on every baseline
 
-Branch `badants-both-antennas`, based on `0073f19`. Commit `2ff04dd`.
+Branch `badants-both-antennas`, based on `0073f19`. Commit `2ff04dd`. Open as GitHub
+[PR 12](https://github.com/devojyoti96/P-AIRCARS/pull/12).
 
 **Title:** flag_badants: flag a bad antenna as ANTENNA1 and as ANTENNA2
 
