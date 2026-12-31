@@ -2,24 +2,38 @@
 
 The fork is [i4Ds/P-AIRCARS](https://github.com/i4Ds/P-AIRCARS) (moved from
 ACsillaghy/P-AIRCARS on 24 Dec 2026). Its `master` follows upstream
-(devojyoti96/P-AIRCARS). Every branch below is based on upstream master
-`19827d8` (19 Dec 2026) and is pushed to the fork. A pull request to upstream
-is opened only after André has read it.
+(devojyoti96/P-AIRCARS). A pull request to upstream is opened only after André
+has read it. The numbers in the first column are ours; GitHub's own numbers are
+in the status column.
+
+Upstream master is `0073f19` (25 Dec 2026). Last checked on 31 Dec 2026.
+Order for the ones not sent: 5, 2, 4, 7, 8.
 
 | # | Branch on i4Ds | Status |
 |---|---|---|
-| 1 | `calibration-fixes` | PR 8, open. Still merges cleanly into `19827d8` |
-| 2 | `cli-docs` | Not sent |
-| 3 | `keep-calibrator-flags` | Merged as PR 9 (`e95a2c0`, 19 Dec 2026) |
-| 4 | `timeranges-once` | Not sent |
-| 5 | `badants-both-antennas` | Not sent. Upstream `19827d8` (valid MWA tiles only) does not change `flag_badants` |
-| 6 | `fix-indentation` | Not sent. Needed: upstream master does not import without it |
+| 1 | `calibration-fixes` | GitHub PR 8, open since 17 Dec 2026, no reply. Merges cleanly into `0073f19` |
+| 2 | `cli-docs` | Not sent. Based on `19827d8`, merges cleanly into `0073f19` |
+| 3 | `keep-calibrator-flags` | GitHub PR 9, merged (`e95a2c0`, 19 Dec 2026) |
+| 4 | `timeranges-once` | Not sent. Conflicts with `0073f19`, must be redone; the bug is still there |
+| 5 | `badants-both-antennas` | Not sent. Rebased on `0073f19` on 31 Dec 2026; the bug is still there |
+| 6 | `fix-indentation` | GitHub PR 11, opened by André on 31 Dec 2026 |
+| 7 | none (calculon only) | Not sent. Calibrator matched by tile name; needs a test on a second day |
+| 8 | none (calculon only) | Not sent. Skipped polarisation self-calibration reported in the log |
 
 Not needed any more: the CPU-time plugin on Slurm workers (calculon patch
 `8323c74`) is registered by upstream since `cb89ca6`.
 
-The four branches 2, 4, 5, 6 and PR 8 merge together without conflict, and
-all modules then parse. They have not been run yet.
+Branches 1, 2, 5 and 6 merge together into `0073f19` without conflict, and all
+modules then parse. That combination has not been run on data.
+
+Calculon runs upstream `ddd88cb` (6 Nov 2026) plus 11 patches of ours, not the
+25 Dec version. Two of those patches have no section below:
+
+* `48a8586`: `calc_uvtaper` stopped with an IndexError at low frequencies.
+  Upstream no longer calls that function, so it probably needs no pull request.
+* `9af4148`: frames of exactly the requested length (`PAIRCARS_EXACT_FRAMES=1`,
+  off by default). Without it some 2024–2026 scans get 12–14 s frames instead
+  of 10 s.
 
 Copy one title and one body into GitHub when you open that pull request.
 
@@ -140,7 +154,7 @@ before, in the same order.
 
 ## 5. Broken tiles flagged on every baseline
 
-Branch `badants-both-antennas`, based on `19827d8`. Commit `c34d160`.
+Branch `badants-both-antennas`, based on `0073f19`. Commit `2ff04dd`.
 
 **Title:** flag_badants: flag a bad antenna as ANTENNA1 and as ANTENNA2
 
@@ -160,19 +174,21 @@ no existing flag was removed.
 The change reads `ANTENNA2` as well and flags rows where either antenna is
 bad.
 
-## 6. Indentation in the uv-taper code
+## 6. Indentation in do_imaging.py
 
-Branch `fix-indentation`, based on `19827d8`. Commit `b683b39`.
+Branch `fix-indentation`, based on `0073f19`. Commit `fe1c7a9`. Open as GitHub
+[PR 11](https://github.com/devojyoti96/P-AIRCARS/pull/11).
 
-**Title:** Fix tab/space indentation in calc_uvtaper and perform_imaging
+**Title:** Fix tab indentation in do_imaging.py
 
 **Body:**
 
-`cb89ca6` mixed tabs and spaces in `utils/imaging.py` (`calc_uvtaper`) and
-`pipeline/do_imaging.py` (`perform_imaging`). Python stops on both files
-(TabError and IndentationError), so imaging cannot be imported. The change
-only replaces the tabs with spaces; with whitespace ignored, the diff is
-empty.
+Line 303 of `pipeline/do_imaging.py` is indented with a tab, the lines around
+it with spaces. Python stops with an IndentationError, so imaging cannot be
+imported. This PR just replaces the tab with spaces.
+
+(`cb89ca6` had also broken `utils/imaging.py`; upstream repaired that file in
+`0073f19`.)
 
 ## 7. Calibrator tables matched by tile name (calculon only, not sent)
 
