@@ -315,10 +315,23 @@ self-calibration, without leakage correction, imaged as the pipeline does (28 ma
   against no correction. A leakage correction should move flux between Stokes parameters,
   not remove 10–19 % of the quiet Sun. Why it does is not confirmed.
 - **The maps keep their shape** in all four cases: the same disk, the same noise storm.
-- **The dip of the ratio to 0.87–0.88 at 04:19:55** is in every case, with or without the
-  correction, and falls on the burst at 150–240 MHz. It follows the Sun. **Solar**, kept.
-- Without the correction the quiet-disk ratio is 0.92–0.98, at or just below the lower
+- **The dip of the ratio to 0.87–0.88 at 04:19:55** is in every case, so the leakage
+  correction does not make it. The burst at that time is **solar** and kept. The dip itself
+  is probably **instrumental**: the disk flux falls in both channels (figure below), while a
+  burst adds light. Not confirmed.
+- Outside the burst map, the quiet-disk ratio without the correction is 0.92–0.98, at or just below the lower
   edge of the quiet-Sun range. The small remainder is not explained yet.
+
+### Possible fixes
+
+![What each fix would do to the brightness](../figures/quiet2014/aug27_dd/leaktest/fix_options.svg)
+
+- **One table for both channels** (blue) repairs the ratio, but the brightness stays 10 % low.
+- **No leakage correction on the brightness** (green) repairs both.
+- **Own table, brightness scale restored** (orange): the correction stays, and each channel is
+  multiplied by one number for the whole scan (1.11 and 1.22) that gives back the whole-Sun
+  flux from before it. Repairs both. Calculated from the measured fluxes, not yet run in
+  P-AIRCARS; the effect on the polarisation maps is not tested.
 
 The same happened on 17 September 2014 at 177.91/179.20 MHz, in the other direction
 (there the leakage table made one channel 1.5 times brighter). So this is a pattern of
