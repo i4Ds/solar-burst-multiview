@@ -19,6 +19,12 @@ for f in overnight/burst_series.sh overnight/paircars_submit.py overnight/make_c
   cp -p "$REPO/scripts/calculon/$f" "$B/"
 done
 cp -a "$REPO/configs/quiet" "$REPO/configs/active" "$REPO/configs/qa" "$B/configs/"
+# scripts the stages call from $BIN (sun_rfi_flag.py, cal_selfcheck.py, ...), as install.sh does
+# (30 Dec 2026: without sun_rfi_flag.py all 24 pairs of 26 Nov 2024 failed in 10 s)
+cp -p "$REPO"/scripts/calculon/deepdive/*.sbatch "$REPO"/scripts/calculon/deepdive/*.py "$B/" 2>/dev/null || true
+for f in $(grep -ho 'BIN / "[A-Za-z0-9_]*\.\(py\|sh\)"' "$B"/qs/*.py "$B"/qs/columns/*.py | sed 's/.*"\(.*\)"/\1/' | sort -u); do
+  [[ -e "$B/$f" ]] || { echo "install-active: $f is called from \$BIN but not installed" >&2; exit 1; }
+done
 git -C "$REPO" rev-parse --short HEAD > "$B/COMMIT"
 git -C "$REPO" diff --quiet HEAD -- scripts/calculon src configs || echo "$(cat "$B/COMMIT")+dirty" > "$B/COMMIT"
 chmod +x "$B"/*.sh "$B"/qs/*.sbatch

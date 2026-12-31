@@ -539,8 +539,19 @@ def review_tests(tmp: Path) -> None:
     assert can_submit(["as-pc_self"] * 2 + ["qs-pc_self"] * 5, "active")
     assert not can_submit(["as-pc_self"] * 2 + ["qs-pc_xp"] * 6, "active"), "8 in all"
     assert not can_submit(["qs-pc_self"] * 4 + ["as-pc_xs"] * 4), "8 in all"
+    # within one tick: the bursts profile submits at most 3 (30 Dec 2026 it submitted 8)
     jobs.write_text("")
-    print("slot split OK: quiet 5, bursts 3, 8 in all")
+    code = ("from qs.controller import Controller; c = Controller(dry=True); "
+            "print(sum(c.sbatch('1000000001', f'pc_self@{p}', 'pc_run', ['true']) is not None for p in range(8)))")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
+                         env=dict(os.environ, QS_PROFILE="active", QS_ROOT=str(tmp / "aroot")),
+                         cwd=Path(__file__).resolve().parents[1]).stdout.split()
+    assert out[-1] == "3", out
+    c = Controller(dry=True)
+    n = sum(c.sbatch("1000000001", f"pc_self@{p}", "pc_run", ["true"]) is not None for p in range(8))
+    assert n == 5, n
+    jobs.write_text("")
+    print("slot split OK: quiet 5, bursts 3, 8 in all, also within one tick")
 
     # 2. the ASVO submission waits for the shared lock
     lock = tmp / "asvo.lock"

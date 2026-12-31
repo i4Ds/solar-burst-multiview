@@ -178,6 +178,9 @@ class Controller:
         self.cpus_used += res["cpus"]
         if res_key == "pc_run":
             self.pc_running += 1
+            # count this pipeline's own run too, or one tick submits past paircars_own
+            # (30 Dec 2026: the bursts pipeline submitted 8 at once against a limit of 3)
+            self.pc_own = getattr(self, "pc_own", 0) + 1
         self.jobs.add(jid)
         self.note(f"submitted {obsid} {key} as {jid}")
         return jid
