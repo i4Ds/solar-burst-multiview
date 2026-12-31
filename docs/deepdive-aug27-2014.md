@@ -33,7 +33,7 @@ In all bands at once, and short.
 
 **4. 217.60 MHz is 13–18 % fainter than 216.31 MHz on the quiet disk, all scan.
 Instrumental: the leakage (polarisation) table of 217.60 MHz makes it.** Every step before
-it agrees within 5 %. With one leakage table for both channels the ratio is 0.96, as
+it agrees within 7 %. With one leakage table for both channels the ratio is 0.96, as
 without any correction; with each channel's own table it is 0.86. The same table
 also removes the noise storm's circular polarisation. With the 216.31 MHz table for both
 channels and the brightness restored, both are repaired (test on copies; the archive maps are
