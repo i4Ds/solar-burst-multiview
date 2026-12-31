@@ -2,7 +2,7 @@
 
 Started 30 December 2026. Days: 18 Dec 2024 (1418529616), 26 Mar 2015 (1111376776),
 26 Nov 2024 (1416628816). Last update: 31 December 2026 (the four test fixes installed, with a
-new frame-step test I13; part 4: why the 2024–2026 frames are 12–14 s).
+new frame-step test I13; part 4: why the 2024–2026 frames are 12–14 s, and the 10 s fix tested).
 
 **Question (André, "Yes, check it").** On the noise-storm days, which test failures
 come from the Sun and which from the instrument or the software? A test that fails
@@ -289,6 +289,73 @@ calculon.
 - **New: frames are 12.8 s on 2024–2026 days.** P-AIRCARS makes 13 frames over the
   167 s, not 16. In 2015 they are 10.1 s. The pages and movies call them "10 s frames".
   Why P-AIRCARS picks 13 is not confirmed.
+
+## Part 4. Why the 2024–2026 frames are 12–14 s, not 10 s
+
+André (31 Dec): "do 10s images only. why do you want to do 12.5s images?" The recipe asks
+P-AIRCARS for 10 s images. It made 13 frames of 12–14 s over the 167 s of 18 Dec 2024.
+
+### Step 1. What P-AIRCARS does
+
+- **It averages the Sun data to 2 s first.** The run log says "time averaging: 2.0s"
+  (master_flow.py, at most 2 s), on 2015 and 2024 days alike.
+- **It takes the shortest time step as the time resolution.** do_imaging.py line 188:
+  `timeres = np.nanmin(np.diff(times))`. Lines 344–347 then put
+  `int(10 / timeres)` time steps into each frame.
+- **The logged imaging commands:** 18 Dec 2024 `-interval 0 82 -intervals-out 13`;
+  26 Mar 2015 `-interval 0 141 -intervals-out 28`.
+
+### Step 2. The time steps after the averaging
+
+The 2 s averaging repeated on the kept Sun data (calculon `qs-cmp/frames10`, job 446969):
+
+| | 18 Dec 2024, 88 MHz | 8 Dec 2015, 107 MHz |
+|---|---|---|
+| Integrations of 0.5 s left after the quack | 334 (352 − 2 × 9) | 568 (586 − 2 × 9) |
+| Steps of 2.0 s | 82 | 141 |
+| Shorter steps | 1 of 1.5 s, the last one | none |
+| Time steps per frame, int(10 / shortest) | int(10 / 1.5) = 6 | int(10 / 2.0) = 5 |
+| Frames | 13 of 12–14 s | 28 of 10 s |
+
+- **The cause:** 334 integrations do not fill whole 2 s bins of 4. The last bin holds 2,
+  and its centre is 1.5 s after the bin before. That single short step, at the very end
+  and not even imaged, sets the frame length of the whole run.
+- **Not the cause:** the new correlator's integration time (0.5 s on both days), and how
+  the requested time range is split.
+- **No option of ours sets this.** The averaging step and the frame count are
+  computed inside P-AIRCARS.
+
+### Step 3. The fix, tested on one pair
+
+A P-AIRCARS change, off by default (switch `PAIRCARS_EXACT_FRAMES=1`; calculon clone,
+branch exact-frames, 38ae5f83f on top of 9c7890c5c; not pushed). With the switch on, the
+time steps per frame come from the typical (median) step, and the imaged interval is cut
+to a whole number of frames. Test: 18 Dec 2024, 88.24 MHz, same Sun data, calibrator and
+time range as the production run (tag f10c).
+
+![](../figures/quiet2024/frames10/dec18_88MHz_frames.svg)
+
+`dec18_88MHz_frames.svg`: top, the frame times and the steps between frames; below, every
+frame, production run and patch, jet 0–1.6 MK.
+
+- **The log:** "Exact frames: 16 of 5 time steps of 2.0 s"; wsclean `-interval 0 80
+  -intervals-out 16`.
+- **16 frames, steps 9.9–10.1 s**, against 13 frames of 11.9–14.0 s. Test I13 passes
+  (16 frames, 9.9–10.1 s); I08 passes.
+- **The maps agree:** the same Sun and the same brightening from 04:00:43 to 04:01:13 UT,
+  now in 10 s steps.
+- **The other test results** are those of the production run at this frequency
+  (I03 low dynamic range, I04 Q and U following V, S04 no leakage table; part 2).
+- **How the test reached the patched code:** P-AIRCARS clears PYTHONPATH in the job
+  scripts it writes, so the test used a Python environment that loads the patched copy
+  first. The switches were checked in the running worker processes (/proc): both set.
+
+### Step 4. What happens next
+
+- The change needs André's review before it goes into the production clone.
+- Then the five 2024 days (21 Nov, 26 Nov, 5 Dec, 14 Dec, 18 Dec) and the Phase III days
+  27 Dec 2025 and 13 Jun 2026 are run again with 10 s frames (André: "rerun the 2024 days
+  at 10 s once fixed"). Until then their pages keep the label "12.5 s frames".
 
 ## Part 3. 26 March 2015 (1111376776)
 
