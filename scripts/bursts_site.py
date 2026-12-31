@@ -234,8 +234,12 @@ def joint_short(j: dict) -> list[str]:
 def why(row: dict) -> str:
     """Why the observation is on the list: the measured numbers, not just the group."""
     g = GROUPS.get(row["group"], row["group"])
-    ev = (row.get("evidence") or "").strip()
-    return f"{g[:1].upper() + g[1:]}: {ev}" if ev else g
+    ev = re.sub(r"\b1 stations\b", "1 station", (row.get("evidence") or "").strip())
+    if not ev:
+        return g[:1].upper() + g[1:]
+    if row["group"] in ("ecallisto_burst", "stix_flare"):       # the evidence already names it
+        return ev
+    return f"{g[:1].upper() + g[1:]}: {ev}"
 
 
 def facts_html(items: list[tuple[str, str]]) -> str:
