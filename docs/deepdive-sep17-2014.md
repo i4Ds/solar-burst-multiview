@@ -2,7 +2,7 @@
 
 Follows [deep-dive-template.md](deep-dive-template.md), in the form of the
 [4 December 2015 walkthrough](paircars-walkthrough-dec4.md).
-Started 25 December 2026, last updated 29 December 2026.
+Started 25 December 2026, last updated 31 December 2026.
 
 The notebook `walkthrough/paircars_walkthrough_sep17.py` repeats every P-AIRCARS step and plots what it changes.
 Its section numbers are the same as here.
@@ -444,6 +444,28 @@ The ratio stays at 0.94–0.97 until the D table is applied. With it, 1.51.
   (0.71–0.96), so this does not explain the low gains. **Hypothesis not supported.**
 - Rounds 3–6 have Y gains of 1.15–1.22 and phases that agree exactly (1.00). These may be the leakage tables,
   not D tables (not confirmed).
+
+---
+
+## Trial: D table with the brightness restored
+
+Run on 31 December 2026 on a copy of the data (`scripts/calculon/deepdive/leakage_scale_trial.py`).
+Each D table gets one factor for the whole scan (0.49 at 177.91 MHz, 0.31 at 179.20 MHz) that gives back the
+Sun's flux from before the D step.
+
+![Flux of the quiet disk and ratio, 27 August and 17 September 2014](../figures/quiet2014/aug27_dd/leakscale/flux_ratio.svg)
+
+![Brightness without the D table, as now, and in the trial](../figures/quiet2014/aug27_dd/leakscale/sep17_brightness.svg)
+
+- The ratio of the quiet disk goes from 1.48 to 0.92, the same as without the D table.
+- The disk is then 0.4 MK. Whether that is the true brightness is not tested.
+
+![Polarisation without the D table, as now, and in the trial](../figures/quiet2014/aug27_dd/leakscale/sep17_polarisation.svg)
+
+- The polarisation is not repaired. At 179.20 MHz the D table gives the quiet disk V/I = −8 %, at 177.91 MHz 0 %.
+  **Instrumental.**
+- The noise storm has opposite circular polarisation in the two channels (+40 % and −56 %) already without the
+  D table, so an earlier step is wrong too. The cause is not confirmed.
 
 ---
 

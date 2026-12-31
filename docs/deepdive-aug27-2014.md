@@ -6,7 +6,7 @@ follows the deep-dive template (docs/deep-dive-template.md). Every finding is ma
 **solar** (comes from the Sun, always kept) or **instrumental** (calibration, receiver,
 software), with the evidence.
 
-Last update: 29 Dec 2026. All figures were made on 29 Dec 2026 by
+Last update: 31 Dec 2026. Unless they say otherwise, the figures were made on 29 Dec 2026 by
 `scripts/calculon/deepdive/aug27_results.py` from the pipeline's kept products.
 The step-by-step figures (section 10) come from the walkthrough notebook, same day.
 Maps use the quiet-Sun colour table (jet, 0–1.6 MK); brighter sources saturate.
@@ -34,7 +34,13 @@ In all bands at once, and short.
 **4. 217.60 MHz is 13–18 % fainter than 216.31 MHz on the quiet disk, all scan.
 Instrumental: the leakage (polarisation) table of 217.60 MHz makes it.** Every step before
 it agrees within 5 %. With one leakage table for both channels the ratio is 0.96, as
-without any correction; with each channel's own table it is 0.86.
+without any correction; with each channel's own table it is 0.86. One brightness factor per
+channel repairs this (trial, 0.95), but the table also removes the noise storm's circular
+polarisation at 217.60 MHz, which the factor does not repair.
+
+![Trial: flux and ratio with the brightness restored](../figures/quiet2014/aug27_dd/leakscale/flux_ratio.svg)
+
+![Polarisation without the table, as now, and in the trial](../figures/quiet2014/aug27_dd/leakscale/aug27_polarisation.svg)
 
 ![Leakage test: ratio per map with each table](../figures/quiet2014/aug27_dd/leaktest/leakage_test.svg)
 
@@ -330,8 +336,58 @@ self-calibration, without leakage correction, imaged as the pipeline does (28 ma
 - **No leakage correction on the brightness** (green) repairs both.
 - **Own table, brightness scale restored** (orange): the correction stays, and each channel is
   multiplied by one number for the whole scan (1.11 and 1.22) that gives back the whole-Sun
-  flux from before it. Repairs both. Calculated from the measured fluxes, not yet run in
-  P-AIRCARS; the effect on the polarisation maps is not tested.
+  flux from before it. Repairs both. Here calculated from the measured fluxes; the trial below ran it.
+
+### Trial: leakage correction with the brightness restored
+
+Run on 31 Dec 2026 on copies of the data of this day and of 17 September 2014
+(`scripts/calculon/deepdive/leakage_scale_trial.py`). Each channel's own leakage table,
+with one factor in it for the whole scan, then the pipeline's imaging in I, Q, U, V and its
+primary-beam correction. The factor is the whole-Sun flux without the table divided by the
+flux with it.
+
+![Flux of the quiet disk and ratio of the channels, both days](../figures/quiet2014/aug27_dd/leakscale/flux_ratio.svg)
+
+| Day, channel | Factor | Quiet disk without the table | with it, as now | trial |
+|---|---|---|---|---|
+| 27 Aug, 216.31 MHz | 1.12 | 42.4 kJy | 38.0 kJy | 42.5 kJy |
+| 27 Aug, 217.60 MHz | 1.23 | 40.2 kJy | 32.5 kJy | 40.3 kJy |
+| 17 Sep, 177.91 MHz | 0.49 | 38.1 kJy | 78.0 kJy | 38.3 kJy |
+| 17 Sep, 179.20 MHz | 0.31 | 35.4 kJy | 115.8 kJy | 35.4 kJy |
+
+**The brightness is repaired on both days.** The channel ratio goes from 0.86 to 0.95
+(27 August) and from 1.48 to 0.92 (17 September), the same as without the table. The burst
+and the noise storm stay.
+
+![27 August 2014: brightness without the table, as now, and in the trial](../figures/quiet2014/aug27_dd/leakscale/aug27_brightness.svg)
+
+![17 September 2014: brightness without the table, as now, and in the trial](../figures/quiet2014/aug27_dd/leakscale/sep17_brightness.svg)
+
+**The polarisation is not repaired. Instrumental.** The factor leaves Q/I, U/I and V/I as
+they are now, and two of the four tables are wrong there:
+
+![27 August 2014: polarisation without the table, as now, and in the trial](../figures/quiet2014/aug27_dd/leakscale/aug27_polarisation.svg)
+
+- **217.60 MHz, 27 August:** the noise storm at the west limb has V/I = +24 % without the
+  table and 0 % with it. At 216.31 MHz it is +25 % and +20 %. The table removes a solar signal.
+- **179.20 MHz, 17 September:** the table gives the quiet disk V/I = −8 %; at 177.91 MHz
+  it is 0 %. Without the table it is +2 % and +5 %.
+- The noise storm of 17 September has opposite circular polarisation in the two channels
+  (+40 % and −56 %) already without the table, so there an earlier step is wrong too.
+
+![17 September 2014: polarisation without the table, as now, and in the trial](../figures/quiet2014/aug27_dd/leakscale/sep17_polarisation.svg)
+
+(The maps without the table also lack the later correction in the image, so their Q/I of
+15–24 % is expected.)
+
+**Limits of the trial.**
+
+- It restores the brightness from before the leakage step. Whether that is the true
+  brightness is not tested. On 17 September the disk is then 0.4 MK, against 0.8 MK on 27 August.
+- The factor can also be taken from the visibilities, without extra images: 1.10, 1.20,
+  0.49 and 0.28. That is up to 7 % off, too much for a comparison of channels.
+
+### The same on 17 September 2014
 
 The same happened on 17 September 2014 at 177.91/179.20 MHz, in the other direction
 (there the leakage table made one channel 1.5 times brighter). So this is a pattern of
@@ -422,6 +478,7 @@ Rerun with it flagged, the storm keeps its light curve and V/I; levels move by �
 
 - Why the 217.60 MHz leakage table takes 9–10 % more flux, and why both tables lower
   Stokes I by 10–19 % (section 10).
+- Why the 217.60 MHz table removes the noise storm's circular polarisation (section 10).
 - Why the maps of 178–216 MHz become smoother after the 04:19:55 burst.
 - Why the 79.36 MHz disk dims during the low-frequency burst.
 - 132 MHz: the bandpass's last fine channel, the cross-hand phase and the polarisation
