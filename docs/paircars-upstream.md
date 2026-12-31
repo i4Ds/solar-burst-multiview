@@ -197,6 +197,29 @@ Calculon clone `~/paircars/P-AIRCARS-upstream`, branch `calculon-upstream`, comm
 - **Used by:** the test runs `p3b2_1443844816_ch*` only (variable set). Control runs
   `p3c2_*` have it unset.
 
+## 8. Polarisation self-calibration marked "skipped" when no disk is detected (calculon only, not sent)
+
+Calculon clone `~/paircars/P-AIRCARS-upstream`, branch `calculon-upstream`, commit
+`c4a781cbc` (31 Dec 2026), on top of `9c7890c5c`. Not on i4Ds, no pull request. Patch file:
+`scripts/calculon/polfix/0001-polselfcal-skip-nodisk.patch`.
+**Needs André's review before anything goes upstream.**
+
+- **What:** in `pipeline/do_selfcal.py`, when the quiet disk is not detected in any
+  measurement set, P-AIRCARS runs the polarisation self-calibration but does not use its
+  solution. Before, it dropped the result without a trace: no marker, "0 successful,
+  0 failed", the run still "Successful". Now it logs a warning per measurement set, writes
+  `.polselfcal_skipped_<ms>` with the reason, and logs a count of skipped ones. The
+  solution is still not applied; nothing else changes.
+- **Why not apply it:** a first version that kept and applied the solution (branch
+  `polselfcal-no-disk`, `e61f4a5ba`, not used) made 18 Dec 2024, 88 MHz worse: flux within
+  2 R_sun ×5.5 (13–79 → 71–322 kJy), disk Q/I −0.6 → +10 %, and the stored leakage
+  table was all zeros.
+- **Tested:** 18 Dec 2024, obs 1418529616, coarse channel 69, as the 28 Dec run
+  (job 446964): skipped marker written, no `.dcal`/`.leakage`, the 13 maps identical
+  to 28 Dec bit for bit. Our QA (S01, S04) reads the marker.
+- **Provenance:** runs started after 31 Dec 2026 11:08 record `c4a781cbc` instead of
+  `9c7890c5c`. Maps are the same; only the log and the marker differ.
+
 ## Left out
 
 * The GIF step can say that primary-beam correction failed when the PNGs
