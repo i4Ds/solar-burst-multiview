@@ -7,7 +7,7 @@ has read it. The numbers in the first column are ours; GitHub's own numbers are
 in the status column.
 
 Upstream master is `908fa5a` (31 Dec 2026, with our PR 11 and PR 12 merged). Last checked on 31 Dec 2026.
-Order for the ones not sent: 7, 8, 9.
+Order for the ones not sent: 8, 9.
 
 | # | Branch on i4Ds | Status |
 |---|---|---|
@@ -17,14 +17,14 @@ Order for the ones not sent: 7, 8, 9.
 | 4 | `timeranges-once` | GitHub PR 14, opened by André on 31 Dec 2026 |
 | 5 | `badants-both-antennas` | GitHub PR 12, merged 31 Dec 2026 |
 | 6 | `fix-indentation` | GitHub PR 11, merged 31 Dec 2026 |
-| 7 | `match-tile-names` | Not sent. Calibrator matched by tile name; tested on two days on 31 Dec 2026, ready |
-| 8 | none (calculon only) | Not sent. Skipped polarisation self-calibration reported in the log. André's, 30 Dec 2026, always on |
+| 7 | `match-tile-names` | GitHub PR 15, opened by André on 31 Dec 2026 |
+| 8 | `report-skipped-polselfcal` | Not sent. Skipped polarisation self-calibration reported in the log; tested on 31 Dec 2026, ready |
 | 9 | none (calculon only) | Not sent. Frames of exactly the requested length (`9af4148`, switch `PAIRCARS_EXACT_FRAMES`) |
 
 Not needed any more: the CPU-time plugin on Slurm workers (calculon patch
 `8323c74`) is registered by upstream since `cb89ca6`.
 
-Branches 1, 2, 4 and 7 each merge into `908fa5a` without conflict. The combination
+Branches 1, 2, 4, 7 and 8 each merge into `908fa5a` without conflict, and 8 with each of the others. The combination
 has not been run on data.
 
 Calculon runs upstream `ddd88cb` (6 Nov 2026) plus 11 patches of ours, not the
@@ -193,7 +193,8 @@ imported. This PR just replaces the tab with spaces.
 
 ## 7. Calibrator tables matched by tile name
 
-Branch `match-tile-names`, based on `908fa5a`. Commit `aec6bbe`.
+Branch `match-tile-names`, based on `908fa5a`. Commit `aec6bbe`. Open as GitHub
+[PR 15](https://github.com/devojyoti96/P-AIRCARS/pull/15).
 
 **Title:** Match calibrator solutions to the Sun data by tile name
 
@@ -250,13 +251,43 @@ Calculon clone `~/paircars/P-AIRCARS-upstream`, branch `calculon-upstream`, comm
 - **Used by:** the test runs `p3b2_1443844816_ch*` only (variable set). Control runs
   `p3c2_*` have it unset.
 
-## 8. Polarisation self-calibration marked "skipped" when no disk is detected (calculon only, not sent)
+## 8. Skipped polarisation self-calibration reported
+
+Branch `report-skipped-polselfcal`, based on `908fa5a`. Commit `7c660f3`.
+
+**Title:** Report polarisation self-calibration when no disk is detected
+
+**Body:**
+
+When the quiet Sun disk is not detected in any measurement set, `do_selfcal.py` runs the polarisation self-calibration but does not use the result. The log then says "Total successful polarisation self-calibration: 0" and "Total failed polarisation self-calibration: 0", and there is no `.polselfcal_*` marker. The user cannot see that the solutions were left out, or that the self-calibration failed.
+
+This change reports it. The solutions are still not applied.
+
+- If the self-calibration finished, the log has a warning that its solutions are not applied, and a `.polselfcal_skipped_*` marker is written.
+- If it failed, it is logged, marked and counted as failed, as when a disk is detected.
+- The summary has one more line with the number of skipped ones.
+
+Test: 18 Dec 2024 (Sun 1418529616), 88 MHz, self-calibration only, with and without this change. The gain and bandpass solutions are identical. The log now says 1 skipped. In another run, where QuartiCal had stopped with an error, it says 1 failed; before, it said 0.
+
+We also tried applying the solutions on this scan. The Sun became 4 to 6 times brighter and the image noise much higher, so leaving them out looks right to us.
+
+A unit test is included. Five older tests in `test_do_selfcal.py` already fail on master (for example, they use `do_full_selfcal`, which no longer exists); they are not changed here.
+
+![](../figures/quiet2015/p3test/polselfcal_skipped.png)
+
+Test: calculon, `/scratch/andre_csillaghy/paircars/pr_tests/polskip_20261231` (`run3_old`,
+`run3_new`). Self-calibration only; the full pipeline was not run with this version. The maps
+in the figure are from our calculon versions of 29 and 30 Dec 2026. Differences from the
+calculon patch below: a failed self-calibration is counted as failed, not as skipped; the log
+does not say "converged", because the self-calibration can also end at its last round without
+converging; the marker file is empty. Our QA only reads the name of the marker, which is the same.
+
+### The calculon patch
 
 Calculon clone `~/paircars/P-AIRCARS-upstream`, branch `calculon-upstream`, commit
 `c4a781cbc` (30 Dec 2026, André's own change), on top of `9c7890c5c`. **Always on: no
-switch.** Not on i4Ds, no pull request. Patch file:
+switch.** Patch file:
 `scripts/calculon/polfix/0001-polselfcal-skip-nodisk.patch`.
-**Needs André's review before anything goes upstream.**
 
 - **What:** in `pipeline/do_selfcal.py`, when the quiet disk is not detected in any
   measurement set, P-AIRCARS runs the polarisation self-calibration but does not use its
@@ -266,7 +297,7 @@ switch.** Not on i4Ds, no pull request. Patch file:
   solution is still not applied; nothing else changes.
 - **Why not apply it:** a first version that kept and applied the solution (branch
   `polselfcal-no-disk`, `e61f4a5ba`, not used) made 18 Dec 2024, 88 MHz worse: flux within
-  2 R_sun ×5.5 (13–79 → 71–322 kJy), disk Q/I −0.6 → +10 %, and the stored leakage
+  2 R_sun ×4.1–5.7 (13–79 → 72–323 kJy), disk Q/I −0.6 → +10 %, and the stored leakage
   table was all zeros.
 - **Tested:** 18 Dec 2024, obs 1418529616, coarse channel 69, as the 28 Dec run
   (job 446964): skipped marker written, no `.dcal`/`.leakage`, the 13 maps identical
