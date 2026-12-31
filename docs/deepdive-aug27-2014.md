@@ -34,13 +34,14 @@ In all bands at once, and short.
 **4. 217.60 MHz is 13–18 % fainter than 216.31 MHz on the quiet disk, all scan.
 Instrumental: the leakage (polarisation) table of 217.60 MHz makes it.** Every step before
 it agrees within 5 %. With one leakage table for both channels the ratio is 0.96, as
-without any correction; with each channel's own table it is 0.86. One brightness factor per
-channel repairs this (trial, 0.95), but the table also removes the noise storm's circular
-polarisation at 217.60 MHz, which the factor does not repair.
+without any correction; with each channel's own table it is 0.86. The same table
+also removes the noise storm's circular polarisation. With the 216.31 MHz table for both
+channels and the brightness restored, both are repaired (test on copies; the archive maps are
+unchanged).
 
-![Trial: flux and ratio with the brightness restored](../figures/quiet2014/aug27_dd/leakscale/flux_ratio.svg)
+![Brightness and polarisation with each leakage table](../figures/quiet2014/aug27_dd/leakscale/shared_table_maps.svg)
 
-![Polarisation without the table, as now, and in the trial](../figures/quiet2014/aug27_dd/leakscale/aug27_polarisation.svg)
+![Circular polarisation of the noise storm and channel ratio over time](../figures/quiet2014/aug27_dd/leakscale/shared_table_time.svg)
 
 ![Leakage test: ratio per map with each table](../figures/quiet2014/aug27_dd/leaktest/leakage_test.svg)
 
@@ -387,6 +388,39 @@ they are now, and two of the four tables are wrong there:
 - The factor can also be taken from the visibilities, without extra images: 1.10, 1.20,
   0.49 and 0.28. That is up to 7 % off, too much for a comparison of channels.
 
+### Test: the 216.31 MHz table for both channels, brightness restored
+
+Run on 31 Dec 2026 on copies (`leakage_scale_trial.py` with a table channel). Control: the
+217.60 MHz table on 216.31 MHz.
+
+![Brightness and polarisation with each leakage table](../figures/quiet2014/aug27_dd/leakscale/shared_table_maps.svg)
+
+![Circular polarisation of the noise storm and channel ratio over time](../figures/quiet2014/aug27_dd/leakscale/shared_table_time.svg)
+
+| Data | Table | Noise storm V/I | Noise storm Q/I | Quiet disk V/I |
+|---|---|---|---|---|
+| 216.31 MHz | none | +25 % | +10 % | −2 % |
+| 216.31 MHz | its own | +20 % | +1 % | −1 % |
+| 216.31 MHz | of 217.60 MHz | 0 % | +8 % | −3 % |
+| 217.60 MHz | none | +24 % | +1 % | −2 % |
+| 217.60 MHz | its own | 0 % | −1 % | −2 % |
+| 217.60 MHz | of 216.31 MHz | +18 % | −7 % | −1 % |
+
+(Mean of the 28 maps, corrected for the primary beam. Disk: median inside 0.8 solar radii.)
+
+- **The 217.60 MHz table is the wrong one. Instrumental.** It takes the noise storm's circular
+  polarisation away in both channels, at all times. The 216.31 MHz table keeps it in both.
+- **With the 216.31 MHz table and the brightness restored, both channels agree:** noise storm
+  V/I +20 % and +18 %, disk ratio 0.95, and the same rise of V/I during the scan and at the burst.
+  That rise is **solar**: it is in both channels, with and without a table.
+- **Not repaired at 217.60 MHz:** the patches in Q/I on the disk are there with every table and
+  without one, so they come from an earlier step or from noise (not confirmed). The noise storm
+  has Q/I = −7 %.
+- The true V/I of the noise storm is not known. Without a table it is 4–6 points higher than with
+  the good one.
+- The wrong table brings the noise storm's V/I to zero on average. The fit may have treated the
+  noise storm as unpolarised; **not confirmed**.
+
 ### The same on 17 September 2014
 
 The same happened on 17 September 2014 at 177.91/179.20 MHz, in the other direction
@@ -478,7 +512,9 @@ Rerun with it flagged, the storm keeps its light curve and V/I; levels move by �
 
 - Why the 217.60 MHz leakage table takes 9–10 % more flux, and why both tables lower
   Stokes I by 10–19 % (section 10).
-- Why the 217.60 MHz table removes the noise storm's circular polarisation (section 10).
+- Why the 217.60 MHz table removes the noise storm's circular polarisation (section 10), and how
+  the pipeline can tell a wrong table from a good one.
+- The Q/I patches on the disk at 217.60 MHz, with every table (section 10).
 - Why the maps of 178–216 MHz become smoother after the 04:19:55 burst.
 - Why the 79.36 MHz disk dims during the low-frequency burst.
 - 132 MHz: the bandpass's last fine channel, the cross-hand phase and the polarisation

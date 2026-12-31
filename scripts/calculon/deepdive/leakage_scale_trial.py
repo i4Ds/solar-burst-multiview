@@ -8,7 +8,10 @@ is also estimated from the Stokes I visibilities alone (what a pipeline could do
 Then: goquartical, the pipeline's wsclean command (IQUV, 28 frames of 10 s), and the pipeline's primary-beam and
 leakage correction and helioprojective maps for a quiet frame, the brightest frame and the mean of the 28 frames.
 
-    python leakage_scale_trial.py <obsid> <OUT> [channel]   -> OUT/results_<channel>.json, OUT/maps_<channel>.npz
+    python leakage_scale_trial.py <obsid> <OUT> [channel [table channel]]
+    -> OUT/results_<channel>[_table<t>].json, OUT/maps_<same>.npz
+
+With a table channel, the other channel's leakage table is used (factor from the leakage test of 30 Dec 2026).
 """
 import glob, json, os, re, shutil, sys
 import numpy as np
@@ -25,6 +28,8 @@ from paircars.pipeline.single_image_mwapbcor import get_pbcor_image
 
 OBS, OUT = sys.argv[1:3]
 ONLY = sys.argv[3] if len(sys.argv) > 3 else "all"
+TABLE = sys.argv[4] if len(sys.argv) > 4 else ""        # leakage table of this channel instead of the own one
+TAG = ONLY + (f"_table{TABLE}" if TABLE else "")
 CHANS = {"1093148224": (169, 170), "1094959208": (139, 140)}[OBS]
 RUN = f"{OBS}_ch{CHANS[0]}-{CHANS[1]}"
 P = "/scratch/andre_csillaghy/paircars"
@@ -64,16 +69,17 @@ def geometry(h, shape):
 
 def fluxes(prefix):
     """per frame: flux of I, Q, U, V within 2 R_sun; quiet disk (clipped map); peak; noise outside 3 R_sun"""
-    r = {k: [] for k in ("total", "quiet", "peak", "noise", "Q", "U", "V")}
+    r = {k: [] for k in ("total", "quiet", "peak", "noise", "Q", "U", "V", "srcQ", "srcU", "srcV")}
     for i, f in enumerate(frames(prefix)):
         h = fits.getheader(f); d = np.nan_to_num(fits.getdata(f).squeeze())
         b, rad = geometry(h, d.shape); m = rad < 2
         lev = np.percentile(d[m & (d > 0)], 95)
         r["total"].append(d[m].sum() / b); r["quiet"].append(np.clip(d, None, lev)[m].sum() / b)
         r["peak"].append(d.max()); r["noise"].append(d[rad > 3].std())
+        src = np.unravel_index(np.argmax(np.where(m, d, -np.inf)), d.shape)      # brightest source
         for s in "QUV":
             q = np.nan_to_num(fits.getdata(frames(prefix, s)[i]).squeeze())
-            r[s].append(q[m].sum() / b)
+            r[s].append(q[m].sum() / b); r["src" + s].append(q[src] / d[src])
     return {k: [float(x) for x in v] for k, v in r.items()}
 
 
@@ -117,30 +123,34 @@ def corrected_cube(prefix, which, tag, leak):
 res, maps = {"factors": {}}, {}
 for c in CHANS if ONLY == "all" else (int(ONLY),):
     before = glob.glob(f"{WT}/target_{OBS}_ch_{c}_t_*_basiccal_nopol.ms")[0]
-    pre = {"noD": f"{WT}/imaging_ch{c}_noD", "D": f"{WT}/imaging_ch{c}_final", "scaled": f"{OUT}/imaging_ch{c}_scaled"}
+    pre = {"noD": f"{WT}/imaging_ch{c}_noD", "D": f"{WT}/imaging_ch{c}_final", "scaled": f"{OUT}/imaging_ch{c}_scaled" + (f"_table{TABLE}" if TABLE else "")}
+    tc, x = TABLE or c, f"{c}" + (f"_table{TABLE}" if TABLE else "")
     for k in ("noD", "D"):
         res[f"{c}_{k}"] = fluxes(pre[k])
     f = float(np.median(res[f"{c}_noD"]["total"]) / np.median(res[f"{c}_D"]["total"]))
+    if TABLE:
+        lt = json.load(open(f"{OUT}/../leaktest/results.json"))
+        f = float(np.median(res[f"{c}_noD"]["total"]) / np.median(lt[f"{c}_D{TABLE}"]["total"]))
     if len(glob.glob(f"{pre['scaled']}-t*-V-image.fits")) != 28:
-        dc = f"{OUT}/ch{c}_scaled.dcal"
-        shutil.rmtree(dc, ignore_errors=True); shutil.copytree(f"{CALT}/selfcal_{OBS}_ch_{c}.dcal", dc)
+        dc = f"{OUT}/ch{x}_scaled.dcal"
+        shutil.rmtree(dc, ignore_errors=True); shutil.copytree(f"{CALT}/selfcal_{OBS}_ch_{tc}.dcal", dc)
         for g in glob.glob(f"{dc}/D/D_*/gains"):
             z = zarr.open(g, mode="r+"); z[...] = z[...] / np.sqrt(f)
-        ms = f"{OUT}/ch{c}_scaled.ms"
+        ms = f"{OUT}/ch{x}_scaled.ms"
         shutil.rmtree(ms, ignore_errors=True); shutil.copytree(before, ms)
         qc = (f"goquartical input_ms.path={ms} input_ms.data_column=CORRECTED_DATA output.log_to_terminal=True "
-              f"output.log_directory={OUT}/qc_{c}.log output.gain_directory={OUT}/qc_{c}_temp.dcal output.overwrite=True "
+              f"output.log_directory={OUT}/qc_{x}.log output.gain_directory={OUT}/qc_{x}_temp.dcal output.overwrite=True "
               f"output.products=[corrected_data] output.columns=[CORRECTED_DATA] output.flags=True solver.terms=[D] "
               f"solver.iter_recipe=[0] solver.propagate_flags=True solver.threads={NCPU} dask.threads=1 "
               f"dask.scheduler=threads D.type=complex D.load_from={dc}/D")
         assert run_quartical(qc, "paircarsquartical") == 0
         fv = vis_factor(before, ms) * f       # the scaled data already hold f
-        json.dump(fv, open(f"{OUT}/visfactor_{c}.json", "w"))
+        json.dump(fv, open(f"{OUT}/visfactor_{x}.json", "w"))
         p = wt.wsclean_commands(f"{PIPE_W}/logs/imaging_{OBS}_ch_{c}.log")[0].split()
         cmd = " ".join(pre["scaled"] if i and p[i - 1] == "-name" else a for i, a in enumerate(p[:-1])) + " " + ms
         assert run_wsclean(cmd, "paircarswsclean") == 0
         shutil.rmtree(ms, ignore_errors=True)
-    fv = json.load(open(f"{OUT}/visfactor_{c}.json"))
+    fv = json.load(open(f"{OUT}/visfactor_{x}.json"))
     res["factors"][str(c)] = dict(images=f, visibilities=fv)
     res[f"{c}_scaled"] = fluxes(pre["scaled"])
     print(f"ch {c}: factor from the images {f:.3f}, from the visibilities {fv:.3f}", flush=True)
@@ -149,14 +159,15 @@ for c in CHANS if ONLY == "all" else (int(ONLY),):
     for k in pre:
         q = res[f"{c}_{k}"]
         print(f"ch {c} {k}: median flux {np.median(q['total'])/1e3:.1f} kJy, quiet disk {np.median(q['quiet'])/1e3:.1f}, "
-              + ", ".join(f"{s}/I {100*np.median(np.array(q[s])/np.array(q['total'])):.1f}%" for s in "QUV"), flush=True)
+              + ", ".join(f"{s}/I {100*np.median(np.array(q[s])/np.array(q['total'])):.1f}%" for s in "QUV")
+              + f"; brightest source V/I {100*np.median(q['srcV']):.1f}%", flush=True)
         # the leakage file was measured with D applied, so it is not used without D
-        leak = "" if k == "noD" else f"{CALT}/selfcal_{OBS}_ch_{c}.leakage"
+        leak = "" if k == "noD" else f"{CALT}/selfcal_{OBS}_ch_{tc if k == 'scaled' else c}.leakage"
         for which, nm in ((10, "quiet"), (burst, "burst"), ("mean", "mean")):
-            x, h = corrected_cube(pre[k], which, f"ch{c}_{k}", leak)
-            maps[f"{c}_{k}_{nm}"] = x
+            cube, h = corrected_cube(pre[k], which, f"ch{x}_{k}", leak)
+            maps[f"{c}_{k}_{nm}"] = cube
             res[f"{c}_{k}_{nm}_hdr"] = {a: h.get(a) for a in ("CDELT1", "CDELT2", "CRPIX1", "CRPIX2", "CRVAL1", "CRVAL2",
                                                              "CUNIT1", "BUNIT", "BMAJ", "BMIN", "BPA", "DATE-OBS", "RSUN_OBS")}
-        json.dump(res, open(f"{OUT}/results_{ONLY}.json", "w"), indent=1)
-np.savez_compressed(f"{OUT}/maps_{ONLY}.npz", **maps)
+        json.dump(res, open(f"{OUT}/results_{TAG}.json", "w"), indent=1)
+np.savez_compressed(f"{OUT}/maps_{TAG}.npz", **maps)
 print("SCALE_TRIAL_DONE")
