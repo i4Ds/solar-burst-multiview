@@ -56,6 +56,16 @@ DIVES = [
      "first-frame bursts are instrumental (cause not confirmed). On the quiet run's 12.8 s maps, 74 s is no "
      "burst; at 150 s the storm source's flux doubles while the rest of the Sun stays: likely solar. The "
      "burst step now leaves burst frames out of its background and also uses the source's total flux."),
+    ("october2026", "deepdive-bursts-october2026.md",
+     "The 36 bursts imaged in October 2026: what to keep, what to redo",
+     ["1339475176", "1347335176", "1347594008", "1348547272", "1387165944", "1406167216", "1407292216",
+      "1416884416", "1419137056", "1419137296", "1419477136", "1446861616", "1446865216", "1446870616",
+      "1449551392", "1450835520", "1451778960", "1451779192", "1451801392", "1458877312", "1469325616",
+      "1475301616"],
+     "17 keep, 15 caveat, 4 redo (instrumental): 30 Sep 2022 ch 116 used an AOFlagger-on calibrator; 21 Dec 2023 "
+     "has a broken calibrator bandpass (stripes); 29 Dec 2024 stopped in the uv-taper step; 12 Dec 2025 ch 138 puts "
+     "the source at disk centre while its neighbours put it at the limb. The October P-AIRCARS removed calibrator "
+     "flags after the first bandpass round in 27 of 34 runs, so the brightness scale is uncertain."),
 ]
 
 

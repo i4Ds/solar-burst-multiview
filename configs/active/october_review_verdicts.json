@@ -1,0 +1,182 @@
+{
+ "1339475176_ch127_peak4s": {
+  "verdict": "caveat",
+  "why": "Limb source SW, at the right time. 47 % of the Sun data flagged, 28 of 136 tiles dead (Phase II extended); 26 % of the flux lies beyond 2 R☉.",
+  "redo_watch": "heavy flagging; check the outer halo against the beam"
+ },
+ "1347335176_ch140_peak4s": {
+  "verdict": "keep",
+  "why": "S/N 2613, self-cal DR 13 600, one clean source over the AR at the burst peak. Channel 140 (179 MHz), not 127.",
+  "redo_watch": "nothing special"
+ },
+ "1347594008_ch127_peak4s": {
+  "verdict": "keep",
+  "why": "S/N 454, one clean source at the MWA light-curve maximum (e-Callisto peak 25 s later).",
+  "redo_watch": "type V after the III: follow the later peak too"
+ },
+ "1348547272_ch116_s2burst": {
+  "verdict": "redo",
+  "why": "Calibrator 1348574416 is ASVO job 929914, converted with AOFlagger ON (MS HISTORY). The map itself is clean (S/N 1478).",
+  "redo_watch": "use the no-AOFlagger calibrator conversion (job 1115925, as ch 125 did)"
+ },
+ "1348547272_ch125_peak4s": {
+  "verdict": "keep",
+  "why": "S/N 890, one source at the burst peak; calibrator reconverted without AOFlagger (job 1115925).",
+  "redo_watch": "nothing special"
+ },
+ "1387165944_ch127_peak4s": {
+  "verdict": "redo",
+  "why": "Stripes across the whole field, restoring beam 8504″ × 575″, S/N 15, self-cal DR 90. Instrumental; cause not confirmed (58 % flagged, 26 of 145 tiles dead, 4 s).",
+  "redo_watch": "check uv coverage after flagging and the restoring-beam fit before imaging"
+ },
+ "1406167216_ch127_peak4s": {
+  "verdict": "keep",
+  "why": "S/N 1049, source north of disk centre over the AR. Window on the rise, 17 s before the e-Callisto type II peak.",
+  "redo_watch": "image the whole type II, not 4 s"
+ },
+ "1407292216_ch127_peak4s": {
+  "verdict": "keep",
+  "why": "S/N 646, two lobes over the AR at the flare; broad RSP hump peaks 35 s later.",
+  "redo_watch": "follow the 40 s hump"
+ },
+ "1416884416_ch127_peak4s": {
+  "verdict": "caveat",
+  "why": "Burst at the right time, 0.27 R☉ from the STIX C5.4 flare. 58 % flagged, 39 of 144 tiles dead; only 2.8 min of data.",
+  "redo_watch": "heavy flagging"
+ },
+ "1419137056_ch127_peak4s": {
+  "verdict": "caveat",
+  "why": "Source 0.30 R☉ from the STIX M5.0 flare, but S/N 117, self-cal DR 194, blotchy background to 6000″.",
+  "redo_watch": "low dynamic range; check the calibrator (PKS2356-61, 6.7 h)"
+ },
+ "1419137296_ch127_peak4s": {
+  "verdict": "caveat",
+  "why": "Type II. Source 0.29 R☉ from the STIX flare; S/N 136, DR 246. Window in the last 4 s of the observation.",
+  "redo_watch": "window at the observation end; the first run gave no result"
+ },
+ "1419477136_ch127_peak4s": {
+  "verdict": "redo",
+  "why": "No image: imaging stopped in calc_uvtaper (IndexError, the uv histogram never falls below 1 % of its maximum). Calibration and self-cal (DR 615) finished.",
+  "redo_watch": "pipeline error, not the data (not confirmed); check the uv-taper step"
+ },
+ "1446861616_ch127_peak4s": {
+  "verdict": "caveat",
+  "why": "Bright burst (light curve ×50) but S/N only 117 and a diffuse source; DR 1690 from the reused self-cal of the first run.",
+  "redo_watch": "compare with neighbouring frames; self-cal was reused from the first run"
+ },
+ "1446865216_ch127_peak4s": {
+  "verdict": "caveat",
+  "why": "Weak event (light curve ×2), untyped, tier C. Source 0.88 R☉ from the STIX flare of that hour.",
+  "redo_watch": "is this a burst at all? check the dynamic spectrum first"
+ },
+ "1446870616_ch127_peak4s": {
+  "verdict": "caveat",
+  "why": "Two sources: NW limb (0.32 R☉ from the STIX C3.6 flare) and one on the disk of similar size. Both kept (solar or instrumental not confirmed).",
+  "redo_watch": "two sources: follow both in time"
+ },
+ "1449551392_allch_s2": {
+  "verdict": "caveat",
+  "why": "Composite of the 11 channel series; contains ch 138 (wrong position) and the weak ch 97 and 132.",
+  "redo_watch": "rebuild from the redone channels"
+ },
+ "1449551392_ch120_s2_full": {
+  "verdict": "keep",
+  "why": "West-limb source 0.37 R☉ above the STIX M2 flare, same place as the neighbours; S/N 394, DR 1711.",
+  "redo_watch": "nothing special"
+ },
+ "1449551392_ch132_peak4s": {
+  "verdict": "caveat",
+  "why": "Limb source present, but a diffuse disk source of similar size, negatives −11 %, self-cal DR 136.",
+  "redo_watch": "low self-cal DR in this channel"
+ },
+ "1449551392_ch132_s2_full": {
+  "verdict": "caveat",
+  "why": "Same as the 4 s product (same self-cal): limb source plus diffuse disk source, DR 136.",
+  "redo_watch": "low self-cal DR in this channel"
+ },
+ "1449551392_ch138_s2_full": {
+  "verdict": "redo",
+  "why": "Source near disk centre in all 50 frames, while ch 132 (169 MHz) and ch 143 (183 MHz) put it at the west limb in all 50. Instrumental: a position error in this channel (cause not confirmed).",
+  "redo_watch": "check the position against the neighbouring channels frame by frame"
+ },
+ "1449551392_ch143_s2_full": {
+  "verdict": "keep",
+  "why": "West limb, consistent with the other channels; S/N 565.",
+  "redo_watch": "nothing special"
+ },
+ "1449551392_ch146_s2_full": {
+  "verdict": "keep",
+  "why": "West limb, consistent; S/N 555.",
+  "redo_watch": "nothing special"
+ },
+ "1449551392_ch152_s2_full": {
+  "verdict": "keep",
+  "why": "West limb, consistent; S/N 565.",
+  "redo_watch": "nothing special"
+ },
+ "1449551392_ch158_s2_full": {
+  "verdict": "keep",
+  "why": "West limb, consistent; S/N 587.",
+  "redo_watch": "nothing special"
+ },
+ "1449551392_ch161-158_drift_h": {
+  "verdict": "keep",
+  "why": "Composite of ch 161 and 158, both kept.",
+  "redo_watch": "rebuild from the redone channels"
+ },
+ "1449551392_ch161_s2_full": {
+  "verdict": "keep",
+  "why": "West limb, consistent; S/N 533.",
+  "redo_watch": "nothing special"
+ },
+ "1449551392_ch167_s2_full": {
+  "verdict": "keep",
+  "why": "West limb, consistent; S/N 855.",
+  "redo_watch": "nothing special"
+ },
+ "1449551392_ch173_s2_full": {
+  "verdict": "keep",
+  "why": "West limb, consistent; S/N 803.",
+  "redo_watch": "nothing special"
+ },
+ "1449551392_ch97_s2_full": {
+  "verdict": "caveat",
+  "why": "Limb source present in 36 of 50 frames, diffuse disk emission in 14; S/N 76, DR 123, three components.",
+  "redo_watch": "lowest channel: weak self-cal"
+ },
+ "1450835520_ch127_peak4s": {
+  "verdict": "caveat",
+  "why": "Clean source (S/N 620) but at disk centre, 0.99 R☉ from the STIX M5.2 flare at the east limb. Solar or instrumental not confirmed.",
+  "redo_watch": "position against other channels and against the flare"
+ },
+ "1451778960_ch128_peak4s": {
+  "verdict": "keep",
+  "why": "S/N 394, one source 0.30 R☉ from the STIX C4.5 flare. Channel 128.",
+  "redo_watch": "nothing special"
+ },
+ "1451779192_ch127_peak4s": {
+  "verdict": "keep",
+  "why": "S/N 167, source 0.11 R☉ from the STIX flare.",
+  "redo_watch": "nothing special"
+ },
+ "1451801392_ch129_peak4s": {
+  "verdict": "keep",
+  "why": "S/N 187, DR 1920, source 0.41 R☉ from the STIX C7.4 flare. Channel 129.",
+  "redo_watch": "nothing special"
+ },
+ "1458877312_ch127_peak4s": {
+  "verdict": "caveat",
+  "why": "Type IV continuum during an X1.4 flare: extended emission is expected. S/N 53, negatives −17 %, calibrator with 41 of 256 tiles dead; the light curve is flat, so the 4 s are not a peak.",
+  "redo_watch": "image the continuum over minutes, not a peak"
+ },
+ "1469325616_ch127_peak4s": {
+  "verdict": "caveat",
+  "why": "East-limb source at the burst peak; S/N 86, self-cal DR 130, 39 % of the flux beyond 2 R☉.",
+  "redo_watch": "low dynamic range"
+ },
+ "1475301616_ch127_peak4s": {
+  "verdict": "caveat",
+  "why": "Source over the AR, S/N 320; the calibrator started with 72 % flagged (48 dead tiles). Window on a small bump (light curve ×2).",
+  "redo_watch": "calibrator quality; the type II needs the whole observation"
+ }
+}
