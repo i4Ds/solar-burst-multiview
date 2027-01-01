@@ -295,7 +295,8 @@ def fig_pc_maps(root, day, d, out, label):
         tb = rj_tb(np.nanmean(z["data"][:, j], axis=0), float(z["freqs"][j]), b[0], b[1])
         _tb_panel(ax, tb, list(z["extent"]), f"{float(z['freqs'][j]):.2f} MHz", d["sun"]["radius_arcsec"])
         if what := marks.get(str(round(float(z["freqs"][j]) / 1.28))):
-            fs.note(ax, "instrumental: " + " and ".join(what) + " not reliable")
+            ax.text(0.98, 0.02, "instrumental:\n" + " and\n".join(what) + "\nnot reliable", transform=ax.transAxes,
+                    ha="right", va="bottom", fontsize=6, color="white", bbox=dict(fc="#b00020", ec="none", alpha=0.9))
     what = "with self-calibration"
     fl = _frame_label([npz for _, npz in pairs])
     fs.suptitle(fig, f"{_heading(day, d)}: P-AIRCARS, mean of the {fl} maps, Rayleigh–Jeans brightness temperature")

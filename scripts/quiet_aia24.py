@@ -227,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
         return movie(recs, aia, aext, lo, hi, aia_lbl, date, cal, a.out / a.movie, a.marks)
 
     # Figure 1: the 24 maps
-    vmax = float(np.ceil(np.nanpercentile([np.nanmax(r["tb"]) for r in recs], 90) * 10) / 10)
+    vmax = MOVIE_VMAX       # one fixed scale for every day, as the movie (1 Jan 2027; before: set per day, up to 11 MK)
     fig, axes = plt.subplots(5, 5, figsize=(17, 17.6), constrained_layout=True)
     ax = axes.flat[0]
     aia_image(ax, aia, aext, lo, hi)
@@ -260,7 +260,7 @@ def main(argv: list[str] | None = None) -> int:
     cb.set_label("Stokes I brightness temperature (MK)")
     fig.suptitle(head + f".\nRayleigh–Jeans T_B with each band's beam, 0–{vmax:.1f} MK (bands above it saturate); "
                  "contours at 30, 50, 70 and 90 % of each band's peak; circles at 1 and 2 R☉. Axes in arcsec."
-                 + (" Red label: the leakage table of that channel is suspicious." if a.marks else ""),
+                 + ("\nRed label: the leakage table of that channel is suspicious." if a.marks else ""),
                  fontsize=12)
     n1, n2 = a.names or (f"{tag}_aia24_I", f"{tag}_aia24_overlay")
     out1 = a.out / f"{n1}.svg"
