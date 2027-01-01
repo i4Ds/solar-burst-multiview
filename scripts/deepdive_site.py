@@ -70,7 +70,7 @@ DIVES = [
      "A noise storm at the west limb and bursts at 04:18 (below 100 MHz) and 04:19:55 (150-240 MHz), "
      "all solar and kept. 79-99 MHz imaged after a P-AIRCARS uv-taper patch. 217.60 MHz is 10-18 % "
      "too faint: step by step, the leakage (D) correction makes it. The 217.60 MHz table is wrong: it also removes the "
-     "noise storm's circular polarisation. The 216.31 MHz table on both, with the brightness restored, repairs both (test)."),
+     "noise storm's circular polarisation. The 216.31 MHz table on both, with the brightness restored, repairs both (test). Survey of all eight processed days: 34 of 169 leakage tables are suspicious, 28 of them on the four days with a strongly polarised source."),
     ("mar26-2015", "deepdive-mar26-2015.md", "26 March 2015", ["1111376776"],
      "A polarised, variable compact source next to NOAA 2305 (noise storm, not confirmed). The "
      "Stokes V to U swap at 195.84 MHz came from the scattered 3C444 cross-hand phase; smoothing it "

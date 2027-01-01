@@ -43,6 +43,12 @@ unchanged).
 
 ![Circular polarisation of the noise storm and channel ratio over time](../figures/quiet2014/aug27_dd/leakscale/shared_table_time.svg)
 
+It is not only this channel and not only this day: 34 of the 169 leakage tables of the eight
+processed days are suspicious, nearly all on the four days with a strongly polarised source
+(section 10). On this day the noise storm also loses its polarisation at 178, 196 and 197 MHz.
+
+![Brightness and polarisation change of every leakage table](../figures/quiet2014/aug27_dd/leaksurvey/overview.svg)
+
 ![Leakage test: ratio per map with each table](../figures/quiet2014/aug27_dd/leaktest/leakage_test.svg)
 
 ![Ratio of the two channels after each step](../figures/quiet2014/aug27_dd/nb/pair_ratio_by_step.svg)
@@ -437,6 +443,68 @@ Why the fit goes wrong at 217.60 MHz is **not confirmed**. Possible: the leakage
 on a source that is itself varying and partly polarised (the noise storm), and the fit has
 too little signal (uncertainties above the values). 
 
+### All processed days: how often is a leakage table wrong?
+
+Run on 1 Jan 2027 (`scripts/calculon/deepdive/leakage_survey.py`, `leakage_gains_dump.py`,
+`leakage_survey_figs.py`; reads only). The 169 leakage tables of the eight quiet-Sun days
+processed in channel pairs, with the finished maps. From each table: how much it changes the
+brightness, and how much circular polarisation it adds or removes.
+
+![Brightness and polarisation change of every leakage table](../figures/quiet2014/aug27_dd/leaksurvey/overview.svg)
+
+- **34 of 169 tables are suspicious:** 27 change the brightness by more than 15 %, 12 shift V/I by
+  10 points or more (5 do both). Ten change the brightness 1.9 to 9 times.
+- **They are on the days with a strongly polarised source:** 28 of 80 tables on 27 August,
+  17 September, 15 October and 26 March (brightest source up to 20–80 % polarised), 6 of 89 on
+  the other four days, and there never more than 1.24 times.
+- That fits a fit disturbed by a polarised source, but it is **not confirmed**: on 17 September
+  the source is most polarised at 216–241 MHz (78–80 %), and there the brightness is unchanged.
+
+**The tables make most of the brightness difference between the two channels. Instrumental.**
+
+![Channel ratio from the tables against the ratio in the maps](../figures/quiet2014/aug27_dd/leaksurvey/ratio_table_vs_maps.svg)
+
+For the 78 pairs with two tables, the ratio calculated from the tables alone follows the ratio in
+the maps (correlation 0.86). Dividing it out halves the typical scatter, from 4 % to 2 %, and
+leaves 10 pairs outside 0.95–1.07 instead of 17.
+
+![Brightness over frequency, as now and without the table's factor](../figures/quiet2014/aug27_dd/leaksurvey/spectra.svg)
+
+The maps of the worst pairs, as they are now and divided by the table's factor:
+
+![Maps of the pairs with the largest change](../figures/quiet2014/aug27_dd/leaksurvey/maps_brightness.svg)
+
+Not everything is the table. On 26 March at 97/99 MHz the disk is then far too faint, on
+17 September a jump remains at 160/161 MHz, and on 15 October the 120.32 MHz map is almost empty
+and has no table. There an earlier step is wrong too.
+
+**On 27 August three more channels lose the noise storm's circular polarisation. Instrumental.**
+
+![27 August: noise storm polarisation at 178 to 241 MHz](../figures/quiet2014/aug27_dd/leaksurvey/maps_polarisation.svg)
+
+At 177.92, 195.84 and 197.12 MHz the tables shift V/I by 12–16 points and the noise storm has
+−2 to +3 %; at 179.20, 239.36 and 240.64 MHz they shift it by 3–6 points and it has +11 to +12 %.
+At 196/197 MHz **both** channels are wrong in the same way, so comparing the two channels does not
+find it, and one table for both would not repair it.
+
+**How the pipeline can tell.** Its own check does not see it: for the tables of 26 March at
+97–109 MHz and 17 September at 160/161 MHz it reports a remaining leakage below 1 %. The table
+itself shows it:
+
+| Table of one of the channels | Pairs | Ratio in the maps outside 0.95–1.07 | V/I of the two channels differs by more than 5 points |
+|---|---|---|---|
+| changes brightness > 15 % or V/I ≥ 10 points | 20 | 12 | 9 |
+| changes less | 58 | 5 | 2 |
+
+**Limits.**
+
+- The factor is the median over all baselines. It reproduces the four changes measured by imaging
+  within 11 % (0.97, 0.91, 1.93, 3.33 against 0.90, 0.82, 2.05, 3.27). So the small changes, such as
+  the +10 % of most tables on 8 December, are not certain.
+- The mean over baselines was tried first and is wrong: a few tiles with values near zero dominate it.
+- "Divided by the factor" is calculated, not imaged again.
+- The limits of 15 % and 10 points were chosen on these days and not tested on others.
+
 ### The steps before, all fine
 
 ![Intensity self-calibration, rounds 0–9](../figures/quiet2014/aug27_dd/nb/15_selfcal_rounds_images.svg)
@@ -512,8 +580,8 @@ Rerun with it flagged, the storm keeps its light curve and V/I; levels move by �
 
 - Why the 217.60 MHz leakage table takes 9–10 % more flux, and why both tables lower
   Stokes I by 10–19 % (section 10).
-- Why the 217.60 MHz table removes the noise storm's circular polarisation (section 10), and how
-  the pipeline can tell a wrong table from a good one.
+- Why the tables of 177.92, 195.84, 197.12 and 217.60 MHz remove the noise storm's circular
+  polarisation (section 10). A test that recognises such tables is found, not yet in the pipeline.
 - The Q/I patches on the disk at 217.60 MHz, with every table (section 10).
 - Why the maps of 178–216 MHz become smoother after the 04:19:55 burst.
 - Why the 79.36 MHz disk dims during the low-frequency burst.
