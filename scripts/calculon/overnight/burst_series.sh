@@ -95,8 +95,15 @@ for try in 1 2; do
   hung=
   until grep -qE "$DONE_RE" "$mlog" 2>/dev/null; do
     squeue -M calc-cpu -h -n "paircars_$pid" | grep -q . || { sleep 120; grep -qE "$DONE_RE" "$mlog" 2>/dev/null || break; }
-    if [[ -f $mlog && -n $(find "$mlog" -mmin +"$SILENT_MIN") ]]; then
-      hung=1; log "P-AIRCARS log silent for $SILENT_MIN min (hung worker?): cancelling job $pid"
+    # Silence alone is not a hang (1 Jan 2027, bursts run 1416628816 ch 58 and 61): the final
+    # imaging at 0.25 s writes thousands of maps for hours without a log line, and a run whose
+    # worker waits in the queue (calculon full) logs nothing either. Both runs were cancelled
+    # after ~6 h of good work. A run counts as hung only if the log AND the work folder have been
+    # silent for SILENT_MIN and none of its jobs is waiting in the queue.
+    if [[ -f $mlog && -n $(find "$mlog" -mmin +"$SILENT_MIN") ]] \
+       && [[ -z $(find "$P/work/$TAG" -mmin -"$SILENT_MIN" -type f -print -quit 2>/dev/null) ]] \
+       && ! squeue -M calc-cpu -h -t PD -n "paircars_$pid" | grep -q .; then
+      hung=1; log "P-AIRCARS log silent for $SILENT_MIN min, work folder too, no job waiting (hung worker?): cancelling job $pid"
       scancel -M calc-cpu -n "paircars_$pid"; sleep 60; break
     fi
     sleep 120
