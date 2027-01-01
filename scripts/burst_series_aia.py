@@ -71,6 +71,9 @@ def main(argv=None) -> int:
     p.add_argument("--fov", type=float, default=1100.0, help="half width of the map panels (arcsec)")
     p.add_argument("--aia", type=Path)
     p.add_argument("--movie", action="store_true")
+    p.add_argument("--lc", type=Path, help="light curve from the data, 2 columns: unix time (s), flux "
+                   "(e.g. the 0.25 s short-baseline flux): drawn with the map peaks under the movie")
+    p.add_argument("--no-cut", action="store_true", help="show the whole map, not only above 12 %% of the peak")
     a = p.parse_args(argv)
 
     f, beam, tb, times, ext = load(a.cube)
@@ -112,7 +115,7 @@ def main(argv=None) -> int:
     def map_panel(ax, i):
         m = tb[i]
         pk = float(np.nanmax(m))
-        im = ax.imshow(np.where(m > CUT_FRAC * pk, m, np.nan), origin="lower", extent=ext, cmap="jet",
+        im = ax.imshow(m if a.no_cut else np.where(m > CUT_FRAC * pk, m, np.nan), origin="lower", extent=ext, cmap="jet",
                        vmin=0.0, vmax=vmax, interpolation="nearest", rasterized=True)
         ax.contour(m, levels=[l * pk for l in LEVELS], extent=ext, origin="lower", colors="black", linewidths=0.4)
         ax.add_patch(Circle((0, 0), RSUN, fill=False, color="brown", lw=0.8))
@@ -164,11 +167,14 @@ def main(argv=None) -> int:
         gs = fig.add_gridspec(2, 2, height_ratios=[4, 1.2])
         a1, a2, a3 = fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[0, 1]), fig.add_subplot(gs[1, :])
         tt = np.array([(times[i] - times[sel[0]]).total_seconds() for i in sel])
+        t0s = times[sel[0]].timestamp()
+        lc = np.loadtxt(a.lc) if a.lc else None
         w = FFMpegWriter(fps=8, bitrate=2400)
         with w.saving(fig, str(a.out.with_suffix(".mp4")), dpi=90):
             for k, i in enumerate(sel):
-                for x in (a1, a2, a3):
-                    x.clear()
+                fig.clf()
+                gs = fig.add_gridspec(2, 2, height_ratios=[4, 1.2])
+                a1, a2, a3 = fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[0, 1]), fig.add_subplot(gs[1, :])
                 aia_panel(a1)
                 m = tb[i]
                 pk = float(np.nanmax(m))
@@ -177,10 +183,16 @@ def main(argv=None) -> int:
                 a1.set_title(f"{lbl} + this frame's contours", fontsize=9)
                 map_panel(a2, i)
                 a2.set_title(f"{f:.2f} MHz  {tfmt(times[i])} UT  peak {pk:.0f} MK", fontsize=9)
-                a3.plot(tt, peaks[sel], color="0.3", lw=0.8)
-                a3.axvline(tt[k], color="red", lw=1)
+                a3.plot(tt, peaks[sel], color="tab:blue", lw=0.9, label="map peak T_B (MK)")
+                a3.set_ylabel("map peak T_B (MK)", fontsize=8, color="tab:blue")
+                if lc is not None:
+                    b3 = a3.twinx()
+                    b3.plot(lc[:, 0] - t0s, lc[:, 1], color="0.3", lw=0.7)
+                    b3.set_ylabel("flux from the data", fontsize=8, color="0.3")
+                    b3.tick_params(labelsize=7)
+                a3.axvline(tt[k], color="red", lw=1.2)
+                a3.set_xlim(tt[0], tt[-1])
                 a3.set_xlabel(f"seconds from {tfmt(times[sel[0]])} UT", fontsize=8)
-                a3.set_ylabel("peak T_B (MK)", fontsize=8)
                 a3.tick_params(labelsize=7)
                 fig.suptitle(f"{a.title}. Jet, linear 0–{vmax:.0f} MK. {made}", fontsize=9)
                 w.grab_frame()
