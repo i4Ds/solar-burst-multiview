@@ -92,7 +92,7 @@ for try in 1 2; do
   [[ -n $pid ]] || { tail -5 "$SUB"; notify "P-AIRCARS submission failed"; exit 1; }
   log "P-AIRCARS job $pid submitted (try $try)"
   mlog=$P/work/$TAG/main_paircars_$pid.log
-  hung=
+  hung= pd_since=
   until grep -qE "$DONE_RE" "$mlog" 2>/dev/null; do
     squeue -M calc-cpu -h -n "paircars_$pid" | grep -q . || { sleep 120; grep -qE "$DONE_RE" "$mlog" 2>/dev/null || break; }
     # Silence alone is not a hang (1 Jan 2027, bursts run 1416628816 ch 58 and 61): the final
@@ -101,9 +101,17 @@ for try in 1 2; do
     # after ~6 h of good work. A run counts as hung only if the log AND the work and out folders have been
     # silent for SILENT_MIN and none of its jobs is waiting in the queue. Both folders: wsclean writes
     # its maps into work/, the later steps (pbcor, helioprojective maps) into out/.
+    # A job that waits for more than PENDING_MAX_H (default 24 h) no longer counts as waiting:
+    # a bad request or a dead node would otherwise keep the run forever (review, 1 Jan 2027).
+    if squeue -M calc-cpu -h -t PD -n "paircars_$pid" | grep -q .; then
+      pd_since=${pd_since:-$(date +%s)}
+      waiting=$(( $(date +%s) - pd_since < ${PENDING_MAX_H:-24} * 3600 ))
+    else
+      pd_since=; waiting=0
+    fi
     if [[ -f $mlog && -n $(find "$mlog" -mmin +"$SILENT_MIN") ]] \
        && [[ -z $(find "$P/work/$TAG" "$P/out/$TAG" -mmin -"$SILENT_MIN" -type f -print -quit 2>/dev/null) ]] \
-       && ! squeue -M calc-cpu -h -t PD -n "paircars_$pid" | grep -q .; then
+       && (( ! waiting )); then
       hung=1; log "P-AIRCARS log silent for $SILENT_MIN min, work and out folders too, no job waiting (hung worker?): cancelling job $pid"
       scancel -M calc-cpu -n "paircars_$pid"; sleep 60; break
     fi
