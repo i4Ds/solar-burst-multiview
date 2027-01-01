@@ -536,10 +536,13 @@ class Controller:
         ctx = Ctx(self.root, day, self.r, BIN, read_json(self.root / day.obsid / "derive.json") or None,
                   read_json(self.root / day.cal / "derive.json") or None if day.cal else None)
         out: dict[str, str] = {}
+        runs: list[str] = []    # keys of the P-AIRCARS run stages (resources pc_run)
         newest = 0.0
         for stage in self.stages:
             for k in self.keys(stage, ctx):
                 key = State.key(stage.name, k)
+                if stage.resources == "pc_run":
+                    runs.append(key)
                 s = self.status(day.obsid, key)
                 if s is None:
                     need = stage.needs(ctx, k)
@@ -560,10 +563,27 @@ class Controller:
                     if m.exists():
                         newest = max(newest, m.stat().st_mtime)
                 out[key] = s or "waiting"
-        # figures whenever a stage finished since the last figure job
+        # A day whose P-AIRCARS runs all failed is "failed": no figures, no clean-up, its data
+        # kept for a look and a rerun (1 Jan 2027, André: "Yes, change it"). Before, it went
+        # figs -> cleanup -> "done" with nothing in it (21 Nov 2024 rerun: calibrator data
+        # missing, all 24 runs failed in seconds, extracted data deleted). No figures either
+        # while no run has succeeded yet.
+        run_ok = any(out[k] in ("ok", "poor") for k in runs)
+        if runs and not run_ok and all(out[k] in DONE for k in runs) and any(out[k] == "fail" for k in runs):
+            if st.get("day_failed") != "fail":
+                st.set("day_failed", "fail", f"all {sum(out[k] == 'fail' for k in runs)} failed P-AIRCARS runs, "
+                                            f"{sum(out[k] == 'skip' for k in runs)} skipped; data kept")
+                self.note(f"{day.obsid}: every P-AIRCARS run failed; day marked failed, data kept (no figs, no cleanup)")
+            out["figs"] = self.status(day.obsid, "figs") or "not made"
+            out["cleanup"] = "held (day failed)"
+            out["day_failed"] = "fail"
+            return out
+        if st.get("day_failed"):
+            st.clear("day_failed")      # runs were reset and one succeeded or is running again
+        # figures whenever a stage finished since the last figure job (once a run has succeeded)
         fs = self.status(day.obsid, "figs")
         fmark = next((st.dir / f"figs.{x}" for x in ("ok", "fail") if (st.dir / f"figs.{x}").exists()), None)
-        if fs != "running" and newest and (fmark is None or fmark.stat().st_mtime < newest):
+        if fs != "running" and newest and (run_ok or not runs) and (fmark is None or fmark.stat().st_mtime < newest):
             st.clear("figs")
             self.sbatch(day.obsid, "figs", "figs", ["python", "-m", "qs.figs", str(self.root), day.obsid])
         out["figs"] = self.status(day.obsid, "figs") or "waiting"
@@ -638,8 +658,10 @@ class Controller:
     # ------------------------------------------------------------ tick
 
     def started(self, obsid: str) -> bool:
-        """Processing has begun (data extracted to raw/) and the day is not cleaned up."""
-        return (self.root / obsid / "raw").exists() and State(self.root, obsid).get("cleanup") != "ok"
+        """Processing has begun (data extracted to raw/), the day is not cleaned up and not
+        failed (a failed day keeps its data but no longer takes a days_active slot)."""
+        st = State(self.root, obsid)
+        return (self.root / obsid / "raw").exists() and st.get("cleanup") != "ok" and st.get("day_failed") != "fail"
 
     def tick(self) -> dict:
         report = {}
@@ -655,6 +677,13 @@ class Controller:
             self.stale_check(day.obsid)
             if st.get("cleanup") in ("ok",):
                 report[day.obsid] = {"phase": "done"}
+                continue
+            if st.get("day_failed") == "fail":
+                # kept as it is, outside days_active; process() clears the mark once its runs
+                # are reset by hand (then it is an ordinary started day again)
+                stages = self.process(day)
+                report[day.obsid] = {"phase": "failed" if stages.get("day_failed") == "fail" else "processing",
+                                     **self.data_summary(day), "stages": stages}
                 continue
             started = self.started(day.obsid)
             if not started and active >= self.cfg["limits"]["days_active"]:
@@ -691,6 +720,8 @@ class Controller:
             report[day.obsid] = {"phase": "processing", **self.data_summary(day), "stages": self.process(day)}
             if report[day.obsid]["stages"].get("cleanup") == "ok":
                 report[day.obsid]["phase"] = "done"
+            elif report[day.obsid]["stages"].get("day_failed") == "fail":
+                report[day.obsid]["phase"] = "failed"
         self.cal_cleanup(report)
         self.validation = self.validate()
         self.write_status(report)
@@ -810,6 +841,8 @@ class Controller:
             det = ""
             if rep["phase"] == "data":
                 det = f"target {rep['target']}; cal {rep['cal']} {rep['calibrator']}"
+            elif rep["phase"] == "failed":
+                det = "every P-AIRCARS run failed; data kept, no figures, no clean-up (logs: ~/qs/logs)"
             elif rep["phase"] == "processing":
                 cnt: dict[str, int] = {}
                 for v in rep["stages"].values():

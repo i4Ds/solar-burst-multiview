@@ -55,6 +55,46 @@ def mark(root, obsid, key, s="ok"):
     (st.dir / f"{key}.jobid").unlink(missing_ok=True)
 
 
+def failed_day_check() -> None:
+    """A day whose P-AIRCARS runs all fail is marked "failed": no figures, no clean-up, data
+    kept, no days_active slot; resetting a run makes it an ordinary day again (1 Jan 2027).
+    Runs under the profile in QS_PROFILE, on a fresh QS_ROOT."""
+    from qs.common import State, load_catalogue
+    root = Path(os.environ["QS_ROOT"])
+    day = next(d for d in load_catalogue() if d.cal)
+    sun, cal = day.obsid, day.cal
+    pairs = ["84-85", "125-126"] if os.environ.get("QS_PROFILE", "quiet") != "active" else ["101", "125"]
+    tmp = root.parent
+    for o in (sun, cal):
+        for k in ("locate", "extract", "derive"):
+            mark(root, o, k)
+        (root / o / "source.json").parent.mkdir(parents=True, exist_ok=True)
+        (root / o / "source.json").write_text(json.dumps({"tar": f"/nas/{o}_1_ms.tar"}))
+        fake_derive(root, o, pairs)
+    os.environ["QS_FAKE_PC_RUNNING"] = "0"
+    c, rep = run(tmp, only=[sun])
+    runs = [k for k, v in rep[sun]["stages"].items() if k.startswith("pc_self@") and v == "running"]
+    assert len(runs) == len(pairs), rep[sun]
+    for k in runs:
+        mark(root, sun, k, "fail")
+        (State(root, sun).dir / f"{k}.attempts").write_text("9")      # retries used
+    c, rep = run(tmp, only=[sun])
+    subs = [" ".join(a) for a in c.submitted]
+    assert rep[sun]["phase"] == "failed", rep[sun]
+    assert not any(" figs" in a or "cleanup" in a for a in subs), subs
+    assert State(root, sun).get("day_failed") == "fail" and (root / sun / "raw").exists()
+    assert not c.started(sun), "a failed day takes no days_active slot"
+    c, rep = run(tmp, only=[sun])                                           # stays failed, still nothing
+    assert rep[sun]["phase"] == "failed" and not any(" figs" in " ".join(a) or "cleanup" in " ".join(a)
+                                                    for a in c.submitted)
+    for k in list(State(root, sun).dir.glob("pc_*")):                       # runs reset by hand
+        k.unlink()
+    c, rep = run(tmp, only=[sun])
+    assert State(root, sun).get("day_failed") is None, "mark cleared after a reset"
+    assert any("pc_self" in " ".join(a) for a in c.submitted), "runs submitted again"
+    print(f"failed day OK ({os.environ.get('QS_PROFILE', 'quiet')}): marked failed, no figs/cleanup, data kept, reset works")
+
+
 def default_identity() -> None:
     """Without QS_PROFILE the quiet pipeline is exactly as before the bursts profile
     (30 Dec 2026): config paths, run names, calibrator folders, job names, columns, list."""
@@ -552,6 +592,16 @@ def review_tests(tmp: Path) -> None:
     assert n == 5, n
     jobs.write_text("")
     print("slot split OK: quiet 5, bursts 3, 8 in all, also within one tick")
+
+    # failed day, both profiles, each in its own process and root
+    for prof in ("quiet", "active"):
+        r = tmp / f"froot_{prof}"
+        out = subprocess.run([sys.executable, "-c", "import qs.test_controller as t; t.failed_day_check()"],
+                             capture_output=True, text=True,
+                             env=dict(os.environ, QS_PROFILE=prof, QS_ROOT=str(r)),
+                             cwd=Path(__file__).resolve().parents[1])
+        assert out.returncode == 0, out.stdout[-2000:] + out.stderr[-3000:]
+        print(out.stdout.strip().splitlines()[-1])
 
     # 2. the ASVO submission waits for the shared lock
     lock = tmp / "asvo.lock"
