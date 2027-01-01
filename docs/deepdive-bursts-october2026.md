@@ -88,7 +88,9 @@ ASVO conversions at 2 s / 160 kHz with `--no-rfi`, with one exception.
 the calibrator with the AOFlagger flags, so the data are not the same as a no-AOFlagger
 conversion. The 4 s product of the same burst (ch 125, 26 Oct) used the new conversion, job
 1115925, without AOFlagger. The two maps agree in position. The rule still applies: **ch 116 is
-a redo and should not be on the gallery** (question for André, below). The map itself is clean
+a redo and should not be on the gallery**. On André's go (1 Jan 2027) it is off the October page,
+the gallery's copy of the image board and the 30 Sep 2022 observation page. The board itself
+(`~/mwa-board`) is unchanged. The map itself is clean
 (S/N 1478), so this is a rule matter, not a visible defect.
 
 ### B3. P-AIRCARS version and options
@@ -332,7 +334,8 @@ brightness scale carries the B4 caveat for all 36.
 ## Questions for André
 
 - 30 Sep 2022 ch 116 (2 s burst series) used AOFlagger-on calibrator data. Take it off the
-  October page and the image board? That needs your go.
+  October page and the image board? **Answered 1 Jan 2027: yes.** It is off the gallery
+  (`WITHDRAWN` in `scripts/bursts_site.py`); `~/mwa-board` is unchanged.
 - `~/mwa-board/judgements.json` has one verdict (12 Dec 2025 ch 132, 4 s: "ok"). This review
   says "caveat" for it (self-cal DR 136, a second diffuse source). Change it?
 

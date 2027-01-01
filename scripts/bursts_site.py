@@ -37,6 +37,17 @@ DATA = REPO / "data" / "active"
 FIGS = REPO / "figures" / "active"
 
 BOARD = Path.home() / "mwa-board"                       # October 2026 board (Perth)
+# board products kept off the gallery (the board itself is not changed), with the reason
+WITHDRAWN = {"1348547272_ch116_s2burst": "its calibrator 1348574416 was converted with AOFlagger on "
+             "(ASVO job 929914); taken off on 1 Jan 2027 (André), see the October 2026 deep dive"}
+
+
+def board_products() -> list[dict]:
+    """The October board products shown on the gallery: board.json without WITHDRAWN."""
+    import json
+    if not (BOARD / "board.json").exists():
+        return []
+    return [p for p in json.load(open(BOARD / "board.json"))["products"] if p["product"] not in WITHDRAWN]
 FLARES = Path.home() / "Projects" / "mwa-flares"         # 30 Sep 2022 flare gallery
 STIXMWA = Path.home() / "Projects" / "STIX-MWA" / "_results"   # STIX-MWA results (code stays there)
 JOINT = REPO / "configs" / "active" / "active_joint.json"    # scripts/bursts_joint.py
@@ -196,9 +207,11 @@ def media_of(o: str, j: dict, fcap: dict[str, str]) -> list[dict]:
             if prod.endswith(k):
                 prod = prod[: -len(k)]
         return f"October 2026 board: {prod.replace('_', ' ')}" + (f", {kind}" if kind else "")
-    for f in sorted((BOARD / "img").glob(f"{o}_*.png")):
+    def shown(f: Path) -> bool:
+        return not any(f.name.startswith(n) for n in WITHDRAWN)
+    for f in filter(shown, sorted((BOARD / "img").glob(f"{o}_*.png"))):
         out.append({"kind": "img", "src": f"board/img/{f.name}", "cap": cap_board(f.stem), "from": "board"})
-    for f in sorted((BOARD / "movies").glob(f"{o}_*.mp4")):
+    for f in filter(shown, sorted((BOARD / "movies").glob(f"{o}_*.mp4"))):
         out.append({"kind": "video", "src": f"board/movies/{f.name}", "cap": cap_board(f.stem) + ", movie",
                     "from": "board"})
     for f in sorted((BOARD / "data").glob(f"{o}_*")):
@@ -655,14 +668,14 @@ def main(gallery: Path) -> None:
     import json
     days = list(csv.DictReader(open(LIST)))
     J = json.load(open(JOINT))
-    board_products = json.load(open(BOARD / "board.json"))["products"] if (BOARD / "board.json").exists() else []
+    products = board_products()
     runs = _flare_runs()
     (gallery / "media" / "october").mkdir(parents=True, exist_ok=True)
-    for pr in board_products:                       # thumbnails used on the list and day pages
+    for pr in products:                       # thumbnails used on the list and day pages
         f = BOARD / "img" / f"{pr['product']}_euv.png"
         if f.exists():
             shutil.copy2(f, gallery / "media" / "october" / f.name)
-    IM = {d["obs_id"]: imaged(d["obs_id"], d, J.get(d["obs_id"], {}), board_products, runs, gallery) for d in days}
+    IM = {d["obs_id"]: imaged(d["obs_id"], d, J.get(d["obs_id"], {}), products, runs, gallery) for d in days}
     fcap = _flare_captions()
     MED = {d["obs_id"]: media_of(d["obs_id"], J.get(d["obs_id"], {}), fcap) for d in days}
     srt = sorted(days, key=lambda d: d["starttime_utc"])
@@ -710,7 +723,7 @@ def october(gallery: Path, days: list[dict]) -> None:
     b = json.load(open(BOARD / "board.json"))
     ev = {e["sun"]: e for e in b["events"]}
     secs = []
-    for pr in sorted(b["products"], key=lambda p: p["product"]):
+    for pr in sorted(board_products(), key=lambda p: p["product"]):
         name, e = pr["product"], ev.get(pr["sun"], {})
         imgs = []
         for suf, cap in (("_full", "map"), ("_euv", "map on AIA"), ("_spectrum", "dynamic spectrum")):
@@ -741,7 +754,9 @@ def october(gallery: Path, days: list[dict]) -> None:
             'The products are also in the <a href="board/index.html">image board</a>, with frames and the verdict.</p>\n'
             '<figure><img src="media/october/october_bursts_contact.png"><figcaption>One map per event.</figcaption></figure>\n'
             '<figure><img src="media/october/archive_overview.png"><figcaption>The events in the MWA archive.</figcaption></figure>\n'
-            f'<h2>Products ({len(secs)})</h2>\n' + "\n".join(secs)
+            + "".join(f'<p class="note">Not shown: {n}, because {html.escape(why)}.</p>\n'
+                      for n, why in WITHDRAWN.items())
+            + f'<h2>Products ({len(secs)})</h2>\n' + "\n".join(secs)
             + f'<h2>The {len(evs)} observations of the October candidates</h2><table><tr><th>obsid</th>'
               f'<th>start (UTC)</th><th>evidence</th></tr>{trs}</table>')
     (gallery / "october.html").write_text(page("October 2026 burst work", body, ".", "october.html"))
@@ -754,11 +769,17 @@ def board(gallery: Path) -> None:
     if out.exists():
         shutil.rmtree(out)
     out.mkdir()
+    import json
     for f in ("index.html", "board.json", "judgements.json"):
         if (BOARD / f).exists():
             shutil.copy2(BOARD / f, out / f)
+    b = json.load(open(out / "board.json"))             # withdrawn products leave the copy
+    b["products"] = [p for p in b["products"] if p["product"] not in WITHDRAWN]
+    (out / "board.json").write_text(json.dumps(b))
+    j = json.load(open(out / "judgements.json"))
+    (out / "judgements.json").write_text(json.dumps({k: v for k, v in j.items() if k not in WITHDRAWN}))
     for d in ("img", "movies", "data"):
-        shutil.copytree(BOARD / d, out / d, ignore=shutil.ignore_patterns("*.stamp"))
+        shutil.copytree(BOARD / d, out / d, ignore=shutil.ignore_patterns("*.stamp", *(f"{n}*" for n in WITHDRAWN)))
     t = (out / "index.html").read_text()
     note = ('<p style="font:14px sans-serif;margin:8px 16px">Part of the <a href="../index.html">bursts '
             'gallery</a>. Read-only copy of the MWA Image Board.</p>')
