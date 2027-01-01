@@ -217,6 +217,13 @@ is probably the calibration of 79.36 MHz reacting to it. Not confirmed.
 
 ## 9. Quality tests
 
+**On 1 January 2027 a test of the leakage table was added** (section 10) and the check ran again.
+The pairs 178/179 and 196/197 MHz now fail because of it, and 132/133 and 216/218 MHz have it as
+one more reason. Six pairs pass: 88/90, 108/109, 119/120, 145/146, 160/161 and 239/241 MHz. The
+maps did not change; the affected ones carry a red label.
+
+![All 24 channels; red label: leakage table suspicious](../figures/quiet2014/aug27_dd/leaksurvey/maps_labelled_aug27.png)
+
 The tests ran again on 29 December with the burst-aware checks:
 
 - peak brightness measured on the disk, the centre found after clipping the compact
@@ -229,17 +236,20 @@ The tests ran again on 29 December with the burst-aware checks:
 
 Checks that need the work folder, deleted at the clean-up, are skipped (grey).
 
+The result of 29 December, before the leakage table test:
+
 ![QA checks per band, before and after](../figures/quiet2014/aug27_dd/results/qa_verdicts.svg)
 
 ![QA values per map](../figures/quiet2014/aug27_dd/results/qa_values.svg)
 
 | Band (MHz) | Verdict | What fails | Solar or instrumental |
 |---|---|---|---|
-| 88, 108, 119, 145, 160, 178, 196, 239 | ok | (warnings only) | |
+| 88, 108, 119, 145, 160, 239 | ok | (warnings only) | |
+| 178, 196 | poor | leakage table: the noise storm's circular polarisation is not reliable at 177.92, 195.84 and 197.12 MHz (section 10) | instrumental |
 | 79/81 | poor | pair flux ratio 1.15–1.27 in the 7 maps 04:18:15–04:19:15, on the quiet disk (section 8) | probably instrumental, triggered by the solar burst; not confirmed |
 | 97/99 | poor | circular polarisation turned into linear on the noise storm (20–27°, 6 maps); no leakage table for 98.56 MHz | instrumental |
-| 132 | poor | cross-hand phase not smooth; circular polarisation turned into linear on the noise storm; one map with low dynamic range; leakage solution not converged | instrumental |
-| 216/217 | poor | pair flux ratio 0.82–0.87 (28 maps); circular turned into linear (12 maps) | instrumental |
+| 132 | poor | cross-hand phase not smooth; circular polarisation turned into linear on the noise storm; one map with low dynamic range; leakage solution not converged; leakage table makes 133.12 MHz 16 % brighter | instrumental |
+| 216/217 | poor | pair flux ratio 0.82–0.87 (28 maps); circular turned into linear (12 maps); leakage table of 217.60 MHz: circular polarisation not reliable | instrumental |
 
 At 132 MHz the failing cross-hand phase, the jump in the bandpass's last fine channel
 (section 3) and the polarisation conversion point to the same calibration step. Not
@@ -505,6 +515,24 @@ itself shows it:
 - "Divided by the factor" is calculated, not imaged again.
 - The limits of 15 % and 10 points were chosen on these days and not tested on others.
 
+**The test is now part of the quality check (1 Jan 2027).** It fails a channel whose table changes
+the brightness by more than 15 % or V/I by more than 10 points. It reads only the table, never the
+Sun in the map, so a burst or a noise storm cannot fail it by being bright. The map stays as it is
+and gets a red label "instrumental". All eight days were checked again with it:
+
+![Quality check of the eight days, before and now](../figures/quiet2014/aug27_dd/leaksurvey/qa_eight_days.svg)
+
+- **The same 34 of 169 tables are found**, in 24 of the 96 channel pairs.
+- **24 pairs pass, as before, but not the same ones.** Three no longer pass: 178/179 and
+  196/197 MHz on 27 August and 79/81 MHz on 1 December. Three on 8 December now pass (119/120,
+  160/161, 178/179 MHz): their old results came from checks since corrected.
+- **Most marked pairs already failed another test.** New is the reason, and that it is instrumental.
+- Tests that need files deleted at the clean-up could not run again; their earlier result is kept.
+
+17 September, where the tables change the brightness most visibly:
+
+![17 September 2014, all channels; red label: leakage table suspicious](../figures/quiet2014/aug27_dd/leaksurvey/maps_labelled_sep17.png)
+
 ### The steps before, all fine
 
 ![Intensity self-calibration, rounds 0–9](../figures/quiet2014/aug27_dd/nb/15_selfcal_rounds_images.svg)
@@ -581,7 +609,8 @@ Rerun with it flagged, the storm keeps its light curve and V/I; levels move by �
 - Why the 217.60 MHz leakage table takes 9–10 % more flux, and why both tables lower
   Stokes I by 10–19 % (section 10).
 - Why the tables of 177.92, 195.84, 197.12 and 217.60 MHz remove the noise storm's circular
-  polarisation (section 10). A test that recognises such tables is found, not yet in the pipeline.
+  polarisation (section 10). A test that recognises such tables is in the quality check since 1 Jan 2027;
+  the tables themselves are not repaired.
 - The Q/I patches on the disk at 217.60 MHz, with every table (section 10).
 - Why the maps of 178–216 MHz become smoother after the 04:19:55 burst.
 - Why the 79.36 MHz disk dims during the low-frequency burst.
