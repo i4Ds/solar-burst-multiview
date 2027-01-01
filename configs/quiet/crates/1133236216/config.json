@@ -1,0 +1,149 @@
+{
+ "name": "MWA quiet Sun, 4 December 2015, 03:52 UT, 97.28 and 98.56 MHz (obsid 1133236216)",
+ "description": "Images of the quiet Sun made with P-AIRCARS from MWA observation 1133236216 (Sun) and 1133236576 (calibrator Cen A), coarse channels 76-77, one 10 s interval in Stokes IQUV. This crate lists every piece of data behind the images, where each piece is kept, and the exact code and command that made them. The data themselves stay on the FHNW cluster calculon.",
+ "author": "André Csillaghy",
+ "license": "not yet decided",
+ "keywords": [
+  "MWA",
+  "quiet Sun",
+  "radio imaging",
+  "P-AIRCARS",
+  "1133236216"
+ ],
+ "places": {
+  "#calculon-scratch": {
+   "name": "calculon cluster (FHNW), /scratch",
+   "host": "calculon",
+   "prefix": "/scratch/andre_csillaghy",
+   "description": "Working disk of the FHNW cluster. Not backed up."
+  },
+  "#nas-mwa_data2": {
+   "name": "calculon NAS, folder mwa_data2",
+   "host": "calculon",
+   "prefix": "/mnt/nas05/data02/MWA_data/data/mwa_data2",
+   "description": "FHNW NAS holding the ASVO downloads."
+  },
+  "#nas-mwa_data": {
+   "name": "calculon NAS, folder mwa_data",
+   "host": "calculon",
+   "prefix": "/mnt/nas05/data02/MWA_data/data/mwa_data",
+   "description": "FHNW NAS holding the ASVO downloads."
+  }
+ },
+ "pieces": [
+  {
+   "id": "raw-sun",
+   "name": "Raw Sun visibilities, ASVO download (obsid 1133236216)",
+   "path": "/mnt/nas05/data02/MWA_data/data/mwa_data2/1133236216_1124591_ms.tar",
+   "format": "application/x-tar"
+  },
+  {
+   "id": "raw-cal",
+   "name": "Raw Cen A visibilities, ASVO download (obsid 1133236576)",
+   "path": "/mnt/nas05/data02/MWA_data/data/mwa_data2/1133236576_1124592_ms.tar",
+   "format": "application/x-tar"
+  },
+  {
+   "id": "sun-input",
+   "name": "Sun measurement set, channels 76-77, with metafits (P-AIRCARS input)",
+   "path": "/scratch/andre_csillaghy/paircars/data/1133236216_ch76-77_cenaflag"
+  },
+  {
+   "id": "cal-input",
+   "name": "Cen A measurement set, channels 76-77, interference channels flagged by hand (P-AIRCARS input)",
+   "path": "/scratch/andre_csillaghy/paircars/data/1133236576_ch76-77_rfiflag_cenaflag"
+  },
+  {
+   "id": "outputs",
+   "name": "P-AIRCARS outputs: images, calibration tables, calibrated measurement sets, plots",
+   "path": "/scratch/andre_csillaghy/paircars/out/1133236216_ch76-77_cenaflag"
+  },
+  {
+   "id": "work",
+   "name": "P-AIRCARS work folder: command, logs, Slurm scripts",
+   "path": "/scratch/andre_csillaghy/paircars/work/1133236216_ch76-77_cenaflag"
+  },
+  {
+   "id": "env",
+   "name": "List of software packages in the P-AIRCARS environment (paircars_kf_env)",
+   "path": "/scratch/andre_csillaghy/rocrate_trial/1133236216_extra/paircars_kf_env_packages.txt",
+   "format": "text/plain"
+  }
+ ],
+ "pictures": [
+  {
+   "path": "/scratch/andre_csillaghy/paircars/out/1133236216_ch76-77_cenaflag/20151204/1133236216_target/imagedir_f_1.28_t_10.0_pol_IQUV_w_briggs_0.0_iquv/final_pngs/time_20151204035226.5_freq_97.28_pol_IQUV.png",
+   "caption": "P-AIRCARS image, 97.28 MHz, Stokes IQUV, 03:52:26 UT",
+   "about": "#outputs"
+  },
+  {
+   "path": "/scratch/andre_csillaghy/paircars/out/1133236216_ch76-77_cenaflag/20151204/1133236216_target/imagedir_f_1.28_t_10.0_pol_IQUV_w_briggs_0.0_iquv/final_pngs/time_20151204035226.5_freq_98.56_pol_IQUV.png",
+   "caption": "P-AIRCARS image, 98.56 MHz, Stokes IQUV, 03:52:26 UT",
+   "about": "#outputs"
+  }
+ ],
+ "software": [
+  {
+   "id": "#paircars",
+   "name": "P-AIRCARS, version that keeps the calibrator flags",
+   "repo": "/home2/andre_csillaghy/paircars/P-AIRCARS-keepflag",
+   "description": "Solar imaging pipeline for MWA (upstream: github.com/devojyoti96/P-AIRCARS). Patched so that post-calibration flagging keeps existing flags (restore_flag=False).",
+   "url": "https://github.com/devojyoti96/P-AIRCARS"
+  },
+  {
+   "id": "#run-script",
+   "name": "Run script cenaflag_run.sh (i4Ds/solar-burst-multiview)",
+   "description": "Sets the time range, Stokes, calibrator folder and options, then calls series_v3.sh.",
+   "url": "https://github.com/i4Ds/solar-burst-multiview/blob/0b69069eecdaf5041853fafd4254666ea6bd0e86/scripts/calculon/dec4_aia24/cenaflag_run.sh",
+   "version": "0b69069"
+  },
+  {
+   "id": "#series-script",
+   "name": "Driver series_v3.sh (i4Ds/solar-burst-multiview)",
+   "description": "Starts P-AIRCARS on calculon with Slurm.",
+   "url": "https://github.com/i4Ds/solar-burst-multiview/blob/6aa9756f296ebc5f307ed0d2f72587e4769b71f9/scripts/calculon/paircars_iquv/series_v3.sh",
+   "version": "6aa9756"
+  },
+  {
+   "id": "#pyenv",
+   "name": "Python environment paircars_kf_env",
+   "description": "Conda environment on calculon; full package list in the piece 'List of software packages'."
+  }
+ ],
+ "runs": [
+  {
+   "id": "#run-paircars",
+   "name": "P-AIRCARS run 1133236216_ch76-77_cenaflag",
+   "description": "Calibration on Cen A, self-calibration and imaging of the Sun: 10 s image at 03:52:26-03:52:36 UT, Stokes IQUV, polarisation calibration on.",
+   "instrument": [
+    "#paircars",
+    "#run-script",
+    "#series-script",
+    "#pyenv"
+   ],
+   "object": [
+    "#sun-input",
+    "#cal-input"
+   ],
+   "result": [
+    "#outputs",
+    "#work"
+   ],
+   "command_file": "/scratch/andre_csillaghy/paircars/work/1133236216_ch76-77_cenaflag/inputs.txt",
+   "logs": [
+    "/scratch/andre_csillaghy/paircars/work/1133236216_ch76-77_cenaflag/main_paircars_20261217064915652.log"
+   ],
+   "startTime": "2026-12-17T07:50:56"
+  }
+ ],
+ "gaps": [
+  "How channels 76-77 were cut out of the ASVO downloads into the two measurement sets (not in the run folder).",
+  "Which command set the hand flags on the Cen A interference channels (98.00, 98.16, 98.80, 98.96 MHz).",
+  "Licence for sharing the images."
+ ],
+ "access": "The data are kept on the FHNW cluster calculon. With a calculon account, copy any piece with rsync from the path in the table, and check it against its file list. Without an account, ask André Csillaghy. A public share is not set up yet.",
+ "back": {
+  "href": "../../o/1133236216.html",
+  "text": "4 December 2015 on the quiet-Sun gallery"
+ }
+}

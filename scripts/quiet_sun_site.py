@@ -1475,34 +1475,57 @@ def day_body(d: dict, media: dict[str, str]) -> str:
     return head_block + pointing_figure(media, d, prefix="../")
 
 
+CRATE_DIR = ROOT / "configs/quiet/crates"
+
+
+def _crate_size(n: int) -> str:
+    for u in ("B", "kB", "MB", "GB", "TB"):
+        if n < 1000 or u == "TB":
+            return f"{n:.0f} {u}" if u == "B" else f"{n:.1f} {u}"
+        n /= 1000
+    return str(n)
+
+
 def provenance_box(obsid: str) -> str:
-    """'Data and provenance' section from configs/quiet/provenance/<obsid>.json; empty if none."""
+    """'Data and provenance' section read from the RO-Crate configs/quiet/crates/<obsid>/
+    (built on calculon by scripts/rocrate/crate.py); the crate folder is copied to the gallery
+    under crates/<obsid>/ and linked. configs/quiet/provenance/<obsid>.json holds only the
+    section's "added"/"updated" stamps. Empty if the observation has no crate."""
     p = PROV_DIR / f"{obsid}.json"
-    if not p.exists():
+    crate = CRATE_DIR / obsid
+    meta = crate / "ro-crate-metadata.json"
+    if not (p.exists() and meta.exists()):
         return ""
     j = json.loads(p.read_text())
+    graph = {x["@id"]: x for x in json.loads(meta.read_text())["@graph"]}
+    dest = SITE / "crates" / obsid
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(crate, dest, copy_function=shutil.copy2)
+    root = graph["./"]
+    pieces = [graph[x["@id"]] for x in root["hasPart"] if x["@id"].startswith("#")]
     rows = "".join(
-        f"<tr><td>{e(x['what'])}</td><td>{e(', '.join(x['where']))}</td>"
-        f"<td style=\"text-align:right\">{e(x['size'])}</td></tr>"
-        for x in j["pieces"]
+        f"<tr><td>{e(x['name'])}</td><td>{e(graph[x['contentLocation'][0]['@id']]['name'])}</td>"
+        f"<td style=\"text-align:right\">{_crate_size(x['contentSize'])}</td></tr>"
+        for x in pieces
     )
-    m = j["maps"]
-    facts_rows = [
-        ("Dataset", f"{j['dataset']} @ {j['commit']}"),
-        ("Maps made by", m["code"]),
-        ("Run", m["run"]),
-    ]
-    t = j.get("trial_run")
-    if t:
-        facts_rows += [
-            ("Rebuilt by", f"datalad containers-run, {t['container']} (commit {t['commit']})"),
-            ("Rerun check", t["rerun"]),
-        ]
-    dl = "".join(f"<div><dt>{e(k)}</dt><dd>{e(v)}</dd></div>" for k, v in facts_rows)
+    facts_rows = []
+    for ref in root.get("mentions", []):
+        run = graph[ref["@id"]]
+        facts_rows.append(("Maps made by", run["name"]))
+        for i in run.get("instrument", []):
+            sw = graph.get(i["@id"], {})
+            if sw.get("softwareVersion"):
+                facts_rows.append(("Code", f"{sw['name']}, commit {sw['softwareVersion']}"))
+        if run.get("endTime"):
+            facts_rows.append(("Run finished", run["endTime"].replace("T", " ")[:16]))
+    facts_rows.append(("Full record", f'<a href="../crates/{obsid}/ro-crate-preview.html">inputs, outputs, exact command, '
+                                      f"file lists</a> (RO-Crate, updated {root['dateModified'][:10]})"))
+    dl = "".join(f"<div><dt>{e(k)}</dt><dd>{v if k == 'Full record' else e(v)}</dd></div>" for k, v in facts_rows)
     return (
         dated_section("Data and provenance", j["added"], j.get("updated"))
-        + '<p class="note">Where each piece of this observation is kept, and how the maps were made. '
-        "Read from the DataLad catalogue (trial).</p>\n"
+        + '<p class="note">Where each piece of data behind these maps is kept, and how the maps were made. '
+        "The data stay on the FHNW cluster calculon.</p>\n"
         + '<table class="prov"><thead><tr><th>Piece</th><th>Kept on</th><th style="text-align:right">Size</th>'
         f"</tr></thead><tbody>{rows}</tbody></table>\n"
         + f'<dl class="facts">{dl}</dl>\n'

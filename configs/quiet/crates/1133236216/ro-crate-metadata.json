@@ -1,0 +1,410 @@
+{
+ "@context": "https://w3id.org/ro/crate/1.1/context",
+ "@graph": [
+  {
+   "@id": "ro-crate-metadata.json",
+   "@type": "CreativeWork",
+   "conformsTo": {
+    "@id": "https://w3id.org/ro/crate/1.1"
+   },
+   "about": {
+    "@id": "./"
+   }
+  },
+  {
+   "@id": "./",
+   "@type": "Dataset",
+   "name": "MWA quiet Sun, 4 December 2015, 03:52 UT, 97.28 and 98.56 MHz (obsid 1133236216)",
+   "description": "Images of the quiet Sun made with P-AIRCARS from MWA observation 1133236216 (Sun) and 1133236576 (calibrator Cen A), coarse channels 76-77, one 10 s interval in Stokes IQUV. This crate lists every piece of data behind the images, where each piece is kept, and the exact code and command that made them. The data themselves stay on the FHNW cluster calculon.",
+   "datePublished": "2027-01-01",
+   "author": {
+    "@id": "#author"
+   },
+   "license": "not yet decided",
+   "keywords": [
+    "MWA",
+    "quiet Sun",
+    "radio imaging",
+    "P-AIRCARS",
+    "1133236216"
+   ],
+   "hasPart": [
+    {
+     "@id": "#raw-sun"
+    },
+    {
+     "@id": "manifests/raw-sun.tsv"
+    },
+    {
+     "@id": "#raw-cal"
+    },
+    {
+     "@id": "manifests/raw-cal.tsv"
+    },
+    {
+     "@id": "#sun-input"
+    },
+    {
+     "@id": "manifests/sun-input.tsv"
+    },
+    {
+     "@id": "#cal-input"
+    },
+    {
+     "@id": "manifests/cal-input.tsv"
+    },
+    {
+     "@id": "#outputs"
+    },
+    {
+     "@id": "manifests/outputs.tsv"
+    },
+    {
+     "@id": "#work"
+    },
+    {
+     "@id": "manifests/work.tsv"
+    },
+    {
+     "@id": "#env"
+    },
+    {
+     "@id": "manifests/env.tsv"
+    },
+    {
+     "@id": "preview/time_20151204035226.5_freq_97.28_pol_IQUV.png"
+    },
+    {
+     "@id": "preview/time_20151204035226.5_freq_98.56_pol_IQUV.png"
+    }
+   ],
+   "mentions": [
+    {
+     "@id": "#run-paircars"
+    }
+   ],
+   "dateModified": "2027-01-01T14:51:45",
+   "sdDatePublished": "2027-01-01T14:51:45"
+  },
+  {
+   "@id": "#raw-sun",
+   "@type": "File",
+   "name": "Raw Sun visibilities, ASVO download (obsid 1133236216)",
+   "description": "",
+   "contentSize": 54274949120,
+   "fileCount": 1,
+   "contentLocation": [
+    {
+     "@id": "#nas-mwa_data2"
+    }
+   ],
+   "url": [
+    "file://calculon/mnt/nas05/data02/MWA_data/data/mwa_data2/1133236216_1124591_ms.tar"
+   ],
+   "subjectOf": {
+    "@id": "manifests/raw-sun.tsv"
+   },
+   "encodingFormat": "application/x-tar"
+  },
+  {
+   "@id": "manifests/raw-sun.tsv",
+   "@type": "File",
+   "name": "File list of: Raw Sun visibilities, ASVO download (obsid 1133236216)",
+   "encodingFormat": "text/tab-separated-values",
+   "about": {
+    "@id": "#raw-sun"
+   }
+  },
+  {
+   "@id": "#raw-cal",
+   "@type": "File",
+   "name": "Raw Cen A visibilities, ASVO download (obsid 1133236576)",
+   "description": "",
+   "contentSize": 2540001280,
+   "fileCount": 1,
+   "contentLocation": [
+    {
+     "@id": "#nas-mwa_data2"
+    }
+   ],
+   "url": [
+    "file://calculon/mnt/nas05/data02/MWA_data/data/mwa_data2/1133236576_1124592_ms.tar"
+   ],
+   "subjectOf": {
+    "@id": "manifests/raw-cal.tsv"
+   },
+   "encodingFormat": "application/x-tar"
+  },
+  {
+   "@id": "manifests/raw-cal.tsv",
+   "@type": "File",
+   "name": "File list of: Raw Cen A visibilities, ASVO download (obsid 1133236576)",
+   "encodingFormat": "text/tab-separated-values",
+   "about": {
+    "@id": "#raw-cal"
+   }
+  },
+  {
+   "@id": "#sun-input",
+   "@type": "Dataset",
+   "name": "Sun measurement set, channels 76-77, with metafits (P-AIRCARS input)",
+   "description": "",
+   "contentSize": 3292298384,
+   "fileCount": 84,
+   "contentLocation": [
+    {
+     "@id": "#calculon-scratch"
+    }
+   ],
+   "url": [
+    "file://calculon/scratch/andre_csillaghy/paircars/data/1133236216_ch76-77_cenaflag"
+   ],
+   "subjectOf": {
+    "@id": "manifests/sun-input.tsv"
+   }
+  },
+  {
+   "@id": "manifests/sun-input.tsv",
+   "@type": "File",
+   "name": "File list of: Sun measurement set, channels 76-77, with metafits (P-AIRCARS input)",
+   "encodingFormat": "text/tab-separated-values",
+   "about": {
+    "@id": "#sun-input"
+   }
+  },
+  {
+   "@id": "#cal-input",
+   "@type": "Dataset",
+   "name": "Cen A measurement set, channels 76-77, interference channels flagged by hand (P-AIRCARS input)",
+   "description": "",
+   "contentSize": 154435260,
+   "fileCount": 84,
+   "contentLocation": [
+    {
+     "@id": "#calculon-scratch"
+    }
+   ],
+   "url": [
+    "file://calculon/scratch/andre_csillaghy/paircars/data/1133236576_ch76-77_rfiflag_cenaflag"
+   ],
+   "subjectOf": {
+    "@id": "manifests/cal-input.tsv"
+   }
+  },
+  {
+   "@id": "manifests/cal-input.tsv",
+   "@type": "File",
+   "name": "File list of: Cen A measurement set, channels 76-77, interference channels flagged by hand (P-AIRCARS input)",
+   "encodingFormat": "text/tab-separated-values",
+   "about": {
+    "@id": "#cal-input"
+   }
+  },
+  {
+   "@id": "#outputs",
+   "@type": "Dataset",
+   "name": "P-AIRCARS outputs: images, calibration tables, calibrated measurement sets, plots",
+   "description": "",
+   "contentSize": 1698859257,
+   "fileCount": 698,
+   "contentLocation": [
+    {
+     "@id": "#calculon-scratch"
+    }
+   ],
+   "url": [
+    "file://calculon/scratch/andre_csillaghy/paircars/out/1133236216_ch76-77_cenaflag"
+   ],
+   "subjectOf": {
+    "@id": "manifests/outputs.tsv"
+   }
+  },
+  {
+   "@id": "manifests/outputs.tsv",
+   "@type": "File",
+   "name": "File list of: P-AIRCARS outputs: images, calibration tables, calibrated measurement sets, plots",
+   "encodingFormat": "text/tab-separated-values",
+   "about": {
+    "@id": "#outputs"
+   }
+  },
+  {
+   "@id": "#work",
+   "@type": "Dataset",
+   "name": "P-AIRCARS work folder: command, logs, Slurm scripts",
+   "description": "",
+   "contentSize": 1843269013,
+   "fileCount": 6633,
+   "contentLocation": [
+    {
+     "@id": "#calculon-scratch"
+    }
+   ],
+   "url": [
+    "file://calculon/scratch/andre_csillaghy/paircars/work/1133236216_ch76-77_cenaflag"
+   ],
+   "subjectOf": {
+    "@id": "manifests/work.tsv"
+   }
+  },
+  {
+   "@id": "manifests/work.tsv",
+   "@type": "File",
+   "name": "File list of: P-AIRCARS work folder: command, logs, Slurm scripts",
+   "encodingFormat": "text/tab-separated-values",
+   "about": {
+    "@id": "#work"
+   }
+  },
+  {
+   "@id": "#env",
+   "@type": "File",
+   "name": "List of software packages in the P-AIRCARS environment (paircars_kf_env)",
+   "description": "",
+   "contentSize": 28813,
+   "fileCount": 1,
+   "contentLocation": [
+    {
+     "@id": "#calculon-scratch"
+    }
+   ],
+   "url": [
+    "file://calculon/scratch/andre_csillaghy/rocrate_trial/1133236216_extra/paircars_kf_env_packages.txt"
+   ],
+   "subjectOf": {
+    "@id": "manifests/env.tsv"
+   },
+   "encodingFormat": "text/plain"
+  },
+  {
+   "@id": "manifests/env.tsv",
+   "@type": "File",
+   "name": "File list of: List of software packages in the P-AIRCARS environment (paircars_kf_env)",
+   "encodingFormat": "text/tab-separated-values",
+   "about": {
+    "@id": "#env"
+   }
+  },
+  {
+   "@id": "#calculon-scratch",
+   "@type": "Place",
+   "name": "calculon cluster (FHNW), /scratch",
+   "description": "Working disk of the FHNW cluster. Not backed up."
+  },
+  {
+   "@id": "#nas-mwa_data2",
+   "@type": "Place",
+   "name": "calculon NAS, folder mwa_data2",
+   "description": "FHNW NAS holding the ASVO downloads."
+  },
+  {
+   "@id": "#nas-mwa_data",
+   "@type": "Place",
+   "name": "calculon NAS, folder mwa_data",
+   "description": "FHNW NAS holding the ASVO downloads."
+  },
+  {
+   "@id": "preview/time_20151204035226.5_freq_97.28_pol_IQUV.png",
+   "@type": [
+    "File",
+    "ImageObject"
+   ],
+   "name": "P-AIRCARS image, 97.28 MHz, Stokes IQUV, 03:52:26 UT",
+   "encodingFormat": "image/png",
+   "about": {
+    "@id": "#outputs"
+   }
+  },
+  {
+   "@id": "preview/time_20151204035226.5_freq_98.56_pol_IQUV.png",
+   "@type": [
+    "File",
+    "ImageObject"
+   ],
+   "name": "P-AIRCARS image, 98.56 MHz, Stokes IQUV, 03:52:26 UT",
+   "encodingFormat": "image/png",
+   "about": {
+    "@id": "#outputs"
+   }
+  },
+  {
+   "@id": "#paircars",
+   "@type": "SoftwareApplication",
+   "name": "P-AIRCARS, version that keeps the calibrator flags",
+   "description": "Solar imaging pipeline for MWA (upstream: github.com/devojyoti96/P-AIRCARS). Patched so that post-calibration flagging keeps existing flags (restore_flag=False). Commit bb30cde59 (test: keep existing flags in calibrator post-calibration flagging (restore_flag=False)), on top of fd52fd4ce. No uncommitted changes.",
+   "version": "bb30cde59fd357d4a5e3928494ed0b8d16efa278",
+   "softwareVersion": "bb30cde59",
+   "dateModified": "2026-12-15 07:57:58 +0100",
+   "url": "https://github.com/devojyoti96/P-AIRCARS"
+  },
+  {
+   "@id": "#run-script",
+   "@type": "SoftwareApplication",
+   "name": "Run script cenaflag_run.sh (i4Ds/solar-burst-multiview)",
+   "description": "Sets the time range, Stokes, calibrator folder and options, then calls series_v3.sh.",
+   "url": "https://github.com/i4Ds/solar-burst-multiview/blob/0b69069eecdaf5041853fafd4254666ea6bd0e86/scripts/calculon/dec4_aia24/cenaflag_run.sh",
+   "version": "0b69069"
+  },
+  {
+   "@id": "#series-script",
+   "@type": "SoftwareApplication",
+   "name": "Driver series_v3.sh (i4Ds/solar-burst-multiview)",
+   "description": "Starts P-AIRCARS on calculon with Slurm.",
+   "url": "https://github.com/i4Ds/solar-burst-multiview/blob/6aa9756f296ebc5f307ed0d2f72587e4769b71f9/scripts/calculon/paircars_iquv/series_v3.sh",
+   "version": "6aa9756"
+  },
+  {
+   "@id": "#pyenv",
+   "@type": "SoftwareApplication",
+   "name": "Python environment paircars_kf_env",
+   "description": "Conda environment on calculon; full package list in the piece 'List of software packages'."
+  },
+  {
+   "@id": "#run-paircars",
+   "@type": "CreateAction",
+   "name": "P-AIRCARS run 1133236216_ch76-77_cenaflag",
+   "description": "Calibration on Cen A, self-calibration and imaging of the Sun: 10 s image at 03:52:26-03:52:36 UT, Stokes IQUV, polarisation calibration on.",
+   "agent": {
+    "@id": "#author"
+   },
+   "instrument": [
+    {
+     "@id": "#paircars"
+    },
+    {
+     "@id": "#run-script"
+    },
+    {
+     "@id": "#series-script"
+    },
+    {
+     "@id": "#pyenv"
+    }
+   ],
+   "object": [
+    {
+     "@id": "#sun-input"
+    },
+    {
+     "@id": "#cal-input"
+    }
+   ],
+   "result": [
+    {
+     "@id": "#outputs"
+    },
+    {
+     "@id": "#work"
+    }
+   ],
+   "command": "run-mwa-paircars /scratch/andre_csillaghy/paircars/data/1133236216_ch76-77_cenaflag --target_metafits /scratch/andre_csillaghy/paircars/data/1133236216_ch76-77_cenaflag/1133236216.metafits --cal_datadir /scratch/andre_csillaghy/paircars/data/1133236576_ch76-77_rfiflag_cenaflag --cal_metafits /scratch/andre_csillaghy/paircars/data/1133236576_ch76-77_rfiflag_cenaflag/1133236576.metafits --workdir /scratch/andre_csillaghy/paircars/work/1133236216_ch76-77_cenaflag --outdir /scratch/andre_csillaghy/paircars/out/1133236216_ch76-77_cenaflag --timerange '2015/12/04/03:52:26~2015/12/04/03:52:36' --image_timeres 10 --pol IQUV --cpu_frac 0.05 --mem_frac 0.05 --cluster --partition cpu-daily --max_worker 1 --walltime 23:59:00 --keep_backup --keep_calibrated_ms --make_msplot",
+   "endTime": "2026-12-17T09:25:53",
+   "startTime": "2026-12-17T07:50:56"
+  },
+  {
+   "@id": "#author",
+   "@type": "Person",
+   "name": "André Csillaghy"
+  }
+ ]
+}
