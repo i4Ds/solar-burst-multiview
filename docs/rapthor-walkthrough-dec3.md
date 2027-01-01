@@ -8,6 +8,27 @@ An online copy with the figures is at https://claude.ai/artifact/6hgq2uLCeWLRkBP
 
 The background on interferometers (visibilities, baselines, cleaning, flux units) is in Part A of the [P-AIRCARS walkthrough](paircars-walkthrough-dec4.md) and is not repeated here.
 
+# Why use rapthor for the Sun?
+
+For our maps there is no reason to: P-AIRCARS is better on this scan, and rapthor is no longer part of the quiet-Sun pipeline.
+The comparison below uses the P-AIRCARS maps of 22–23 December 2026 and the rapthor maps of 4–5 December, measured in the same way.
+
+![Maps](../figures/quiet2015/rapthor_walkthrough/C1_maps_vs_paircars.png)
+
+*Top: our current P-AIRCARS pipeline, calibrated on Cen A. Bottom: rapthor, calibrated on 3C444. Same scan, same colour scale. White line: 12 % of the peak; black: 80 %. Rapthor shows false emission around the Sun below 125 MHz and a patchy, too faint Sun at 217.6 MHz.*
+
+![Spectra](../figures/quiet2015/rapthor_walkthrough/C2_spectra_vs_paircars.png)
+
+*Flux, peak, and peak divided by the noise outside the Sun, for all 24 channels. The noise is 1.7 to 25 times lower, relative to the peak, with P-AIRCARS. P-AIRCARS has its own steps to explain: the flux jumps by a third between 97.3 and 98.6 MHz, and the noise is higher at 178–179 MHz.*
+
+- **What rapthor is made for does not help here.** Its strength is to calibrate many directions separately, over a wide field of small sources. The Sun fits inside one direction, and we used one.
+- **What we need it did not do in our runs:** 10 s images and polarisation. We ran it for one Stokes I map per scan and channel.
+- **The comparison is not of the programs alone.** The calibration source differs, P-AIRCARS also corrects amplitudes, and its mean is over 28 images of 10 s. Which of these makes the difference was not tested.
+- **The 3C444 data carry interference flags from the archive (AOFlagger on)**, which our pipeline does not accept. The rapthor maps are therefore not results to publish.
+
+What the exercise gave: an independent program agrees with P-AIRCARS on the general shape of the Sun, and on the flux within 20 % in 15 of 24 channels.
+Rapthor could be worth another look for faint sources away from the Sun, or for data where the ionosphere differs across a wide field. Neither was tried.
+
 # Part A. Background
 
 ## A1. What rapthor is
@@ -95,7 +116,7 @@ Before any calibration the amplitudes are in arbitrary correlator units.
 The Sun dominates its scan: short baselines, which see the whole Sun, are about 40 times stronger than long ones, which resolve it.
 3C444 is a point-like source, so its amplitude is about the same on all baselines.
 
-One tile, **Tile015**, is dead: every pair of tiles that includes it has an amplitude of exactly 0.
+One tile, **Tile015**, gives no signal: every pair of tiles that includes it has an amplitude of exactly 0.
 It is not marked as bad in the data or in the setup file, so we flag it ourselves in both scans.
 
 ![B1](../figures/quiet2015/rapthor_walkthrough/B1_raw.svg)
@@ -269,7 +290,8 @@ It is then rotated to solar north and compared with our CASA remake, P-AIRCARS, 
 | rapthor, round 1 | 0.89 MK | 29.9 kJy |
 | rapthor, round 3 | 0.92 MK | 29.9 kJy |
 
-The three pipelines agree within about 10 % in flux, with three independent calibrations.
+The flux agrees within about 10 %.
+These are the P-AIRCARS maps of November, calibrated on 3C444 like rapthor, so only the CASA flux scale is independent; the current P-AIRCARS maps are shown at the top of this document.
 After round 3, rapthor's brightest emission is a ridge south of disc centre, as in our CASA remake; P-AIRCARS also has a northern patch, which rapthor shows after round 1 and loses in rounds 2 and 3.
 
 ![B13](../figures/quiet2015/rapthor_walkthrough/B13_compare.svg)
@@ -316,6 +338,7 @@ After round 3, rapthor's brightest emission is a ridge south of disc centre, as 
 | B6 starting model, rapthor run | `scripts/calculon/rapthor-quiet.sbatch`, `scripts/calculon/rapthor_filter_skymodel.py` |
 | rapthor settings | `configs/rapthor/quiet_1133149192_ch84_raw_A5.parset`, `configs/rapthor/strategy_sun_phaseonly_mask3.py` |
 | B13 comparison figure | `scripts/pipelines/rapthor.py` |
+| comparison with our current P-AIRCARS | `scripts/pipelines/rapthor_vs_paircars.py` |
 | all 24 channels | `scripts/calculon/raw24/`, `scripts/pipelines/rapthor_spectrum.py` |
 | this walkthrough's figures | `walkthrough/rwt.py`, `walkthrough/rapthor_walkthrough.py` |
 

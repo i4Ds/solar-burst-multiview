@@ -41,6 +41,16 @@ def show_command(op, step, keep=()):
 print("data:", rwt.B)
 
 # %% [markdown]
+# ## Why use rapthor for the Sun?
+# Our current P-AIRCARS maps (calibrated on Cen A) against the rapthor maps of the same scan, measured the same way.
+# Look at the emission around the Sun below 125 MHz, at 217.6 MHz, and at the noise (right plot).
+
+# %%
+from IPython.display import Image, display
+for f in ("C1_maps_vs_paircars.png", "C2_spectra_vs_paircars.png"):
+    display(Image(filename=str(rwt.FIGDIR / f)))
+
+# %% [markdown]
 # ## A2. From raw data to a map
 # The cell draws the whole chain: our calibration steps before rapthor, then rapthor.
 

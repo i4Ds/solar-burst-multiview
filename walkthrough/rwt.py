@@ -39,7 +39,7 @@ SUN_RA, SUN_DEC = 248.80454, -22.00776        # Sun at mid-scan (degrees)
 CAL_RA, CAL_DEC = 332.3931, -14.6787          # 3C444 scan pointing
 RSUN = 975.0                                  # optical solar radius on 3 Dec 2015 (arcsec)
 C = 299792458.0
-DEAD = "Tile015"
+NO_SIGNAL = "Tile015"
 
 
 def save(fig, out):
@@ -241,7 +241,7 @@ def tile_median_amp(ms, nsteps=6):
 
 
 def fig_B1_raw(out=None):
-    """Raw amplitude against baseline length for the Sun and 3C444, and the dead tile."""
+    """Raw amplitude against baseline length for the Sun and 3C444, and the tile without signal."""
     fig, axs = plt.subplots(1, 3, figsize=(14, 4.2), gridspec_kw={"width_ratios": [1, 1, 1.25]})
     for ax, ms, name, col in ((axs[0], SUN_RAW, "Sun scan, 03:42 UT", "tab:orange"),
                               (axs[1], CAL_RAW, "3C444 scan, 07:05 UT", "tab:blue")):
@@ -251,9 +251,9 @@ def fig_B1_raw(out=None):
         x = s["a1"] != s["a2"]
         uv = np.hypot(s["uvw"][x, 0], s["uvw"][x, 1]) / lam
         amp = np.median(np.abs(s["data"][x][..., 0]), axis=1)
-        dead = np.isin(s["a1"][x], [4]) | np.isin(s["a2"][x], [4])
-        ax.scatter(uv[~dead], amp[~dead], s=2, color=col, alpha=0.4, rasterized=True, label="all other pairs")
-        ax.scatter(uv[dead], np.full(dead.sum(), 3.0), s=6, color="k", label=f"pairs with {DEAD}: exactly 0")
+        nosig = np.isin(s["a1"][x], [4]) | np.isin(s["a2"][x], [4])
+        ax.scatter(uv[~nosig], amp[~nosig], s=2, color=col, alpha=0.4, rasterized=True, label="all other pairs")
+        ax.scatter(uv[nosig], np.full(nosig.sum(), 3.0), s=6, color="k", label=f"pairs with {NO_SIGNAL}: exactly 0")
         ax.axhline(3.0, color="k", lw=0.5, ls=":")
         ax.set_xscale("log"); ax.set_yscale("log"); ax.set_ylim(2, None)
         ax.text(uv.max(), 3.6, "0 (drawn here)", ha="right", fontsize=8)
@@ -261,11 +261,11 @@ def fig_B1_raw(out=None):
         ax.set_title(name, fontsize=10); ax.legend(fontsize=8, markerscale=3)
     med, names = tile_median_amp(CAL_RAW, 4)
     ax = axs[2]
-    ax.bar(np.arange(len(med)), med, color=["k" if n == DEAD else "tab:blue" for n in names], width=1.0)
+    ax.bar(np.arange(len(med)), med, color=["k" if n == NO_SIGNAL else "tab:blue" for n in names], width=1.0)
     ax.set_xlabel("tile (in the order of the data file)"); ax.set_ylabel("median raw amplitude")
-    ax.set_title(f"3C444: median amplitude of each tile ({DEAD} in black)", fontsize=10)
-    k = names.index(DEAD)
-    ax.annotate(f"{DEAD}: {med[k]:.0f}", (k, 2), (k + 15, 30), arrowprops=dict(arrowstyle="->"), fontsize=9,
+    ax.set_title(f"3C444: median amplitude of each tile ({NO_SIGNAL} in black)", fontsize=10)
+    k = names.index(NO_SIGNAL)
+    ax.annotate(f"{NO_SIGNAL}: {med[k]:.0f}", (k, 2), (k + 15, 30), arrowprops=dict(arrowstyle="->"), fontsize=9,
                 bbox=dict(fc="w", ec="none"))
     fig.tight_layout()
     return save(fig, out)
@@ -316,8 +316,8 @@ def fig_B3_gains(out=None, tiles=("Tile011", "Tile032", "Tile058", "Tile083", "T
             axs[1, pol].plot(f, np.degrees(np.angle(np.exp(1j * (P[:, k, pol] - P[:, names.index("Tile011"), pol])))),
                              ".-", ms=3, lw=0.8)
         axs[0, pol].plot(f, np.nanmedian(A[:, :, pol], 1), "k-", lw=2, label="median of all tiles")
-        k = names.index(DEAD)
-        axs[0, pol].plot(f, A[:, k, pol], "x", color="r", ms=5, label=f"{DEAD} (dead, flagged)")
+        k = names.index(NO_SIGNAL)
+        axs[0, pol].plot(f, A[:, k, pol], "x", color="r", ms=5, label=f"{NO_SIGNAL} (no signal, flagged)")
         axs[0, pol].set_title(f"amplitude, {lab}", fontsize=10)
         axs[1, pol].set_title(f"phase relative to Tile011, {lab}", fontsize=10)
         axs[1, pol].set_xlabel("frequency (MHz)")
