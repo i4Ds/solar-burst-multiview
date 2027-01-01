@@ -716,8 +716,25 @@ def pc_qa(root: Path, obsid: str, pair: str) -> int:
     (out / pair).mkdir(parents=True, exist_ok=True)
     for f in ("qa.json", "qa.md"):
         shutil.copy(out / tag / f, out / pair / f)
-    rows = read_json(js)["results"]
+    return qa_verdict(root, obsid, pair, read_json(js)["results"])
+
+
+def leakage_marks(rows: list[dict]) -> dict[str, list[str]]:
+    """Coarse channel -> what its leakage table makes unreliable ("brightness",
+    "circular polarisation"), from the failed rows of test S06. The maps, the day page and
+    the movie carry this as an instrumental label; no solar emission is removed."""
+    out: dict[str, list[str]] = {}
+    for r in rows:
+        if r["id"] == "S06" and r["status"] == "fail":
+            what = "brightness" if r["detail"].get("what") == "brightness" else "circular polarisation"
+            out.setdefault(r["where"].split()[-1], []).append(what)
+    return out
+
+
+def qa_verdict(root: Path, obsid: str, pair: str, rows: list[dict]) -> int:
+    """Verdict of one pair from its test rows, written to metrics.json. 0 good, 3 poor."""
     from qs import fixes
+    d = read_json(root / obsid / "derive.json")
     hits = fixes.on_tests(State(root, obsid), f"pc_qa@{pair}", rows)
     not_poor = set(recipe()["quality"]["not_poor"])
     bad = [r for r in rows if r["status"] in ("fail", "error") and r["id"] not in not_poor]
@@ -731,9 +748,10 @@ def pc_qa(root: Path, obsid: str, pair: str) -> int:
          "verdict": "poor" if bad else "good", "datedir": d["datedir"],
          # P-AIRCARS's "Quiet sun disk is not detected" (test S05, 30 Dec 2026)
          "disk_not_detected": any(r["id"] == "S05" and r["status"] == "warn" for r in rows),
+         "leakage_marks": leakage_marks(rows),     # test S06 (1 Jan 2027)
          "fixes": [{"id": h["id"], "title": h["title"], "why": h["why"]} for h in hits]}
     merge_metrics(root, obsid, ["qa", pair], m)
-    provenance(root, obsid, f"pc_qa@{pair}", {"tag": tag})
+    provenance(root, obsid, f"pc_qa@{pair}", {"tag": pc_tag(obsid, pair, "self")})
     print(f"PC_QA {obsid} {pair}: {m['verdict']} {count}")
     return 3 if bad else 0
 

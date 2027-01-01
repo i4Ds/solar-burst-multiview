@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 from solarburst.qa.core import FAIL, PASS, SKIP, Result, Skip, check
-from solarburst.qa.measure import flux_within, read_map
+from solarburst.qa.measure import flux_within, leakage_effect, read_leakage_table, read_map
 
 
 def _polarised(run) -> bool:
@@ -244,3 +244,42 @@ def disk_seen(run, lim):
                        "P-AIRCARS: quiet-Sun disk not detected; phase alignment and polarisation calibration "
                        "may not be reliable", {"logs": hit[:3]})]
     return [Result(PASS, "run", True, "quiet disk detected", "", "", {"logs_read": len(logs)})]
+
+
+@check("S06", "Leakage table leaves brightness and V/I alone", step="B7.2", kind="calibration", fix="F27")
+def leakage_table_effect(run, lim):
+    """What: how much the leakage table of each channel (the .dcal table of the
+    polarisation self-calibration) changes the brightness when it is applied, and
+    how much circular polarisation V/I it adds or removes. Both are read from the
+    table alone, not from the maps.
+
+    Why: the table should only move a little signal between I, Q, U and V. On
+    eight quiet-Sun days 34 of 169 tables did more: up to 9 times the brightness,
+    or the circular polarisation of a noise storm removed (27 Aug 2014). S04 does
+    not see it: it reports the leakage left after the table was applied, below
+    1 % for the worst tables. The effect is instrumental. The source on the Sun
+    is real and stays in the maps; this test does not look at it, so a burst
+    cannot make it fail.
+
+    Passes when: the brightness factor is inside polarisation.table_brightness_factor
+    and the change of V/I is at most polarisation.table_v_shift. Accuracy: the
+    factor agrees within about 11 % with four cases measured in the maps.
+    Skipped for a channel without a table.
+
+    Walkthrough: B7.2 (why the rescaling makes the image brighter)."""
+    c = lim["polarisation"]
+    fac, vs = c["table_brightness_factor"], c["table_v_shift"]
+    out = []
+    for ch in run.channels:
+        p = run.selfcal_table(ch, "dcal")
+        g = read_leakage_table(p) if p else None
+        e = leakage_effect(g) if g is not None else None
+        if e is None:
+            out.append(Result(SKIP, f"ch {ch}", None, "", "", "no leakage table" if p is None
+                              else "leakage table without usable gains"))
+            continue
+        out.append(Result.compare_range(e[0], tuple(fac["warn"]), tuple(fac["fail"]), f"ch {ch}", "", "{:.2f}",
+                                        "brightness factor of the leakage table", {"what": "brightness"}))
+        out.append(Result.compare_max(abs(e[1]), vs["warn"], vs["fail"], f"ch {ch}", "", "{:.2f}",
+                                      "change of V/I by the leakage table", {"what": "V/I", "signed": e[1]}))
+    return out

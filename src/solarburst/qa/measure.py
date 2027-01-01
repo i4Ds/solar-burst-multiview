@@ -260,6 +260,55 @@ def read_caltable(path: Path, col: str = "CPARAM"):
     return v, f, ant, freq
 
 
+_S2C = np.array([[1, 1, 0, 0], [0, 0, 1, 1j], [0, 0, 1, -1j], [1, -1, 0, 0]])   # (I,Q,U,V) -> (XX,XY,YX,YY)
+
+
+def leakage_effect(gains: np.ndarray) -> tuple[float, float] | None:
+    """(brightness factor, change of V/I) that applying leakage gains causes.
+
+    gains: (channel, antenna, 4) complex, NaN where flagged. The corrected data are
+    D_p^-1 V D_q^-H; as a 4x4 matrix on (I, Q, U, V) that is one matrix per baseline.
+    Returned: its I->I term, and its I->V term over I->I. The median over the baselines,
+    not the mean: a few tiles with almost no gain dominate a mean (27 Aug 2014, 216.31 MHz:
+    1.51 by the mean, 0.97 by the median, 0.90 measured in the maps). None when no channel
+    has enough tiles."""
+    out = []
+    for a in gains:
+        d = a.reshape(-1, 2, 2)
+        ok = np.isfinite(a).all(-1) & (np.abs(np.linalg.det(np.nan_to_num(d))) > 1e-3)
+        j = np.zeros_like(d)
+        j[ok] = np.linalg.inv(d[ok])
+        p, q = np.triu_indices(len(d), 1)
+        s = ok[p] & ok[q]
+        p, q = p[s], q[s]
+        if len(p) < 20:
+            continue
+        k = np.einsum("pij,pkl->pikjl", j[p], j[q].conj()).reshape(-1, 4, 4)
+        m = np.einsum("ij,pjk,kl->pil", np.linalg.inv(_S2C), k, _S2C).real
+        out.append(np.median(m, 0))
+    if not out:
+        return None
+    m = np.mean(out, 0)
+    return float(m[0, 0]), float(m[3, 0] / m[0, 0])
+
+
+def read_leakage_table(path: Path) -> np.ndarray | None:
+    """Gains of a QuartiCal leakage table (.dcal), mean over the solution intervals:
+    (channel, antenna, 4), NaN where flagged. None when the table holds no gains."""
+    import warnings
+
+    import zarr
+    parts = sorted(Path(path).glob("D/D_*/gains"))
+    if not parts:
+        return None
+    a = np.concatenate([zarr.open(str(g), mode="r")[...][:, :, :, 0] for g in parts], 1)
+    f = np.concatenate([zarr.open(str(g.parent / "gain_flags"), mode="r")[...][..., 0] for g in parts], 1)
+    a[f.astype(bool)] = np.nan
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)     # a tile flagged throughout
+        return np.nanmean(a, 0)
+
+
 def ms_channel_flags(ms: Path, nmax: int = 2_000_000):
     """Flagged fraction per fine channel of an MS, and the channel frequencies."""
     from casacore.tables import table

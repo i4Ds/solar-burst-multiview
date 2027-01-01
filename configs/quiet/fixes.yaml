@@ -122,6 +122,16 @@
   remedy: "tick counts every started day (raw/ present, cleanup not ok) in the whole queue before the loop; a new day starts only while that count is below days_active. Days already extracted finish first"
   action: none
 
+- id: F27
+  title: Leakage table changes the brightness or the circular polarisation
+  source: 27 Aug 2014 deep dive, survey of eight days (1 Jan 2027)
+  kind: check
+  symptom:
+    tests: [S06]
+  cause: not confirmed; 28 of the 34 tables are on the four days with a strongly polarised source
+  remedy: none yet. The band is marked poor and the map labelled instrumental; the map itself is not changed
+  action: none
+
 - id: F3
   title: Prefect database timeouts
   source: 9 Oct 2026

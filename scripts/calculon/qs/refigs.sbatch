@@ -2,6 +2,7 @@
 # Redo the pipeline figures (python -m qs.figs) of finished days, e.g. after a figure
 # change. A figure that fails keeps its previous version.
 #   sbatch -M calc-cpu ~/mwa/qs/bin/qs/refigs.sbatch <obsid> [<obsid> ...]
+#   ONLY="25_pc_aia24_maps 27_pc_movie" sbatch ...   redoes only these figures
 #SBATCH --job-name=qs-refigs
 #SBATCH --partition=cpu-daily
 #SBATCH --ntasks=1
@@ -18,6 +19,6 @@ cd "$QS_BIN" || exit 1
 ROOT=/scratch/$USER/qs
 for o in "$@"; do
   echo "== $o $(date +%F_%T)"
-  python -m qs.figs "$ROOT" "$o" 2>&1 | grep -v "^ *warnings.warn" | tail -5
+  python -m qs.figs "$ROOT" "$o" ${ONLY:-} 2>&1 | grep -v "^ *warnings.warn" | tail -5
 done
 echo "REFIGS_DONE $(date +%F_%T)"

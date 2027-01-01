@@ -68,6 +68,12 @@ def _grid(n, w=3.2, h=3.0, ncol=4):
     return fig, axs.ravel()
 
 
+def _marks(root, day) -> dict:
+    """Channels to label instrumental (suspicious leakage table, test S06), all pairs."""
+    qa = (read_json(root / day.obsid / "metrics.json") or {}).get("qa", {})
+    return {c: w for p in qa.values() for c, w in (p.get("leakage_marks") or {}).items()}
+
+
 def _heading(day, d):
     from datetime import datetime
     t0 = datetime.fromisoformat(min(p["t_first"] for p in d["pairs"].values()))
@@ -281,12 +287,15 @@ def fig_pc_maps(root, day, d, out, label):
     if not pairs:
         return None
     fig, axs = _grid(len(pairs), 3.3, 3.0)
+    marks = _marks(root, day)
     for ax, (p, npz) in zip(axs, pairs):
         z = np.load(npz)
         j = int(np.argmin(np.abs(z["freqs"] - pair_mhz(p))))
         b = z["beams"][j]
         tb = rj_tb(np.nanmean(z["data"][:, j], axis=0), float(z["freqs"][j]), b[0], b[1])
         _tb_panel(ax, tb, list(z["extent"]), f"{float(z['freqs'][j]):.2f} MHz", d["sun"]["radius_arcsec"])
+        if what := marks.get(str(round(float(z["freqs"][j]) / 1.28))):
+            fs.note(ax, "instrumental: " + " and ".join(what) + " not reliable")
     what = "with self-calibration"
     fl = _frame_label([npz for _, npz in pairs])
     fs.suptitle(fig, f"{_heading(day, d)}: P-AIRCARS, mean of the {fl} maps, Rayleigh–Jeans brightness temperature")
@@ -313,6 +322,7 @@ def fig_aia24(root, day, d, out):
     bin_ = Path(__file__).resolve().parents[1]
     subprocess.run(["python", str(bin_ / "quiet_aia24.py"), day.obsid, "--cubes", str(cubes), "--out", str(out.parent),
                     "--run-prefix", f"{tag_prefix()}{recipe()['version']}",
+                    "--marks", json.dumps(_marks(root, day)),
                     "--names", "25_pc_aia24_maps", "26_pc_aia24_overlay"],
                    env=dict(os.environ, QS_AIA_DIR=str(aia), MPLBACKEND="Agg"), check=True)
     return ("P-AIRCARS", "All channels with AIA 193 Å",
@@ -354,7 +364,7 @@ def fig_movie(root, day, d, out):
     bin_ = Path(__file__).resolve().parents[1]
     subprocess.run(["python", str(bin_ / "quiet_aia24.py"), day.obsid, "--cubes", str(cubes), "--out", str(out.parent),
                     "--run-prefix", f"{tag_prefix()}{recipe()['version']}",
-                    "--movie", out.stem], env=dict(os.environ, QS_AIA_DIR=str(aia), MPLBACKEND="Agg"), check=True)
+                    "--marks", json.dumps(_marks(root, day)), "--movie", out.stem], env=dict(os.environ, QS_AIA_DIR=str(aia), MPLBACKEND="Agg"), check=True)
     return ("P-AIRCARS", f"All channels, {fl} frames, movie",
             f"Stokes I of every coarse channel, one movie frame per {fl} image over the scan (jet 0–1.6 MK); "
             "first panel AIA 193 Å with each channel's 50 % contour of that frame.")
@@ -376,6 +386,7 @@ FIGS = [
 def main(argv: list[str] | None = None) -> int:
     a = argv or sys.argv[1:]
     root, obsid = Path(a[0]), a[1]
+    only = set(a[2:])          # file stems to redo; the other figures stay as they are
     day = next(x for x in load_catalogue() if x.obsid == obsid)
     d = read_json(root / obsid / "derive.json")
     figdir = root / obsid / "figs"
@@ -384,6 +395,9 @@ def main(argv: list[str] | None = None) -> int:
     done = read_json(figdir / "index.json").get("figures", [])
     have_dyn = any(e.get("file", "").startswith("00_") and not e.get("error") for e in done)
     for name, fn in FIGS:
+        if only and name not in only:
+            index += [e for e in done if Path(e.get("file", "")).stem == name]
+            continue
         if name.startswith("00_") and have_dyn:
             index.append(next(e for e in done if e.get("file", "").startswith("00_")))
             continue

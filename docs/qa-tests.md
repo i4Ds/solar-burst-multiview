@@ -32,6 +32,7 @@ python -m solarburst.qa run <TAG>
 | [S03](#s03) | calibration | B7.2 | Flux change in the polarisation self-calibration | F11 |
 | [S04](#s04) | calibration | B7.4 | Solved leakage small and converged |  |
 | [S05](#s05) | calibration | B5 | Quiet disk seen by the self-calibration |  |
+| [S06](#s06) | calibration | B7.2 | Leakage table leaves brightness and V/I alone | F27 |
 | [I01](#i01) | calibration | B8.4 | Quiet-Sun brightness temperature |  |
 | [I02](#i02) | calibration | B8.5 | Total flux against a quiet-Sun disk |  |
 | [I03](#i03) | calibration | B8.4 | Dynamic range |  |
@@ -293,6 +294,11 @@ marker when the run asked for Stokes Q, U, V. A rerun that reused the
 self-calibration tables of an earlier attempt (P-AIRCARS logs "Self-
 calibration solutions exist") passes when those tables are in the products
 (27 Aug 2014, 79-99 MHz, imaged again after the calc_uvtaper patch).
+When the quiet disk was not detected, P-AIRCARS does not apply a
+polarisation solution (it would not be reliable): a channel with the
+"skipped" marker (patched P-AIRCARS) or, in older runs, the "disk not
+detected" warning in its log passes, with a note (18 Dec 2024: applying the
+solution anyway raised the flux of 88 MHz by a factor 5.5).
 
 **Walkthrough.** B5 (intensity self-calibration), B7 (polarisation).
 
@@ -319,7 +325,7 @@ from its value at the first step.
 
 **Walkthrough.** B9 (the flux ratio through the pipeline).
 
-Code: [src/solarburst/qa/tests/selfcal.py:70](../src/solarburst/qa/tests/selfcal.py#L70)
+Code: [src/solarburst/qa/tests/selfcal.py:108](../src/solarburst/qa/tests/selfcal.py#L108)
 
 ### S03
 
@@ -338,7 +344,7 @@ solutions.
 
 **Walkthrough.** B7.2 (why the rescaling makes the image brighter).
 
-Code: [src/solarburst/qa/tests/selfcal.py:109](../src/solarburst/qa/tests/selfcal.py#L109)
+Code: [src/solarburst/qa/tests/selfcal.py:147](../src/solarburst/qa/tests/selfcal.py#L147)
 
 ### S04
 
@@ -353,11 +359,13 @@ close to zero. A large value means the step did not converge, and the Q, U,
 V maps are not reliable.
 
 **Passes when.** the largest of |Q|, |U|, |V| leakage in the last round is at
-most polarisation.solved_leakage_fraction.
+most polarisation.solved_leakage_fraction. Skipped for a channel whose
+polarisation self-calibration P-AIRCARS skipped (quiet disk not detected;
+see S01): there is no solution to judge.
 
 **Walkthrough.** B7.1, B7.4 (rounds of polarisation self-calibration).
 
-Code: [src/solarburst/qa/tests/selfcal.py:138](../src/solarburst/qa/tests/selfcal.py#L138)
+Code: [src/solarburst/qa/tests/selfcal.py:176](../src/solarburst/qa/tests/selfcal.py#L176)
 
 ### S05
 
@@ -380,7 +388,34 @@ polarisation and absolute position of that band are to be read with care.
 
 **Walkthrough.** B5 (intensity self-calibration), B7 (polarisation).
 
-Code: [src/solarburst/qa/tests/selfcal.py:176](../src/solarburst/qa/tests/selfcal.py#L176)
+Code: [src/solarburst/qa/tests/selfcal.py:221](../src/solarburst/qa/tests/selfcal.py#L221)
+
+### S06
+
+**Leakage table leaves brightness and V/I alone**  
+calibration test · walkthrough B7.2 · fix F27
+
+**What.** how much the leakage table of each channel (the .dcal table of the
+polarisation self-calibration) changes the brightness when it is applied, and
+how much circular polarisation V/I it adds or removes. Both are read from the
+table alone, not from the maps.
+
+**Why.** the table should only move a little signal between I, Q, U and V. On
+eight quiet-Sun days 34 of 169 tables did more: up to 9 times the brightness,
+or the circular polarisation of a noise storm removed (27 Aug 2014). S04 does
+not see it: it reports the leakage left after the table was applied, below
+1 % for the worst tables. The effect is instrumental. The source on the Sun
+is real and stays in the maps; this test does not look at it, so a burst
+cannot make it fail.
+
+**Passes when.** the brightness factor is inside polarisation.table_brightness_factor
+and the change of V/I is at most polarisation.table_v_shift. Accuracy: the
+factor agrees within about 11 % with four cases measured in the maps.
+Skipped for a channel without a table.
+
+**Walkthrough.** B7.2 (why the rescaling makes the image brighter).
+
+Code: [src/solarburst/qa/tests/selfcal.py:249](../src/solarburst/qa/tests/selfcal.py#L249)
 
 ## B8. The final images
 

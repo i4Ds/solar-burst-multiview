@@ -19,6 +19,7 @@ midpoint, fetched with sunpy Fido when missing (or given with --aia).
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -113,10 +114,24 @@ def aia_image(ax, aia, ext, lo, hi) -> None:
     ax.tick_params(labelsize=7)
 
 
+def mark_panel(ax, r, marks: dict, fontsize: float) -> None:
+    """Instrumental label on a channel whose leakage table is suspicious (test S06, 1 Jan 2027).
+    marks: coarse channel -> what is unreliable. The map itself is drawn unchanged."""
+    what = marks.get(str(round(r["f"] / 1.28)))
+    if not what:
+        return
+    ax.text(0.97, 0.03, "instrumental:\n" + " and\n".join(what) + "\nnot reliable", transform=ax.transAxes,
+            ha="right", va="bottom", fontsize=fontsize, color="white", linespacing=1.05,
+            bbox=dict(boxstyle="round,pad=0.2", fc="#b00020", alpha=0.9, lw=0))
+    for s in ax.spines.values():
+        s.set_edgecolor("#b00020")
+        s.set_linewidth(2)
+
+
 MOVIE_VMAX = 1.6   # MK, fixed for every day and frame (gallery maps: jet 0-1.6 MK)
 
 
-def movie(recs, aia, aext, lo, hi, aia_lbl, date, cal, stem: Path) -> int:
+def movie(recs, aia, aext, lo, hi, aia_lbl, date, cal, stem: Path, marks: dict | None = None) -> int:
     """The frame movie (29 Dec 2026, André: "should we not have 10s movies?"): one GIF frame per
     10 s image, same layout as the scan-mean figure (one AIA 193 Å panel top left with every
     channel's 50 % contour of that frame, then the channels in jet 0-1.6 MK), 2 frames a second.
@@ -148,6 +163,7 @@ def movie(recs, aia, aext, lo, hi, aia_lbl, date, cal, stem: Path) -> int:
                 ax0.contour(tb, levels=[0.5 * peak], extent=r["ext"], origin="lower",
                             colors=[cmap(norm(r["f"]))], linewidths=0.6)
             radio_axes(ax, r)
+            mark_panel(ax, r, marks or {}, 4.5)
             ax.set_xlabel(""); ax.set_ylabel("")
             ax.tick_params(labelsize=5)
             ax.set_title(f"{r['f']:.2f} MHz  {ts(r['times'][j]).isot[11:21]}  peak {peak:.2f} MK", fontsize=6.5)
@@ -183,6 +199,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="write only the 10 s movie: <out>/STEM.gif (+ STEM.png, the first frame)")
     p.add_argument("--names", nargs=2, metavar=("MAPS", "OVERLAY"),
                    help="file stems of the two figures in --out (default <tag>_aia24_I, <tag>_aia24_overlay)")
+    p.add_argument("--marks", type=json.loads, default={}, metavar="JSON",
+                   help='channels to label instrumental, e.g. {"169": ["brightness"]} (leakage table, test S06)')
     a = p.parse_args(argv)
     tag, date, cal = DAYS.get(a.obsid, (f"{a.obsid}_qs", a.obsid, "calibrator"))
     cubes = a.cubes or REPO_ROOT / "data" / "quiet2015" / "cubes" / a.obsid
@@ -206,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
             f"then intensity self-calibration; Stokes I, mean of {nfr} × {fsec:g} s, Briggs 0, beam corrected")
     a.out.mkdir(parents=True, exist_ok=True)
     if a.movie:
-        return movie(recs, aia, aext, lo, hi, aia_lbl, date, cal, a.out / a.movie)
+        return movie(recs, aia, aext, lo, hi, aia_lbl, date, cal, a.out / a.movie, a.marks)
 
     # Figure 1: the 24 maps
     vmax = float(np.ceil(np.nanpercentile([np.nanmax(r["tb"]) for r in recs], 90) * 10) / 10)
@@ -232,6 +250,7 @@ def main(argv: list[str] | None = None) -> int:
         ax.contour(tb, levels=[f * peak for f in LEVELS], extent=r["ext"], origin="lower",
                    colors="black", linewidths=0.5)
         radio_axes(ax, r)
+        mark_panel(ax, r, a.marks, 8)
         ax.set_title(f"{r['f']:.2f} MHz", fontsize=10)
         ax.text(0.03, 0.97, f"peak {peak:.2f} MK", transform=ax.transAxes, va="top", fontsize=8,
                 color="white", bbox=dict(boxstyle="round,pad=0.15", fc="black", alpha=0.5, lw=0))
@@ -240,7 +259,8 @@ def main(argv: list[str] | None = None) -> int:
     cb = fig.colorbar(im, ax=axes[1:, :], fraction=0.015, pad=0.01)
     cb.set_label("Stokes I brightness temperature (MK)")
     fig.suptitle(head + f".\nRayleigh–Jeans T_B with each band's beam, 0–{vmax:.1f} MK (bands above it saturate); "
-                 "contours at 30, 50, 70 and 90 % of each band's peak; circles at 1 and 2 R☉. Axes in arcsec.",
+                 "contours at 30, 50, 70 and 90 % of each band's peak; circles at 1 and 2 R☉. Axes in arcsec."
+                 + (" Red label: the leakage table of that channel is suspicious." if a.marks else ""),
                  fontsize=12)
     n1, n2 = a.names or (f"{tag}_aia24_I", f"{tag}_aia24_overlay")
     out1 = a.out / f"{n1}.svg"

@@ -79,6 +79,13 @@ polarisation:
   peak_min_snr: 10
   # Polarisation self-calibration leakage solved per round (P-AIRCARS .leakage).
   solved_leakage_fraction: {warn: 0.05, fail: 0.20}
+  # Test S06 (1 Jan 2027, André; docs/deepdive-aug27-2014.md section 10): what the
+  # leakage table itself does to the brightness, and to V/I, when applied. set from:
+  # eight quiet-Sun days, 12 of the 20 channel pairs past `fail` have a wrong
+  # brightness ratio in the maps, 5 of the 58 others. Not tested on other days. The
+  # warning starts at the method's accuracy (11 %).
+  table_brightness_factor: {warn: [0.89, 1.11], fail: [0.85, 1.15]}
+  table_v_shift: {warn: 0.07, fail: 0.10}
 
 pair:
   # The two coarse channels of a pair are 1.28 MHz apart. Their quiet-Sun flux

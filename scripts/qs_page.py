@@ -173,6 +173,14 @@ def facts_extra(obsid: str) -> list[tuple[str, str]]:
     if nd:
         rows.append(("Quiet disk", f"Not detected by P-AIRCARS at {mhz(nd)} MHz "
                      f"({len(nd)} of {len(ran)} pairs): no polarisation self-calibration there"))
+    # Suspicious leakage tables (test S06, 1 Jan 2027): instrumental, said in one line.
+    lk = {c: w for p in ran for c, w in (((m.get("qa") or {}).get(p) or {}).get("leakage_marks") or {}).items()}
+    if lk:
+        at = lambda what: ", ".join(f"{int(c) * 1.28:.0f}" for c in sorted(lk, key=int) if what in lk[c])
+        rows.append(("Instrumental", ". ".join(f"{w[0].upper()}{w[1:]} not reliable at {at(w)} MHz"
+                     for w in ("brightness", "circular polarisation") if at(w))
+                     + ": the polarisation correction of these channels changed it too much. "
+                     "The sources on the Sun are real and stay in the maps"))
     return rows + [("Images", f"P-AIRCARS from the quiet-Sun pipeline, full Stokes, {_frame_label(obsid)} frames{res}, "
                               "AOFlagger off"),
             ("Flux", "From the calibrator (P-AIRCARS with its GGSM sky model)" if has_cal
